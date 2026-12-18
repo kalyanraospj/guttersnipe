@@ -7,6 +7,20 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-19
+
+### Security
+
+- Updated `Cargo.lock` transitive dependencies (`rustls`, `rustls-webpki`,
+  `webpki-roots`, `quinn-proto`, `quinn-udp`, `tokio`, `chrono`, `url`,
+  `serde_json`, `pin-project-lite`) to resolve 18 `RUSTSEC` advisories and
+  replace the yanked `pin-project-lite v0.2.17` release.
+
+### Fixed
+
+- Granted `checks: write` permission to the `security-audit` CI job so
+  `rustsec/audit-check` can report check-run annotations cleanly.
+
 ## [0.1.1] - 2026-12-19
 
 ### Added
