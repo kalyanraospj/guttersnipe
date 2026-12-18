@@ -142,6 +142,7 @@ fn client() -> Result<&'static reqwest::blocking::Client, reqwest::Error> {
         return Ok(client);
     }
     let built = reqwest::blocking::Client::builder()
+        .redirect(safe_redirect_policy())
         .timeout(Duration::from_secs(TIMEOUT_SECS))
         .pool_max_idle_per_host(16)
         .pool_idle_timeout(Duration::from_secs(120))
@@ -239,6 +240,17 @@ pub(crate) fn redact(s: &str) -> String {
             i += len;
             continue;
         }
+        if let Some(len) = bearer_token_at(bytes, i) {
+            out.push_str("Bearer ");
+            out.push_str(REDACTED);
+            i += len;
+            continue;
+        }
+        if let Some(len) = sk_key_at(bytes, i) {
+            out.push_str(REDACTED);
+            i += len;
+            continue;
+        }
         // Not a match: copy this whole character, so multi-byte UTF-8 survives.
         let start = i;
         i += 1;
@@ -285,6 +297,52 @@ fn bare_key_at(b: &[u8], i: usize) -> Option<usize> {
         j += 1;
     }
     (j - i >= 20).then_some(j - i)
+}
+
+fn bearer_token_at(b: &[u8], i: usize) -> Option<usize> {
+    let prefix = b.get(i..i + 7)?;
+    if !prefix.eq_ignore_ascii_case(b"Bearer ") {
+        return None;
+    }
+    let mut j = i + 7;
+    while j < b.len() && !b[j].is_ascii_whitespace() && !matches!(b[j], b'"' | b'\'' | b',' | b';')
+    {
+        j += 1;
+    }
+    (j - (i + 7) >= 8).then_some(j - i)
+}
+
+fn sk_key_at(b: &[u8], i: usize) -> Option<usize> {
+    if b.get(i..i + 3)? != b"sk-" {
+        return None;
+    }
+    if i > 0 && (b[i - 1].is_ascii_alphanumeric() || b[i - 1] == b'_' || b[i - 1] == b'-') {
+        return None;
+    }
+    let mut j = i + 3;
+    while j < b.len() && (b[j].is_ascii_alphanumeric() || b[j] == b'_' || b[j] == b'-') {
+        j += 1;
+    }
+    (j - i >= 16).then_some(j - i)
+}
+
+/// Limit redirects to 3 hops and stop before crossing origins (scheme, host,
+/// or port) so bearer tokens cannot be leaked via redirect chains.
+fn safe_redirect_policy() -> reqwest::redirect::Policy {
+    reqwest::redirect::Policy::custom(|attempt| {
+        if attempt.previous().len() >= 3 {
+            return attempt.stop();
+        }
+        if let Some(prev) = attempt.previous().first() {
+            if prev.scheme() != attempt.url().scheme()
+                || prev.host_str() != attempt.url().host_str()
+                || prev.port_or_known_default() != attempt.url().port_or_known_default()
+            {
+                return attempt.stop();
+            }
+        }
+        attempt.follow()
+    })
 }
 
 /// [`redact`] then [`truncate`], for a body or error that goes into a comment.
@@ -354,7 +412,7 @@ fn build_body(
 /// When the request fails for good: a non-retryable status (any other 4xx),
 /// attempts or the deadline exhausted, an unparseable body, or a reply with no
 /// text (a refusal or safety block). The message never contains the API key.
-pub fn generate_content(
+pub(crate) fn generate_content(
     cfg: &LlmConfig,
     prompt: &str,
     image: Option<(&[u8], &str)>,
@@ -397,8 +455,49 @@ pub fn generate_content(
 /// inside the page Markdown. Messages are additionally passed through [`redact`]
 /// here and [`scrub_key`] in the caller, which cover a key carried in the base URL
 /// or echoed back in a response body.
+fn is_loopback_url(url: &str) -> bool {
+    let Ok(parsed) = reqwest::Url::parse(url) else {
+        return false;
+    };
+    if !matches!(parsed.scheme(), "http" | "https") {
+        return false;
+    }
+    let Some(host) = parsed.host_str() else {
+        return false;
+    };
+    if host.eq_ignore_ascii_case("localhost") || host == "[::1]" {
+        return true;
+    }
+    host.parse::<std::net::Ipv4Addr>()
+        .is_ok_and(|ip| ip.is_loopback())
+        || host
+            .trim_start_matches('[')
+            .trim_end_matches(']')
+            .parse::<std::net::Ipv6Addr>()
+            .is_ok_and(|ip| ip.is_loopback())
+}
+
+fn client_for(url: &str) -> Result<&'static reqwest::blocking::Client, reqwest::Error> {
+    if is_loopback_url(url) {
+        static LOOPBACK_CLIENT: OnceLock<reqwest::blocking::Client> = OnceLock::new();
+        if let Some(c) = LOOPBACK_CLIENT.get() {
+            return Ok(c);
+        }
+        let built = reqwest::blocking::Client::builder()
+            .no_proxy()
+            .redirect(safe_redirect_policy())
+            .timeout(Duration::from_secs(TIMEOUT_SECS))
+            .pool_max_idle_per_host(16)
+            .pool_idle_timeout(Duration::from_secs(120))
+            .tcp_keepalive(Duration::from_secs(60))
+            .build()?;
+        return Ok(LOOPBACK_CLIENT.get_or_init(|| built));
+    }
+    client()
+}
+
 fn attempt_once(url: &str, api_key: &str, body: &Value) -> Result<String, Failure> {
-    let client = client().map_err(|e| Failure {
+    let client = client_for(url).map_err(|e| Failure {
         status: None,
         retry_after: None,
         msg: format!("building the LLM HTTP client: {}", redact(&e.to_string())),
@@ -537,7 +636,7 @@ pub struct FallbackResult {
     clippy::too_many_arguments,
     reason = "page geometry, destination and LLM config are all required, and a struct used once would only rename them"
 )]
-pub fn call_vision_fallback<F>(
+pub(crate) fn call_vision_fallback<F>(
     page_png: &[u8],
     page_num: usize,
     assets_dir: &Path,
@@ -557,8 +656,20 @@ where
         .map_err(|e| format!("LLM Fallback Exception: {e}"))?;
     let (mut markdown, figures) = parse_fallback_response(&raw)?;
 
+    // Deduplicate model-supplied figure counters sequentially so duplicate IDs
+    // cannot overwrite PNGs on disk or multiply placeholder replacements.
+    let mut seen_counters = std::collections::HashSet::new();
+    let mut next_free = 1u32;
     for fig in figures {
-        let fig_filename = format!("page_{}_gemini_img_{}.png", page_num, fig.counter);
+        let safe_counter = if seen_counters.insert(fig.counter) {
+            fig.counter
+        } else {
+            while !seen_counters.insert(next_free) {
+                next_free += 1;
+            }
+            next_free
+        };
+        let fig_filename = format!("page_{page_num}_gemini_img_{safe_counter}.png");
         let fig_path = assets_dir.join(&fig_filename);
         let norm = BBoxNorm {
             left: fig.left,
@@ -585,17 +696,22 @@ where
             }
         };
 
-        // Insert the summary after the placeholder (or append).
-        let placeholder = format!(
+        // Insert the summary after the matching placeholder (once), using
+        // `safe_counter` so deduplicated PNGs are always referenced cleanly.
+        let orig_placeholder = format!(
             "![Extracted Asset from Page {}](extracted_assets/page_{}_gemini_img_{}.png)",
             page_num, page_num, fig.counter
         );
-        if markdown.contains(&placeholder) {
-            markdown = markdown.replace(&placeholder, &format!("{placeholder}\n\n{fig_summary}"));
+        let final_placeholder =
+            format!("![Extracted Asset from Page {page_num}](extracted_assets/{fig_filename})");
+        if safe_counter == fig.counter && markdown.contains(&orig_placeholder) {
+            markdown = markdown.replacen(
+                &orig_placeholder,
+                &format!("{final_placeholder}\n\n{fig_summary}"),
+                1,
+            );
         } else {
-            markdown.push_str(&format!(
-                "\n\n![Extracted Asset from Page {page_num}](extracted_assets/{fig_filename})\n\n{fig_summary}"
-            ));
+            markdown.push_str(&format!("\n\n{final_placeholder}\n\n{fig_summary}"));
         }
     }
 
@@ -946,5 +1062,64 @@ mod tests {
         assert_eq!(nonempty(String::new()), None);
         assert_eq!(nonempty("   ".into()), None);
         assert_eq!(nonempty("\t\n".into()), None);
+    }
+
+    #[test]
+    fn redact_scrubs_bearer_and_sk_tokens() {
+        let s = "Authorization: Bearer abcdefgh12345678, key=sk-proj_0123456789abcdef";
+        let clean = redact(s);
+        assert!(!clean.contains("abcdefgh12345678"), "{clean}");
+        assert!(!clean.contains("sk-proj_0123456789abcdef"), "{clean}");
+        assert!(clean.contains("Bearer <redacted>"), "{clean}");
+    }
+
+    #[test]
+    fn is_loopback_url_matches_only_local_hosts() {
+        assert!(is_loopback_url(
+            "http://127.0.0.1:11434/v1/chat/completions"
+        ));
+        assert!(is_loopback_url("HTTP://localhost:8000/v1"));
+        assert!(is_loopback_url("http://[::1]:8080/v1"));
+        assert!(!is_loopback_url("https://api.openai.com/v1"));
+        assert!(!is_loopback_url("http://127.0.0.1.evil.com/v1"));
+        assert!(!is_loopback_url("http://localhost.example.com/v1"));
+        assert!(!is_loopback_url("http://127.0.0.1:80@evil.com/v1"));
+        assert!(!is_loopback_url("http://localhost:80@evil.com/v1"));
+    }
+
+    #[test]
+    #[ignore = "requires loopback TCP access (disallowed in offline sandboxes)"]
+    fn generate_content_round_trips_local_http_stub() {
+        use std::io::{Read, Write};
+        use std::net::TcpListener;
+
+        let listener = TcpListener::bind("127.0.0.1:0").expect("bind loopback");
+        let addr = listener.local_addr().expect("local addr");
+        let server = std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().expect("accept");
+            let mut buf = [0u8; 4096];
+            let n = stream.read(&mut buf).expect("read");
+            let req = String::from_utf8_lossy(&buf[..n]);
+            assert!(req.contains("POST /v1/chat/completions"));
+            assert!(req
+                .to_ascii_lowercase()
+                .contains("authorization: bearer test-token-1234"));
+            let body = r#"{"choices":[{"message":{"content":"hello from stub"}}]}"#;
+            let resp = format!(
+                "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                body.len(),
+                body
+            );
+            stream.write_all(resp.as_bytes()).expect("write");
+        });
+
+        let cfg = LlmConfig {
+            base_url: format!("http://{addr}/v1"),
+            api_key: "test-token-1234".into(),
+            model: "mock-model".into(),
+        };
+        let out = generate_content(&cfg, "hi", None, false, 0.0).expect("stub reply");
+        assert_eq!(out, "hello from stub");
+        server.join().expect("server thread");
     }
 }

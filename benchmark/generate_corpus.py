@@ -168,7 +168,7 @@ def make_scanned_text_png(path: Path, lines: list[str], width: int = 1200, heigh
 
 def doc_01_single_col_structure(out_dir: Path) -> dict[str, Any]:
     pdf_path = out_dir / "01_single_col_structure.pdf"
-    c = canvas.Canvas(str(pdf_path), pagesize=letter)
+    c = canvas.Canvas(str(pdf_path), pagesize=letter, invariant=1)
 
     title = "Document Architecture Specification"
     h2_1 = "1. Executive Summary"
@@ -257,7 +257,7 @@ def doc_01_single_col_structure(out_dir: Path) -> dict[str, Any]:
 
 def doc_02_two_column_academic(out_dir: Path) -> dict[str, Any]:
     pdf_path = out_dir / "02_two_column_academic.pdf"
-    c = canvas.Canvas(str(pdf_path), pagesize=letter)
+    c = canvas.Canvas(str(pdf_path), pagesize=letter, invariant=1)
 
     title = "Layout-Aware Document Parsing at Scale"
     abstract = (
@@ -355,7 +355,7 @@ def doc_02_two_column_academic(out_dir: Path) -> dict[str, Any]:
 
 def doc_03_three_column_newsletter(out_dir: Path) -> dict[str, Any]:
     pdf_path = out_dir / "03_three_column_newsletter.pdf"
-    c = canvas.Canvas(str(pdf_path), pagesize=letter)
+    c = canvas.Canvas(str(pdf_path), pagesize=letter, invariant=1)
 
     header = "Quarterly Technical Digest — Issue 14"
     footer = "Copyright 2026 Open Benchmark Suite — Page 1"
@@ -408,7 +408,7 @@ def doc_03_three_column_newsletter(out_dir: Path) -> dict[str, Any]:
 
 def doc_04_ruled_tables(out_dir: Path) -> dict[str, Any]:
     pdf_path = out_dir / "04_ruled_tables.pdf"
-    c = canvas.Canvas(str(pdf_path), pagesize=letter)
+    c = canvas.Canvas(str(pdf_path), pagesize=letter, invariant=1)
 
     intro = "Table 1 summarizes latency and fidelity metrics across quarterly releases."
     table1 = [
@@ -485,7 +485,7 @@ def doc_04_ruled_tables(out_dir: Path) -> dict[str, Any]:
 
 def doc_05_borderless_table(out_dir: Path) -> dict[str, Any]:
     pdf_path = out_dir / "05_borderless_table.pdf"
-    c = canvas.Canvas(str(pdf_path), pagesize=letter)
+    c = canvas.Canvas(str(pdf_path), pagesize=letter, invariant=1)
 
     intro = "Borderless tabular layouts rely purely on whitespace column alignment."
     rows = [
@@ -530,7 +530,7 @@ def doc_05_borderless_table(out_dir: Path) -> dict[str, Any]:
 
 def doc_06_lists_nested(out_dir: Path) -> dict[str, Any]:
     pdf_path = out_dir / "06_lists_nested.pdf"
-    c = canvas.Canvas(str(pdf_path), pagesize=letter)
+    c = canvas.Canvas(str(pdf_path), pagesize=letter, invariant=1)
 
     h2 = "Supported List Constructs"
     items_spec = [
@@ -578,7 +578,7 @@ def doc_06_lists_nested(out_dir: Path) -> dict[str, Any]:
 
 def doc_07_hyphen_and_spacing(out_dir: Path) -> dict[str, Any]:
     pdf_path = out_dir / "07_hyphen_and_spacing.pdf"
-    c = canvas.Canvas(str(pdf_path), pagesize=letter)
+    c = canvas.Canvas(str(pdf_path), pagesize=letter, invariant=1)
 
     # 1. Soft-hyphen line break (U+00AD) and real compound hyphen at line break
     c.setFont("Helvetica", 10.5)
@@ -640,7 +640,7 @@ def doc_08_vector_and_raster_figures(out_dir: Path, tmp_dir: Path) -> dict[str, 
     chart_png = tmp_dir / "raster_chart.png"
     make_raster_chart_png(chart_png)
 
-    c = canvas.Canvas(str(pdf_path), pagesize=letter)
+    c = canvas.Canvas(str(pdf_path), pagesize=letter, invariant=1)
     h2 = "Figure Extraction and Vector Veto Test"
     intro = "Below are one raster chart, one vector diagram, and one bordered prose callout."
     callout = (
@@ -713,7 +713,7 @@ def doc_09_edge_cases(out_dir: Path, tmp_dir: Path) -> dict[str, Any]:
         ],
     )
 
-    c = canvas.Canvas(str(pdf_path), pagesize=letter)
+    c = canvas.Canvas(str(pdf_path), pagesize=letter, invariant=1)
     # Page 1: Blank page
     c.showPage()
 
@@ -762,7 +762,7 @@ def _build_stress_pdf(
     full_ground_truth: bool,
 ) -> dict[str, Any]:
     pdf_path = out_dir / f"{doc_id}.pdf"
-    c = canvas.Canvas(str(pdf_path), pagesize=letter)
+    c = canvas.Canvas(str(pdf_path), pagesize=letter, invariant=1)
 
     plain_chunks: list[str] = []
     ordered_chunks: list[str] = []
@@ -867,7 +867,7 @@ def doc_11_stress_10000pages(out_dir: Path) -> dict[str, Any]:
 
 def doc_12_rotated_45deg(out_dir: Path) -> dict[str, Any]:
     pdf_path = out_dir / "12_rotated_45deg.pdf"
-    c = canvas.Canvas(str(pdf_path), pagesize=letter)
+    c = canvas.Canvas(str(pdf_path), pagesize=letter, invariant=1)
 
     angles = [0, 45, 90, 135, 180, 225, 270, 315]
     plain_chunks: list[str] = []
@@ -972,6 +972,8 @@ def generate_all(output_dir: Path = CORPUS_DIR) -> list[dict[str, Any]]:
         ],
     }
     (output_dir / "manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+    import shutil
+    shutil.rmtree(tmp_dir, ignore_errors=True)
     return specs
 
 

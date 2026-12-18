@@ -790,6 +790,14 @@ HTML_TEMPLATE = """<!DOCTYPE html>
   const meta = payload.meta;
   const records = payload.records;
 
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (ch) => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;",
+  }[ch]));
+
   const avg = (vals) => {
     const clean = vals.filter((v) => v !== null && v !== undefined && !Number.isNaN(v));
     return clean.length ? clean.reduce((a, b) => a + b, 0) / clean.length : null;
@@ -921,7 +929,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
     ["Python / Mode", `${meta.python} · --no-llm`],
     ["Corpus / Docs", `${(meta.tiers || []).join(", ")} · ${docs.length} docs (${totalPagesCorpus.toLocaleString()}p)`],
     ["Runs / Status", `${meta.runs} + ${meta.warmup} warmup · ${records.length - totalFailures}/${records.length} OK`],
-  ].map(([k, v]) => `<div class="meta-item"><span>${k}</span><strong>${v}</strong></div>`).join("");
+  ].map(([k, v]) => `<div class="meta-item"><span>${esc(k)}</span><strong>${esc(v)}</strong></div>`).join("");
   document.getElementById("footer-ts").textContent = `Generated ${payload.generated_at || ""}`;
 
   // Helpers for Domains & KPIs
@@ -952,17 +960,17 @@ HTML_TEMPLATE = """<!DOCTYPE html>
     { label: "Speedup vs PyMuPDF4LLM", val: pymu4llm ? `${(gsW4.ppsWall / pymu4llm.ppsWall).toFixed(0)}×` : "100%", sub: `100% crash-free · ${fmt(gsW4.deterministic, "%", 0)} deterministic`, cls: "" },
   ] : [
     { label: "Domain CLI Speed (-w 4)", val: `${gsW4.ppsWall.toFixed(1)} p/s`, sub: `${gsPlain.ppsWall.toFixed(1)} p/s (--plain) · ${pymu4llm ? `${(gsW4.ppsWall / pymu4llm.ppsWall).toFixed(0)}× vs PyMuPDF4LLM` : ""}`, cls: "is-accent" },
-    { label: "Python PyO3 In-Proc (w=4)", val: gsPyW4 ? `${gsPyW4.ppsParse.toFixed(0)} p/s` : "N/A", sub: gsPyW1 ? `w=1 ${gsPyW1.ppsParse.toFixed(0)} p/s · short ${gsPyW4.shortMedWall.toFixed(3)}s` : "", cls: "is-pyo3" },
+    { label: "Python PyO3 In-Proc (w=4)", val: gsPyW4 ? `${gsPyW4.ppsParse.toFixed(0)} p/s` : "N/A", sub: gsPyW4 && gsPyW1 ? `w=1 ${gsPyW1.ppsParse.toFixed(0)} p/s · short ${gsPyW4.shortMedWall.toFixed(3)}s` : "", cls: "is-pyo3" },
     { label: "Domain Table TEDS", val: fmt(gsW4.tedsRuled, "%", 1) || "N/A", sub: `Cell F1 ${fmt(gsW4.cellF1Ruled, "%", 1) || "N/A"} (ruled + borderless)`, cls: "is-accent" },
     { label: "Heading MHS & List F1", val: fmt(gsW4.mhs, "%", 1) || "N/A", sub: `List F1 ${fmt(gsW4.listF1, "%", 1)} · Fig Acc ${fmt(gsW4.figAcc, "%", 1)}`, cls: "" },
     { label: "Medical & Retail Sim", val: fmt(domMetric("guttersnipe_w4", "domain_medical", "char_sim"), "%", 1) || "N/A", sub: `Retail ${fmt(domMetric("guttersnipe_w4", "domain_retail", "char_sim"), "%", 1)} · Tables 100.0%`, cls: "is-pyo3" },
     { label: "Research & Financial", val: fmt(domMetric("guttersnipe_w4", "domain_research", "char_sim"), "%", 1) || "N/A", sub: `Financial ${fmt(domMetric("guttersnipe_w4", "domain_financial", "char_sim"), "%", 1)} · 100% deterministic`, cls: "" },
   ];
   document.getElementById("kpi-grid").innerHTML = kpis.map((k) => `
-    <div class="kpi-card ${k.cls}">
-      <div class="kpi-label">${k.label}</div>
-      <div class="kpi-val">${k.val}</div>
-      <div class="kpi-sub">${k.sub}</div>
+    <div class="kpi-card ${esc(k.cls)}">
+      <div class="kpi-label">${esc(k.label)}</div>
+      <div class="kpi-val">${esc(k.val)}</div>
+      <div class="kpi-sub">${esc(k.sub)}</div>
     </div>
   `).join("");
 
@@ -1039,9 +1047,9 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       const [dx, dy] = labelOffsets.get(e.engine) || [8, -8];
       const anchor = dx < 0 ? "end" : "start";
       return `
-        <g class="scatter-pt" data-eng="${e.engine}">
+        <g class="scatter-pt" data-eng="${esc(e.engine)}">
           <circle cx="${cx}" cy="${cy}" r="${r}" fill="${engColor(e.engine)}" fill-opacity="${e.isGs ? 0.9 : 0.75}" stroke="#FCFBF8" stroke-width="1.5" style="cursor:pointer"/>
-          <text x="${cx + dx}" y="${cy + dy}" text-anchor="${anchor}" font-family="var(--font-mono)" font-size="10" font-weight="${e.isGs ? 700 : 500}" fill="${engTextColor(e.engine)}">${shortLabelOf(e.engine)}</text>
+          <text x="${cx + dx}" y="${cy + dy}" text-anchor="${anchor}" font-family="var(--font-mono)" font-size="10" font-weight="${e.isGs ? 700 : 500}" fill="${engTextColor(e.engine)}">${esc(shortLabelOf(e.engine))}</text>
         </g>
       `;
     }).join("");
@@ -1052,7 +1060,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         ${grid}
         <line x1="${pad.l}" y1="${H - pad.b}" x2="${W - pad.r}" y2="${H - pad.b}" stroke="#171614"/>
         <line x1="${pad.l}" y1="${pad.t}" x2="${pad.l}" y2="${H - pad.b}" stroke="#171614"/>
-        <text x="${pad.l + pw / 2}" y="${H - 8}" text-anchor="middle" font-family="var(--font-mono)" font-size="10.5" fill="#5A574F">${axisLabel} · Bubble size = Peak RSS</text>
+        <text x="${pad.l + pw / 2}" y="${H - 8}" text-anchor="middle" font-family="var(--font-mono)" font-size="10.5" fill="#5A574F">${esc(axisLabel)} · Bubble size = Peak RSS</text>
         ${circles}
       </svg>
     `;
@@ -1060,7 +1068,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
     wrap.querySelectorAll(".scatter-pt").forEach((el) => {
       const eng = engineSummary.find((x) => x.engine === el.dataset.eng);
       el.addEventListener("mousemove", (evt) => {
-        showTip(evt, `<strong>${eng.label}</strong><br>Wall: ${eng.ppsWall.toFixed(1)} p/s · In-Proc: ${eng.ppsParse.toFixed(1)} p/s<br>Selected Score: ${getY(eng).toFixed(1)}% · RSS: ${eng.peakRss.toFixed(1)} MB`);
+        showTip(evt, `<strong>${esc(eng.label)}</strong><br>Wall: ${eng.ppsWall.toFixed(1)} p/s · In-Proc: ${eng.ppsParse.toFixed(1)} p/s<br>Selected Score: ${getY(eng).toFixed(1)}% · RSS: ${eng.peakRss.toFixed(1)} MB`);
       });
       el.addEventListener("mouseleave", hideTip);
     });
@@ -1107,10 +1115,10 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       const valStr = isPps ? `${item.val.toFixed(1)} p/s` :
                      isRss ? `${item.val.toFixed(1)} MB` : `${item.val.toFixed(3)} s`;
       return `
-        <g class="bar-row" data-eng="${item.e.engine}">
-          <text x="${pad.l - 8}" y="${y + bh / 2 + 4}" text-anchor="end" font-family="var(--font-mono)" font-size="10.5" font-weight="${item.e.isGs ? 700 : 400}" fill="${engTextColor(item.e.engine)}">${shortLabelOf(item.e.engine)}</text>
+        <g class="bar-row" data-eng="${esc(item.e.engine)}">
+          <text x="${pad.l - 8}" y="${y + bh / 2 + 4}" text-anchor="end" font-family="var(--font-mono)" font-size="10.5" font-weight="${item.e.isGs ? 700 : 400}" fill="${engTextColor(item.e.engine)}">${esc(shortLabelOf(item.e.engine))}</text>
           <rect x="${pad.l}" y="${y}" width="${bw}" height="${bh}" rx="2" fill="${engColor(item.e.engine)}" fill-opacity="${item.e.isGs ? 0.9 : 0.78}"/>
-          <text x="${pad.l + bw + 6}" y="${y + bh / 2 + 4}" font-family="var(--font-mono)" font-size="10.5" fill="#171614">${valStr}</text>
+          <text x="${pad.l + bw + 6}" y="${y + bh / 2 + 4}" font-family="var(--font-mono)" font-size="10.5" fill="#171614">${esc(valStr)}</text>
         </g>
       `;
     }).join("");
@@ -1129,11 +1137,11 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       const eng = engineSummary.find((x) => x.engine === el.dataset.eng);
       el.addEventListener("mousemove", (evt) => {
         if (is10k) {
-          showTip(evt, `<strong>${eng.label}</strong><br>10k Wall: ${eng.stress10kWall.toFixed(3)}s (${eng.stress10kPps.toFixed(1)} p/s)<br>In-Proc: ${eng.stress10kParse.toFixed(3)}s · CPU: ${eng.stress10kCpu.toFixed(3)}s · RSS: ${eng.stress10kRss.toFixed(1)} MB`);
+          showTip(evt, `<strong>${esc(eng.label)}</strong><br>10k Wall: ${eng.stress10kWall.toFixed(3)}s (${eng.stress10kPps.toFixed(1)} p/s)<br>In-Proc: ${eng.stress10kParse.toFixed(3)}s · CPU: ${eng.stress10kCpu.toFixed(3)}s · RSS: ${eng.stress10kRss.toFixed(1)} MB`);
         } else if (stressMetric.startsWith("stress") && eng.stressWall !== null) {
-          showTip(evt, `<strong>${eng.label}</strong><br>100p Wall: ${eng.stressWall.toFixed(3)}s (${eng.stressPps.toFixed(1)} p/s)<br>RSS: ${eng.stressRss.toFixed(1)} MB`);
+          showTip(evt, `<strong>${esc(eng.label)}</strong><br>100p Wall: ${eng.stressWall.toFixed(3)}s (${eng.stressPps.toFixed(1)} p/s)<br>RSS: ${eng.stressRss.toFixed(1)} MB`);
         } else {
-          showTip(evt, `<strong>${eng.label}</strong><br>Wall: ${eng.ppsWall.toFixed(1)} p/s · In-Proc: ${eng.ppsParse.toFixed(1)} p/s<br>Peak RSS: ${eng.peakRss.toFixed(1)} MB`);
+          showTip(evt, `<strong>${esc(eng.label)}</strong><br>Wall: ${eng.ppsWall.toFixed(1)} p/s · In-Proc: ${eng.ppsParse.toFixed(1)} p/s<br>Peak RSS: ${eng.peakRss.toFixed(1)} MB`);
         }
       });
       el.addEventListener("mouseleave", hideTip);
@@ -1196,7 +1204,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
 
       const thead = `<thead><tr>${columns.map((c) => {
         const ind = sortKey === c.key ? (sortAsc ? "▲" : "▼") : "";
-        return `<th data-key="${c.key}">${c.title}<span class="sort-ind">${ind}</span></th>`;
+        return `<th data-key="${esc(c.key)}">${esc(c.title)}<span class="sort-ind">${ind}</span></th>`;
       }).join("")}</tr></thead>`;
 
       const tbody = `<tbody>${sorted.map((row) => {
@@ -1204,12 +1212,12 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         const tds = columns.map((c) => {
           const v = row[c.key];
           if (c.key === "label") {
-            return `<td>${v}${badgeOf(row.engine || "")}</td>`;
+            return `<td>${esc(v)}${badgeOf(row.engine || "")}</td>`;
           }
           if (v === null || v === undefined) return `<td><span class="na">N/A</span></td>`;
           const text = c.format ? c.format(v, row) : String(v);
           const isBest = c.best && bestByCol.has(c.key) && Math.abs(v - bestByCol.get(c.key)) < 1e-6;
-          return `<td>${isBest ? `<span class="badge badge-best">${text}</span>` : text}</td>`;
+          return `<td>${isBest ? `<span class="badge badge-best">${esc(text)}</span>` : esc(text)}</td>`;
         }).join("");
         return `<tr class="${trCls}">${tds}</tr>`;
       }).join("")}</tbody>`;
@@ -1384,7 +1392,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
             <div class="dom-m"><span>CLI Wall</span><strong>${wall !== null ? `${wall.toFixed(3)}s` : "N/A"}</strong></div>
           </div>
           <div class="dom-cmp">
-            List F1: <strong>${fmt(list, "%", 1)}</strong>${cmpTeds !== null ? ` · PyMuPDF4LLM TEDS ${fmt(cmpTeds, "%", 1)} (${cmpWall.toFixed(3)}s)` : ""}
+            List F1: <strong>${fmt(list, "%", 1)}</strong>${cmpTeds !== null ? ` · PyMuPDF4LLM TEDS ${fmt(cmpTeds, "%", 1)}${cmpWall !== null ? ` (${cmpWall.toFixed(3)}s)` : ""}` : ""}
           </div>
         </div>
       `;
@@ -1480,14 +1488,14 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       return `${v.toFixed(1)}%`;
     };
 
-    const thead = `<thead><tr><th>Engine</th>${hmDocs.map((d) => `<th>${d.doc_id}<br><span style="font-weight:400;color:var(--ink-faint)">(${d.pages}p)</span></th>`).join("")}</tr></thead>`;
+    const thead = `<thead><tr><th>Engine</th>${hmDocs.map((d) => `<th>${esc(d.doc_id)}<br><span style="font-weight:400;color:var(--ink-faint)">(${esc(d.pages)}p)</span></th>`).join("")}</tr></thead>`;
     const tbody = `<tbody>${engineSummary.map((es) => {
       const cells = hmDocs.map((d) => {
         const rec = lookup.get(`${es.engine}::${d.doc_id}`);
         const val = rec ? rec[metric] : null;
         return `<td class="hm-cell" style="${cellStyle(val)}">${fmtHm(val)}</td>`;
       }).join("");
-      return `<tr class="${rowClassOf(es.engine)}"><td>${es.label}${badgeOf(es.engine)}</td>${cells}</tr>`;
+      return `<tr class="${rowClassOf(es.engine)}"><td>${esc(es.label)}${badgeOf(es.engine)}</td>${cells}</tr>`;
     }).join("")}</tbody>`;
 
     document.getElementById("tbl-heatmap").innerHTML = thead + tbody;
@@ -1548,9 +1556,9 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       const fPct = (v) => (v === null || v === undefined ? '<span class="na">N/A</span>' : `${v.toFixed(1)}%`);
       return `
         <tr class="${rowClassOf(r.engine)}">
-          <td style="text-align:left;font-weight:600">${r.doc_id}</td>
-          <td style="text-align:left">${r.engine_label}${badgeOf(r.engine)}</td>
-          <td>${r.pages}</td>
+          <td style="text-align:left;font-weight:600">${esc(r.doc_id)}</td>
+          <td style="text-align:left">${esc(r.engine_label)}${badgeOf(r.engine)}</td>
+          <td>${esc(r.pages)}</td>
           <td>${statusBadge}</td>
           <td>${r.wall_median_s.toFixed(4)}</td>
           <td>${r.parse_median_s.toFixed(4)}</td>
@@ -1575,7 +1583,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
 
   // Chapter 6: Dynamic Findings & Gaps
   const scaleHighlight = has10k && gsW4.stress10kOk
-    ? `<li><strong>10,000-Page CLI Throughput</strong>: <code>guttersnipe_w4</code> parsed all 10,000 pages in <strong>${gsW4.stress10kWall.toFixed(3)}s</strong> (<strong>${gsW4.stress10kPps.toFixed(1)} pages/s</strong>, <code>--plain</code> <strong>${gsPlain.stress10kPps.toFixed(1)} pages/s</strong>) with <strong>${fmt(gsW4.stress10kCharSim, "%", 1)}</strong> Char Sim, <strong>${fmt(gsW4.stress10kTokenF1, "%", 1)}</strong> Token F1, <strong>${fmt(gsW4.stress10kNid, "%", 1)}</strong> NID Order, <strong>${fmt(gsW4.stress10kTeds, "%", 1)}</strong> Table TEDS (3,333 tables), and <strong>${fmt(gsW4.stress10kMhs, "%", 1)}</strong> Heading MHS.</li>`
+    ? `<li><strong>10,000-Page CLI Throughput</strong>: <code>guttersnipe_w4</code> parsed all 10,000 pages in <strong>${gsW4.stress10kWall.toFixed(3)}s</strong> (<strong>${gsW4.stress10kPps.toFixed(1)} pages/s</strong>, <code>--plain</code> <strong>${gsPlain.stress10kPps !== null && gsPlain.stress10kPps !== undefined ? gsPlain.stress10kPps.toFixed(1) : "N/A"} pages/s</strong>) with <strong>${fmt(gsW4.stress10kCharSim, "%", 1)}</strong> Char Sim, <strong>${fmt(gsW4.stress10kTokenF1, "%", 1)}</strong> Token F1, <strong>${fmt(gsW4.stress10kNid, "%", 1)}</strong> NID Order, <strong>${fmt(gsW4.stress10kTeds, "%", 1)}</strong> Table TEDS (3,333 tables), and <strong>${fmt(gsW4.stress10kMhs, "%", 1)}</strong> Heading MHS.</li>`
     : `<li><strong>Throughput</strong>: <code>guttersnipe_w4</code> processed the corpus at <strong>${gsW4.ppsWall.toFixed(1)} pages/s</strong> (${gsPlain.ppsWall.toFixed(1)} pages/s <code>--plain</code>${pymu4llm ? `, ${(gsW4.ppsWall / pymu4llm.ppsWall).toFixed(1)}× faster than <code>PyMuPDF4LLM</code>` : ""}).</li>`;
   const tableNote = gsW4.tedsBorderless !== null
     ? `<li><strong>Ruled &amp; Borderless Tables</strong>: <strong>${fmt(gsW4.tedsRuled, "%", 1)}</strong> Ruled TEDS, <strong>${fmt(gsW4.tedsBorderless, "%", 1)}</strong> Borderless TEDS, and <strong>${fmt(gsW4.cellF1Borderless, "%", 1)}</strong> Borderless Cell F1 (vs. <code>${pymu4llm ? fmt(pymu4llm.tedsBorderless, "%", 1) : "—"}</code> TEDS / <code>${pymu4llm ? fmt(pymu4llm.cellF1Borderless, "%", 1) : "—"}</code> Cell F1 for <code>PyMuPDF4LLM</code>).</li>`
@@ -1634,7 +1642,7 @@ def generate_html_report(payload: dict[str, Any], out_dir: Path) -> Path:
         **payload,
         "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC"),
     }
-    data_json = json.dumps(enriched).replace("</", "<\\/")
+    data_json = json.dumps(enriched).replace("</", "<\\/").replace("<", "\\u003c")
     html = HTML_TEMPLATE.replace("__BENCHMARK_DATA_JSON__", data_json)
     out_path = out_dir / "report.html"
     out_path.write_text(html, encoding="utf-8")

@@ -383,7 +383,7 @@ pub fn extract_lines<C: Borrow<Char>>(chars: &[C], tol: TextTolerance) -> Vec<Li
                 std::collections::BTreeMap::new();
             for (k, c) in group.iter().enumerate() {
                 let ch = c.borrow();
-                let bucket = ((ch.angle_deg / 2.0).round() as i32 * 2).rem_euclid(360);
+                let bucket = crate::geometry::angle_bucket(ch.angle_deg);
                 let mut projected = ch.clone();
                 if let Some(rb) = ch.rotated_bbox {
                     projected.x0 = rb.x0;

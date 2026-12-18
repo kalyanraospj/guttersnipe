@@ -91,6 +91,10 @@ def parse(
     :param base_url: API base, e.g. ``https://api.openai.com/v1`` (the part
         before ``/chat/completions``). Falls back to ``LLM_BASE_URL``, then
         ``OPENAI_BASE_URL``.
+    :param plain: Emit document content only (no page markers or figure crops).
+    :param write_files: Persist Markdown and cropped figure PNGs to disk. When
+        ``False``, no directories or asset files are created.
+    :param include_blocks: Populate ``result.blocks`` with structured elements.
     :raises FileNotFoundError: ``input`` does not exist.
     :raises ValueError: ``input`` is not a regular file, or ``resolution`` or
         ``llm_concurrency`` is 0.
@@ -118,7 +122,16 @@ def parse_bytes(
     write_files: bool = False,
     include_blocks: bool = True,
 ) -> ParseResult:
-    """Parse an in-memory PDF byte buffer into Markdown, blocks, and RAG chunks."""
+    """Parse an in-memory PDF byte buffer into Markdown, blocks, and RAG chunks.
+
+    Accepts the same tuning, LLM, and output options as :func:`parse`, except
+    ``write_files`` defaults to ``False`` for zero-disk parsing.
+
+    :param data: Raw PDF file bytes.
+    :param name: Virtual filename used to derive the document stem and page IDs.
+    :raises ValueError: ``resolution`` or ``llm_concurrency`` is 0.
+    :raises RuntimeError: PDFium could not bind, decode ``data``, or run workers.
+    """
     ...
 
 def parse_batch(
@@ -135,5 +148,15 @@ def parse_batch(
     write_files: bool = True,
     include_blocks: bool = True,
 ) -> list[ParseResult]:
-    """Parse multiple PDFs while reusing a single PDFium binding or worker pool."""
+    """Parse multiple PDFs while reusing a single PDFium binding or worker pool.
+
+    Validates all input paths before creating output directories. Accepts the
+    same tuning, LLM, and output options as :func:`parse`.
+
+    :param inputs: Ordered sequence of PDF paths to parse.
+    :raises FileNotFoundError: Any input path does not exist.
+    :raises ValueError: Any input is not a regular file, or ``resolution`` /
+        ``llm_concurrency`` is 0.
+    :raises RuntimeError: Document-level failure on any input or worker pool.
+    """
     ...

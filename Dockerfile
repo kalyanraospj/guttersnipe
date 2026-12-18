@@ -16,9 +16,9 @@
 #
 # Extract the wheel to install elsewhere instead of running the image:
 #   docker build -t guttersnipe .
-#   docker create --name rpp_extract guttersnipe
-#   docker cp rpp_extract:/wheel/. ./dist
-#   docker rm rpp_extract
+#   docker create --name gs_extract guttersnipe
+#   docker cp gs_extract:/wheel/. ./dist
+#   docker rm gs_extract
 
 # Pinned by digest, not `:latest`. An unpinned base in a released Dockerfile means
 # "this builds until it doesn't", and the pin is what makes the manylinux glibc

@@ -19,7 +19,7 @@
 //! ```
 //!
 //! [`parse_pdf`] is the whole entry point; the modules below are public so that
-//! individual stages can be driven directly, which is what the `examples/` do.
+//! individual stages can be driven directly.
 //!
 //! # How to read this crate
 //!
@@ -155,8 +155,7 @@ fn resolve_pdfium_lib() -> String {
     //    The embedded library is ranked here rather than kept as a last resort.
     //    As a last resort it was shadowed by *any* bindable pypdfium2 on the host:
     //    on the development box that meant build 6899 won over the vendored 7920,
-    //    so parse output -- and the version-sensitive assertions in
-    //    `tests/spacing_integration.rs` -- depended on host state.
+    //    so parse output depended on host state.
     let mut discovered = discover_pdfium_candidates();
     discovered.sort();
     discovered.dedup();
@@ -237,7 +236,21 @@ fn extract_embedded_pdfium() -> Option<PathBuf> {
 
     // The length still names the file (cheap, and distinguishes builds); sha256
     // is what decides whether to trust it.
-    let dest = dir.join(format!("libpdfium.{}.so", bytes.len()));
+    let dest = dir.join(format!(
+        "{}.{}.{}",
+        pdfium_lib_filename()
+            .trim_end_matches(".so")
+            .trim_end_matches(".dylib")
+            .trim_end_matches(".dll"),
+        bytes.len(),
+        if cfg!(target_os = "macos") {
+            "dylib"
+        } else if cfg!(target_os = "windows") {
+            "dll"
+        } else {
+            "so"
+        }
+    ));
     if file_is_exactly(&dest, bytes) {
         return Some(dest);
     }
@@ -358,13 +371,22 @@ fn dir_is_private(is_dir: bool, owner_uid: u32, mode: u32, our_uid: Option<u32>)
     is_dir && mode & 0o022 == 0 && our_uid.is_none_or(|u| owner_uid == u)
 }
 
-/// This process's real uid, without pulling in `libc`. Linux-only via `/proc`,
-/// which is the only platform the embedded library is built for (see `build.rs`).
+/// This process's real uid, without pulling in `libc` or `unsafe`.
+/// Uses `/proc/self` on Linux and falls back to `id -u` on other Unix targets.
 fn process_uid() -> Option<u32> {
     #[cfg(unix)]
     {
         use std::os::unix::fs::MetadataExt;
-        std::fs::metadata("/proc/self").ok().map(|m| m.uid())
+        if let Ok(meta) = std::fs::metadata("/proc/self") {
+            return Some(meta.uid());
+        }
+        std::process::Command::new("id")
+            .arg("-u")
+            .output()
+            .ok()
+            .filter(|o| o.status.success())
+            .and_then(|o| String::from_utf8(o.stdout).ok())
+            .and_then(|s| s.trim().parse::<u32>().ok())
     }
     #[cfg(not(unix))]
     {

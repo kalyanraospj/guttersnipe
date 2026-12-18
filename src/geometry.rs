@@ -385,7 +385,7 @@ impl Coverage {
         let n = ((extent / scale).ceil() as usize + 1).min(MAX_COVERAGE_BUCKETS);
         let mut diff = vec![0i32; n + 1];
         for (a, b) in spans {
-            if !a.is_finite() || !b.is_finite() {
+            if !a.is_finite() || !b.is_finite() || b <= a {
                 continue;
             }
             let i = (((a - lo) / scale).floor().max(0.0) as usize).min(n - 1);
@@ -490,6 +490,26 @@ pub fn plan_chunks(total_pages: usize, num_workers: usize) -> Vec<(usize, usize)
         start += chunk_size;
     }
     chunks
+}
+
+/// Median of `values`, or `None` when empty. Averages the middle pair on an even
+/// count so the result does not jump when one item is added.
+pub(crate) fn median(values: &mut [f64]) -> Option<f64> {
+    if values.is_empty() {
+        return None;
+    }
+    values.sort_by(f64::total_cmp);
+    let mid = values.len() / 2;
+    Some(if values.len().is_multiple_of(2) {
+        (values[mid - 1] + values[mid]) / 2.0
+    } else {
+        values[mid]
+    })
+}
+
+/// Snap an angle in degrees into a canonical 2°-wide bucket in `[0, 360)`.
+pub(crate) fn angle_bucket(deg: f64) -> i32 {
+    ((deg / 2.0).round() as i32 * 2).rem_euclid(360)
 }
 
 #[cfg(test)]
@@ -662,9 +682,6 @@ mod tests {
         assert!(plan_chunks(0, 4).is_empty());
     }
 
-    /// Two text columns with a clear gutter, at ordinary page coordinates: the
-    /// stripe must be found where it actually is. Pins the 1pt-per-bucket
-    /// behaviour the bucket cap must not disturb on real pages.
     /// The measured case: a grid of same-size image patches with gutters wider
     /// than the tile-slice tolerance. The tile merge leaves them all separate;
     /// this collapses each row, and the grid as a whole once rows touch.
@@ -773,6 +790,23 @@ mod tests {
             runs.len(),
             1,
             "the two good spans still leave one gutter: {runs:?}"
+        );
+    }
+
+    #[test]
+    fn test_coverage_skips_inverted_spans() {
+        let spans = [(72.0, 290.0), (400.0, 200.0), (310.0, 540.0)];
+        let cov = Coverage::project(72.0, 540.0, spans.iter().copied()).expect("finite extent");
+        assert!(
+            cov.counts.iter().all(|&c| c >= 0),
+            "inverted span produced negative counts: {:?}",
+            cov.counts
+        );
+        let runs = cov.interior_runs(0, 6.0);
+        assert_eq!(
+            runs.len(),
+            1,
+            "inverted span must not create bogus gutters: {runs:?}"
         );
     }
 }

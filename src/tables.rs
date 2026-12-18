@@ -472,37 +472,28 @@ fn cells_to_tables(cells: &[BBox]) -> Vec<Vec<BBox>> {
         ]
     }
 
-    let mut remaining: Vec<BBox> = cells.to_vec();
+    let mut alive = vec![true; cells.len()];
+    let mut alive_count = cells.len();
     let mut tables: Vec<Vec<BBox>> = Vec::new();
 
     let mut current_corners: std::collections::HashSet<(u64, u64)> =
         std::collections::HashSet::new();
     let mut current_cells: Vec<BBox> = Vec::new();
 
-    while !remaining.is_empty() {
+    while alive_count > 0 {
         let initial = current_cells.len();
-        let mut i = 0;
-        while i < remaining.len() {
-            let cell = remaining[i];
-            let cs = corners(&cell);
-            if current_cells.is_empty() {
+        for (i, cell) in cells.iter().enumerate() {
+            if !alive[i] {
+                continue;
+            }
+            let cs = corners(cell);
+            if current_cells.is_empty() || cs.iter().any(|c| current_corners.contains(c)) {
                 for c in cs {
                     current_corners.insert(c);
                 }
-                current_cells.push(cell);
-                remaining.remove(i);
-                // don't advance i; next cell shifts in
-            } else {
-                let count = cs.iter().filter(|c| current_corners.contains(c)).count();
-                if count > 0 {
-                    for c in cs {
-                        current_corners.insert(c);
-                    }
-                    current_cells.push(cell);
-                    remaining.remove(i);
-                } else {
-                    i += 1;
-                }
+                current_cells.push(*cell);
+                alive[i] = false;
+                alive_count -= 1;
             }
         }
         if current_cells.len() == initial {
@@ -692,11 +683,23 @@ pub fn extract_spanned_table(table: &DetectedTable, by_mid: &[&crate::text::Char
     }
 
     let mut grid_bbox: Vec<Vec<Option<BBox>>> = vec![vec![None; num_cols]; num_rows];
+    let mut collisions = 0usize;
     for (i, cell) in table.cells.iter().enumerate() {
         let slot = &mut grid_bbox[row_of[i]][col_of[i]];
-        if slot.is_none() {
-            *slot = Some(*cell);
+        if slot.is_some() {
+            collisions += 1;
+            continue;
         }
+        *slot = Some(*cell);
+    }
+    if collisions > 0 {
+        eprintln!(
+            "[!] spanned table at {:?}: {collisions} of {} cells collided in a {}x{} grid; keeping the first of each",
+            table.bbox.as_tuple(),
+            table.cells.len(),
+            num_rows,
+            num_cols
+        );
     }
 
     let v_mid = |c: &crate::text::Char| (c.top + c.bottom) / 2.0;
@@ -1064,33 +1067,16 @@ fn try_build_borderless_table(
         return None;
     }
 
-    // Helper: reconstruct trimmed cell text for a column slice.
+    // Helper: reconstruct trimmed cell text for a column slice using the
+    // canonical word-based extractor (font-relative tolerance & forced starts).
     let cell_text_of = |fs: &[&Fragment]| -> String {
         let mut idxs: Vec<usize> = fs.iter().flat_map(|f| f.chars.iter().copied()).collect();
         idxs.sort_unstable();
         idxs.dedup();
-        let mut s = String::new();
-        let mut prev_x1: Option<f64> = None;
-        for idx in idxs {
-            let ch = &chars[idx];
-            if ch.text.is_whitespace() {
-                if !s.ends_with(' ') && !s.is_empty() {
-                    s.push(' ');
-                }
-                prev_x1 = None;
-                continue;
-            }
-            if let Some(px1) = prev_x1 {
-                let tol = if ch.size > 0.0 { ch.size * 0.15 } else { 3.0 };
-                if (ch.forced_word_start || ch.x0 > px1 + tol) && !s.ends_with(' ') && !s.is_empty()
-                {
-                    s.push(' ');
-                }
-            }
-            s.push(ch.text);
-            prev_x1 = Some(ch.x1);
-        }
-        s.trim().to_string()
+        let slice: Vec<&Char> = idxs.into_iter().map(|i| &chars[i]).collect();
+        crate::text::extract_text(&slice, crate::text::TextTolerance::default())
+            .trim()
+            .to_string()
     };
 
     // Veto list-marker first columns (e.g. "•" or "1." separated from text).
@@ -1217,16 +1203,7 @@ fn try_build_borderless_table(
 }
 
 fn median_f64(vals: &mut [f64]) -> Option<f64> {
-    if vals.is_empty() {
-        return None;
-    }
-    vals.sort_by(f64::total_cmp);
-    let m = vals.len() / 2;
-    Some(if vals.len().is_multiple_of(2) {
-        (vals[m - 1] + vals[m]) / 2.0
-    } else {
-        vals[m]
-    })
+    crate::geometry::median(vals)
 }
 
 #[cfg(test)]

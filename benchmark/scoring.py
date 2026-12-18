@@ -1,4 +1,4 @@
-"""All-dimensions scoring engine for PDF parsers (D1-D7)."""
+"""All-dimensions scoring engine for PDF parsers (D3-D7; D1-D2 live in runner.py)."""
 
 from __future__ import annotations
 

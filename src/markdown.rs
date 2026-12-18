@@ -110,9 +110,24 @@ pub fn table_to_html(table: &crate::tables::SpannedTable) -> String {
         r.sort_by_key(|c| c.col);
     }
 
-    let header_rows = rows
+    // Grow `header_rows` to a fixpoint so a rowspan starting inside `<thead>`
+    // never crosses the `<thead>`/`<tbody>` boundary.
+    let mut header_rows = rows
         .first()
-        .map_or(1, |r| r.iter().map(|c| c.rowspan).max().unwrap_or(1));
+        .map_or(1, |r| r.iter().map(|c| c.rowspan).max().unwrap_or(1))
+        .min(rows.len());
+    let mut ri = 0;
+    while ri < header_rows {
+        let reach = rows[ri]
+            .iter()
+            .map(|c| (ri + c.rowspan).min(rows.len()))
+            .max()
+            .unwrap_or(header_rows);
+        if reach > header_rows {
+            header_rows = reach;
+        }
+        ri += 1;
+    }
 
     let esc = |s: &str| -> String {
         s.replace('&', "&amp;")
@@ -245,5 +260,110 @@ mod tests {
         let lines: Vec<&str> = out.lines().collect();
         // Second data row padded to 3 columns.
         assert_eq!(lines[2].matches('|').count(), 4);
+    }
+
+    #[test]
+    fn test_html_table_escapes_special_chars_and_spans() {
+        use crate::tables::{SpannedCell, SpannedTable};
+        let table = SpannedTable {
+            num_rows: 2,
+            num_cols: 2,
+            grid_text: vec![
+                vec![Some("A & <B>".into()), None],
+                vec![Some("\"x\"".into()), Some("y".into())],
+            ],
+            cells: vec![
+                SpannedCell {
+                    row: 0,
+                    col: 0,
+                    rowspan: 1,
+                    colspan: 2,
+                    text: "A & <B>".into(),
+                },
+                SpannedCell {
+                    row: 1,
+                    col: 0,
+                    rowspan: 1,
+                    colspan: 1,
+                    text: "\"x\"".into(),
+                },
+                SpannedCell {
+                    row: 1,
+                    col: 1,
+                    rowspan: 1,
+                    colspan: 1,
+                    text: "y".into(),
+                },
+            ],
+            has_spans: true,
+        };
+        let html = table_to_markdown_or_html(&table);
+        assert!(html.contains("<table"), "spanned table should emit HTML");
+        assert!(html.contains("colspan=\"2\""));
+        assert!(html.contains("A &amp; &lt;B&gt;"));
+        assert!(html.contains("&quot;x&quot;"));
+        assert!(!html.contains("<B>"));
+    }
+
+    #[test]
+    fn test_html_empty_table() {
+        use crate::tables::SpannedTable;
+        let empty = SpannedTable {
+            num_rows: 0,
+            num_cols: 0,
+            grid_text: vec![],
+            cells: vec![],
+            has_spans: false,
+        };
+        assert_eq!(table_to_html(&empty), "");
+    }
+
+    #[test]
+    fn test_html_thead_grows_for_nested_rowspan() {
+        use crate::tables::{SpannedCell, SpannedTable};
+        let table = SpannedTable {
+            num_rows: 3,
+            num_cols: 2,
+            grid_text: vec![
+                vec![Some("Top".into()), Some("Right".into())],
+                vec![None, Some("Sub".into())],
+                vec![None, None],
+            ],
+            cells: vec![
+                SpannedCell {
+                    row: 0,
+                    col: 0,
+                    rowspan: 2,
+                    colspan: 1,
+                    text: "Top".into(),
+                },
+                SpannedCell {
+                    row: 0,
+                    col: 1,
+                    rowspan: 1,
+                    colspan: 1,
+                    text: "Right".into(),
+                },
+                SpannedCell {
+                    row: 1,
+                    col: 1,
+                    rowspan: 2,
+                    colspan: 1,
+                    text: "Sub".into(),
+                },
+            ],
+            has_spans: true,
+        };
+        let html = table_to_html(&table);
+        let thead_end = html.find("</thead>").expect("closing thead");
+        let sub_pos = html.find("Sub").expect("Sub cell");
+        assert!(
+            sub_pos < thead_end,
+            "row-1 rowspan must stay inside thead:\n{html}"
+        );
+        assert!(
+            !html.contains("<tbody>"),
+            "all 3 rows belong to thead:\n{html}"
+        );
     }
 }

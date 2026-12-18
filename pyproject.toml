@@ -4,7 +4,7 @@ build-backend = "maturin"
 
 [project]
 name = "guttersnipe"
-version = "0.1.0"
+version = "0.1.1"
 description = "Layout-aware PDF to Markdown parser with table detection and reading-order analysis"
 readme = "README.md"
 license = "MIT"
@@ -42,7 +42,7 @@ bindings = "pyo3"
 python-source = "python"
 module-name = "guttersnipe._guttersnipe"
 features = ["python"]
-# The worker binary lives under python/ (bundled by build_python_wheel.sh) but
+# The worker binary lives under python/ (bundled by scripts/build_wheel.sh) but
 # is .gitignored — a ~30 MB build artifact we don't commit. maturin collects
 # python-source files via the `ignore` crate, which honors .gitignore, so
 # without this the binary is silently dropped from the wheel and every worker
@@ -57,3 +57,13 @@ include = [
     "python/guttersnipe/py.typed",
     "python/guttersnipe/_guttersnipe.pyi",
 ]
+
+[tool.ruff]
+line-length = 100
+target-version = "py39"
+
+[tool.mypy]
+python_version = "3.9"
+strict = false
+warn_unused_ignores = true
+files = ["python/guttersnipe"]

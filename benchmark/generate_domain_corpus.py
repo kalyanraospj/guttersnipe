@@ -199,7 +199,7 @@ def draw_two_columns(
 
 def doc_d01_research_ml_paper(out_dir: Path) -> dict[str, Any]:
     pdf_path = out_dir / "d01_research_ml_paper.pdf"
-    c = canvas.Canvas(str(pdf_path), pagesize=letter)
+    c = canvas.Canvas(str(pdf_path), pagesize=letter, invariant=1)
 
     title = "Sparse Layout Attention for Structured Document Parsing"
     authors = "M. Alvarez, R. Deshmukh, K. Takahashi — Applied Document Intelligence Lab"
@@ -377,7 +377,7 @@ def doc_d02_research_biomed_study(out_dir: Path) -> dict[str, Any]:
     pdf_path = out_dir / "d02_research_biomed_study.pdf"
     chart_path = out_dir / "_tmp_research_chart.png"
     make_chart_png(chart_path)
-    c = canvas.Canvas(str(pdf_path), pagesize=letter)
+    c = canvas.Canvas(str(pdf_path), pagesize=letter, invariant=1)
 
     title = "Microfluidic Biosensor Arrays for Rapid Diagnostics"
     h1 = "1. Experimental Cohort Summary"
@@ -459,7 +459,7 @@ def doc_d02_research_biomed_study(out_dir: Path) -> dict[str, Any]:
 
 def doc_d03_financial_10q_filing(out_dir: Path) -> dict[str, Any]:
     pdf_path = out_dir / "d03_financial_10q_filing.pdf"
-    c = canvas.Canvas(str(pdf_path), pagesize=letter)
+    c = canvas.Canvas(str(pdf_path), pagesize=letter, invariant=1)
 
     title = "Apex Meridian Corp. — Form 10-Q Quarterly Report"
     h1 = "Consolidated Statements of Operations"
@@ -547,7 +547,7 @@ def doc_d03_financial_10q_filing(out_dir: Path) -> dict[str, Any]:
 
 def doc_d04_financial_fund_factsheet(out_dir: Path) -> dict[str, Any]:
     pdf_path = out_dir / "d04_financial_fund_factsheet.pdf"
-    c = canvas.Canvas(str(pdf_path), pagesize=letter)
+    c = canvas.Canvas(str(pdf_path), pagesize=letter, invariant=1)
 
     title = "Meridian Global Dividend ETF — Fact Sheet"
     h1 = "Portfolio Strategy and Market Commentary"
@@ -629,7 +629,7 @@ def doc_d04_financial_fund_factsheet(out_dir: Path) -> dict[str, Any]:
 
 def doc_d05_medical_discharge_lab(out_dir: Path) -> dict[str, Any]:
     pdf_path = out_dir / "d05_medical_discharge_lab.pdf"
-    c = canvas.Canvas(str(pdf_path), pagesize=letter)
+    c = canvas.Canvas(str(pdf_path), pagesize=letter, invariant=1)
 
     title = "Inpatient Clinical Discharge Summary"
     h1 = "Hospital Course"
@@ -719,7 +719,7 @@ def doc_d05_medical_discharge_lab(out_dir: Path) -> dict[str, Any]:
 
 def doc_d06_medical_clinical_trial(out_dir: Path) -> dict[str, Any]:
     pdf_path = out_dir / "d06_medical_clinical_trial.pdf"
-    c = canvas.Canvas(str(pdf_path), pagesize=letter)
+    c = canvas.Canvas(str(pdf_path), pagesize=letter, invariant=1)
 
     title = "CARDIO-SAFE 302 Phase III Trial Report"
     h1 = "Study Objectives"
@@ -790,7 +790,7 @@ def doc_d06_medical_clinical_trial(out_dir: Path) -> dict[str, Any]:
 
 def doc_d07_retail_invoice_po(out_dir: Path) -> dict[str, Any]:
     pdf_path = out_dir / "d07_retail_invoice_po.pdf"
-    c = canvas.Canvas(str(pdf_path), pagesize=letter)
+    c = canvas.Canvas(str(pdf_path), pagesize=letter, invariant=1)
 
     title = "Northstar Supply Co. — Commercial Tax Invoice"
     h_bill = "Billing Information"
@@ -888,7 +888,7 @@ def doc_d07_retail_invoice_po(out_dir: Path) -> dict[str, Any]:
 
 def doc_d08_retail_merchandise_report(out_dir: Path) -> dict[str, Any]:
     pdf_path = out_dir / "d08_retail_merchandise_report.pdf"
-    c = canvas.Canvas(str(pdf_path), pagesize=letter)
+    c = canvas.Canvas(str(pdf_path), pagesize=letter, invariant=1)
 
     title = "Omnichannel Retail Merchandising & Inventory Review"
     h1 = "Regional Channel Performance"

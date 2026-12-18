@@ -236,9 +236,9 @@ fn test_zero_size_chars_fall_back_to_flat_not_shattered() {
 
 #[test]
 fn test_scale_invariance_in_giant_user_space() {
-    // benchmark/public_corpus/patent_us4405829_1980_scanned.pdf lives in a
-    // user space with char widths ~4588 and font sizes in the thousands. A
-    // flat 3.0pt tolerance is meaningless there; a ratio adapts. Same
+    // Certain scanned patents live in a user space with char widths ~4588 and
+    // font sizes in the thousands. A flat 3.0pt tolerance is meaningless there;
+    // a ratio adapts. Same
     // proportions as test_no_space_glyph_document_splits_words, scaled 1000x.
     let s = 9460.0;
     let chars = vec![

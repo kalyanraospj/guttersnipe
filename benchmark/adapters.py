@@ -212,8 +212,9 @@ def run_python_engine(engine: str, pdf_path: Path, out_dir: Path) -> dict[str, A
         from pypdf import PdfReader
 
         t0 = time.perf_counter()
-        reader = PdfReader(str(pdf_path))
-        text = "\n\n".join((p.extract_text() or "") for p in reader.pages)
+        with pdf_path.open("rb") as fh:
+            reader = PdfReader(fh)
+            text = "\n\n".join((p.extract_text() or "") for p in reader.pages)
         parse_secs = time.perf_counter() - t0
 
     elif engine == "pdftext":

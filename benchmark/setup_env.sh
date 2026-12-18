@@ -17,25 +17,8 @@ else
     INSTALL_CMD=(uv pip install --python "$VENV_DIR/bin/python")
 fi
 
-echo "[*] Installing competitor Python PDF libraries and benchmark dependencies..."
-"${INSTALL_CMD[@]}" \
-    "pymupdf>=1.24" \
-    "pymupdf4llm>=0.0.17" \
-    "pdfplumber>=0.11" \
-    "pdfminer.six>=20231228" \
-    "pypdf>=5.0" \
-    "pdftext>=0.4" \
-    "pypdfium2>=4.30" \
-    "rapidfuzz>=3.9" \
-    "reportlab>=4.2" \
-    "pillow>=10.0" \
-    "beautifulsoup4>=4.12" \
-    "lxml>=5.0" \
-    "psutil>=6.0" \
-    "huggingface_hub>=0.24" \
-    "markdown-it-py>=3.0" \
-    "pytest>=8.0" \
-    "maturin>=1.0,<2.0"
+echo "[*] Installing pinned competitor Python PDF libraries and benchmark dependencies..."
+"${INSTALL_CMD[@]}" -r "$BENCH_DIR/requirements-bench.txt"
 
 echo "[*] Building guttersnipe release CLI binary..."
 (cd "$ROOT_DIR" && cargo build --release --bin guttersnipe)
@@ -46,7 +29,8 @@ echo "[*] Bundling worker binary and building guttersnipe Python wheel..."
     PYTHON_EXE="$VENV_DIR/bin/python" PATH="$VENV_DIR/bin:$PATH" bash "$ROOT_DIR/scripts/build_wheel.sh" "$ROOT_DIR/target/wheels"
 )
 
-WHEEL_PATH="$(ls -1 "$ROOT_DIR/target/wheels"/guttersnipe-*.whl | head -n 1)"
+WHEEL_PATH="$(ls -1t "$ROOT_DIR/target/wheels"/guttersnipe-*.whl | head -n 1)"
+test -f "$WHEEL_PATH" || { echo "[!] No built wheel found in $ROOT_DIR/target/wheels" >&2; exit 1; }
 "${INSTALL_CMD[@]}" --force-reinstall "$WHEEL_PATH"
 
 echo "[*] Verifying guttersnipe CLI + Python bindings inside $VENV_DIR..."

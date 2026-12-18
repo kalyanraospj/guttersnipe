@@ -6,7 +6,7 @@
 use anyhow::Context;
 use clap::Parser;
 use guttersnipe::parser::{
-    parse_pdf, process_page_range, resolve_output_paths, run_batch_worker_loop,
+    parse_pdf, process_page_range, resolve_output_paths_with, run_batch_worker_loop,
     run_persistent_worker_loop, ParseOptions, DEFAULT_LLM_CONCURRENCY, DEFAULT_MAX_CHUNK_TOKENS,
     DEFAULT_RESOLUTION,
 };
@@ -120,6 +120,8 @@ struct Args {
     #[arg(long, hide = true)]
     emit_blocks: bool,
     #[arg(long, hide = true)]
+    no_write_files: bool,
+    #[arg(long, hide = true)]
     range: Option<String>,
     #[arg(long, hide = true)]
     assets_dir: Option<PathBuf>,
@@ -129,7 +131,7 @@ struct Args {
     /// so the document is opened once per worker rather than once per chunk.
     #[arg(long, hide = true)]
     worker_persistent: bool,
-    /// Persistent multi-document batch worker reading `IDX\tSTART:END\tPDF\tASSETS\tOUT` lines.
+    /// Persistent multi-document batch worker reading newline-delimited JSON commands.
     #[arg(long, hide = true)]
     worker_batch: bool,
 }
@@ -199,14 +201,18 @@ fn export_tuning_flags(args: &Args) {
 /// `worker output missing`, hiding the real cause.
 fn run_worker(args: &Args) -> anyhow::Result<()> {
     if args.worker_batch {
-        return run_batch_worker_loop(&worker_options(args));
+        return Ok(run_batch_worker_loop(&worker_options(args))?);
     }
     if args.worker_persistent {
         let assets_dir = args
             .assets_dir
             .as_deref()
             .context("--worker requires --assets-dir")?;
-        return run_persistent_worker_loop(&args.input, assets_dir, &worker_options(args));
+        return Ok(run_persistent_worker_loop(
+            &args.input,
+            assets_dir,
+            &worker_options(args),
+        )?);
     }
     let range = args
         .range
@@ -235,7 +241,7 @@ fn worker_options(args: &Args) -> ParseOptions {
         image_summary: !args.no_image_summary,
         llm_concurrency: args.llm_concurrency,
         plain: args.plain,
-        write_files: true,
+        write_files: !args.no_write_files,
         include_blocks: args.emit_blocks,
     }
 }
@@ -256,10 +262,11 @@ fn parse_range_to(
 
 /// Orchestrator mode: set up output dirs, resolve key, run parse_pdf.
 fn run_orchestrator(args: &Args) -> anyhow::Result<()> {
-    let (input_path, output_dir, assets_dir, output_md_path) = resolve_output_paths(
+    let (input_path, output_dir, assets_dir, output_md_path) = resolve_output_paths_with(
         &args.input,
         args.output.as_deref(),
         args.output_dir.as_deref(),
+        args.format == OutputFormat::Markdown,
     )?;
     eprintln!(
         "[*] Output folder for this document: {}",

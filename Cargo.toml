@@ -1,6 +1,6 @@
 [package]
 name = "guttersnipe"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
 description = "Layout-aware PDF to Markdown parser with table detection and reading-order analysis"
 license = "MIT"
@@ -12,24 +12,22 @@ homepage = "https://github.com/kalyanraospj/guttersnipe"
 rust-version = "1.88"
 keywords = ["pdf", "markdown", "text-extraction", "pdfium", "table-extraction"]
 categories = ["text-processing", "command-line-utilities", "parser-implementations"]
-# Keep the published .crate under crates.io's 10 MB ceiling. vendor/libpdfium.so
-# is 7.3 MB on its own, so the 33 MB benchmark corpus and the 3.4k-line design doc
-# cannot come along. Verify before publishing with:
-#   cargo package --list && ls -l target/package/*.crate
-#
-# Note for whoever publishes: `tests/spacing_integration.rs` is packaged but its
-# fixtures live in the excluded benchmark corpus, so `cargo test` on the published
-# crate skips nothing and fails. Either allow-list the two fixture PDFs (~1.6 MB,
-# still under the ceiling) or exclude that test file too. Not an issue while
-# distribution is clone-and-build.
+# Keep the published .crate well under crates.io's 10 MiB ceiling (~3.56 MiB
+# compressed including vendor/libpdfium.so). Exclude Python/Docker/CI/benchmark
+# scaffolding that is irrelevant to Rust crate consumers. Verify before publishing:
+#   cargo package --list && cargo publish --dry-run
 exclude = [
     "/benchmark",
-    "/docs",
-    "/exclude",
-    "/data",
     "/python",
     "/.github",
+    "/pyproject.toml",
+    "/requirements-dev.txt",
+    "/Dockerfile",
+    "/.dockerignore",
+    "/setup.sh",
+    "/scripts",
     "/tests/*.py",
+    "/rust-toolchain.toml",
     "/env*.txt",
     "**/.DS_Store",
     "**/__pycache__",

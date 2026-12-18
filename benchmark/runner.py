@@ -7,7 +7,6 @@ import argparse
 import hashlib
 import json
 import os
-import shutil
 import statistics
 import subprocess
 import sys
@@ -61,6 +60,7 @@ def run_monitored_subprocess(
         stderr=subprocess.PIPE,
         env=env,
         text=True,
+        start_new_session=(os.name == "posix"),
     )
 
     def _sample_rss() -> None:
@@ -107,7 +107,13 @@ def run_monitored_subprocess(
                 break
             if time.perf_counter() > deadline:
                 timed_out = True
-                proc.kill()
+                if os.name == "posix":
+                    try:
+                        os.killpg(os.getpgid(proc.pid), 9)
+                    except ProcessLookupError:
+                        pass
+                else:
+                    proc.kill()
                 _, status, rusage = os.wait4(proc.pid, 0)
                 returncode = os.waitstatus_to_exitcode(status)
                 break
@@ -346,6 +352,7 @@ def benchmark(
                     "engine": eng_name,
                     "engine_label": spec.label,
                     "ok": all_ok,
+                    "timed_out": bool(last_res.get("timed_out", False)),
                     "deterministic": ((len(hashes) == 1) if doc_runs >= 2 else None) if all_ok else False,
                     "error": None if all_ok else (last_res["stderr"][:400] or f"exit {last_res['returncode']}"),
                     # D1: Speed & Throughput

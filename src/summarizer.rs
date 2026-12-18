@@ -28,7 +28,7 @@ Structure your output exactly using the following sections. Do not include any c
 - **Critical Text (OCR)**: Transcribe only the most important titles, labels, and acronyms necessary for keyword retrieval. (Do not transcribe every word if the image is text-heavy).
 
 ### 3. Semantic Keywords
-- Provide a comma-separated list of 5-8 highly relevant keywords, synonyms, or search phrases a user might query to find this image.    )
+- Provide a comma-separated list of 5-8 highly relevant keywords, synonyms, or search phrases a user might query to find this image.
     "#;
 
 /// Cache directory. Resolved and created once per process — this is on the hot
@@ -114,7 +114,11 @@ fn legacy_cache_key(image_bytes: &[u8]) -> String {
 /// A blank file is a **miss**: a truncated write (a full disk mid-run) would
 /// otherwise be a permanent, silent, empty summary.
 pub fn cached_summary(key: &str) -> Option<String> {
-    std::fs::read_to_string(cache_dir().join(format!("{key}.md")))
+    cached_summary_in(cache_dir(), key)
+}
+
+fn cached_summary_in(dir: &Path, key: &str) -> Option<String> {
+    std::fs::read_to_string(dir.join(format!("{key}.md")))
         .ok()
         .filter(|s| !s.trim().is_empty())
 }
@@ -139,10 +143,10 @@ pub fn lookup_cached(key: &str, image_bytes: &[u8]) -> Option<String> {
 ///
 /// # Errors
 ///
-/// When the summary is not cached and the LLM call fails (see
-/// [`crate::llm::generate_content`]). A failure to *write* the cache is not an
-/// error: the summary has been paid for, so it is returned uncached.
-pub fn summarize_bytes_cached(
+/// When the summary is not cached and the LLM call fails. A failure to *write*
+/// the cache is not an error: the summary has been paid for, so it is returned
+/// uncached.
+pub(crate) fn summarize_bytes_cached(
     key: &str,
     image_bytes: &[u8],
     mime_type: &str,
@@ -187,12 +191,12 @@ fn publish(key: &str, summary: &str) {
 }
 
 /// Content-addressed summary for an image on disk: reads, hashes, delegates to
-/// [`summarize_bytes_cached`]. Returns `(summary, was_cache_hit)`.
+/// `summarize_bytes_cached`. Returns `(summary, was_cache_hit)`.
 ///
 /// # Errors
 ///
-/// When the image cannot be read, or as [`summarize_bytes_cached`].
-pub fn summarize_image_cached(image_path: &Path, llm: &LlmConfig) -> Result<(String, bool)> {
+/// When the image cannot be read, or when the summary call fails.
+pub(crate) fn summarize_image_cached(image_path: &Path, llm: &LlmConfig) -> Result<(String, bool)> {
     let data = std::fs::read(image_path)
         .with_context(|| format!("reading image {}", image_path.display()))?;
     let key = cache_key(&data, &llm.model);
@@ -200,11 +204,7 @@ pub fn summarize_image_cached(image_path: &Path, llm: &LlmConfig) -> Result<(Str
 }
 
 /// Core LLM vision call for a summary, over raw image bytes. Uncached.
-///
-/// # Errors
-///
-/// As [`crate::llm::generate_content`].
-pub fn summarize_image_bytes(
+pub(crate) fn summarize_image_bytes(
     image_bytes: &[u8],
     mime_type: &str,
     llm: &LlmConfig,
@@ -262,19 +262,20 @@ mod tests {
     /// was a permanent silent empty summary.
     #[test]
     fn test_blank_cache_entry_is_a_miss() {
-        let dir = std::env::temp_dir().join(format!("rpp_sum_{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("gs_sum_{}", std::process::id()));
         std::fs::create_dir_all(&dir).expect("temp dir");
-        std::env::set_var("IMG_SUMMARY_CACHE_DIR", &dir);
-        // `cache_dir` memoizes per process, so only assert if we won the race to
-        // set it -- other tests in this binary may have resolved it already.
-        if cache_dir() == dir {
-            std::fs::write(dir.join("blankkey.md"), "   \n").expect("write");
-            assert_eq!(cached_summary("blankkey"), None, "blank file must miss");
-            std::fs::write(dir.join("realkey.md"), "a summary").expect("write");
-            assert_eq!(cached_summary("realkey").as_deref(), Some("a summary"));
-            assert_eq!(cached_summary("absentkey"), None);
-        }
-        std::env::remove_var("IMG_SUMMARY_CACHE_DIR");
+        std::fs::write(dir.join("blankkey.md"), "   \n").expect("write");
+        assert_eq!(
+            cached_summary_in(&dir, "blankkey"),
+            None,
+            "blank file must miss"
+        );
+        std::fs::write(dir.join("realkey.md"), "a summary").expect("write");
+        assert_eq!(
+            cached_summary_in(&dir, "realkey").as_deref(),
+            Some("a summary")
+        );
+        assert_eq!(cached_summary_in(&dir, "absentkey"), None);
         std::fs::remove_dir_all(&dir).ok();
     }
 

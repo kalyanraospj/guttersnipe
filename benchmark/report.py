@@ -68,7 +68,7 @@ def generate_report(payload: dict[str, Any], out_dir: Path) -> None:
     # --- Overall 7-Dimension Scorecard ---
     lines.append("## 1. Overall 7-Dimension Scorecard\n")
     lines.append(
-        "| Engine | Pages/s (Wall) | Pages/s (In-Proc) | Peak RSS (MB) | Text Sim | NID Order | Chunk Order | Table TEDS (Ruled) | Heading MHS | List F1 | Fig Acc | Crash-Free |"
+        "| Engine | Pages/s (Wall) | Pages/s (In-Proc) | Peak RSS (MB) | Text Sim | NID Order | Chunk Order | Table TEDS | Heading MHS | List F1 | Fig Acc | Crash-Free |"
     )
     lines.append("|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|")
 
@@ -138,7 +138,8 @@ def generate_report(payload: dict[str, Any], out_dir: Path) -> None:
             if not rows:
                 continue
             r = rows[0]
-            status = "OK" if r["ok"] else ("TIMEOUT" if "exit -9" in (r["error"] or "") else "FAIL")
+            is_timeout = bool(r.get("timed_out")) or ("exit -9" in (r["error"] or ""))
+            status = "OK" if r["ok"] else ("TIMEOUT" if is_timeout else "FAIL")
             lines.append(
                 f"| {r['engine_label']} | {status} | {r['wall_median_s']:.3f} | {r['parse_median_s']:.3f} | "
                 f"{r['pages_per_s_wall']:.1f} | {r['cpu_median_s']:.3f} | {r['peak_rss_mb']:.1f} | "

@@ -1,0 +1,42 @@
+name: Bug Report
+description: Report a parsing error, crash, layout regression, or CLI/Python bug.
+labels: ["bug"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: Concise description of the bug and expected vs. actual output.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version / Commit
+      placeholder: e.g. guttersnipe 0.1.0 (PyPI / cargo / git SHA)
+    validations:
+      required: true
+  - type: dropdown
+    id: interface
+    attributes:
+      label: Interface
+      options:
+        - CLI (guttersnipe binary)
+        - Python package (PyO3)
+        - Rust library crate
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: OS / Architecture / Python & PDFium
+      placeholder: e.g. macOS 15 arm64, Python 3.12, pypdfium2 5.15.2 (or Linux x86_64 embedded)
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Minimal Reproducer
+      description: Command or snippet that reproduces the issue (do NOT attach confidential PDFs).
+    validations:
+      required: true

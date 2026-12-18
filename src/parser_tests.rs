@@ -297,7 +297,8 @@ fn scratch_dir(name: &str) -> PathBuf {
 
 #[test]
 fn resolve_output_paths_keeps_the_cause_of_a_missing_input() {
-    let missing = scratch_dir("resolve_missing").join("absent.pdf");
+    let dir = scratch_dir("resolve_missing");
+    let missing = dir.join("absent.pdf");
     match resolve_output_paths(&missing, None, None) {
         Err(Error::Input { path, source }) => {
             assert_eq!(path, missing);
@@ -305,6 +306,7 @@ fn resolve_output_paths_keeps_the_cause_of_a_missing_input() {
         }
         other => panic!("expected Error::Input, got {other:?}"),
     }
+    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]

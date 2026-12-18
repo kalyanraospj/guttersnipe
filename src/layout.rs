@@ -613,20 +613,10 @@ fn emit_leaf(items: &[Item], frags: &[Fragment], out: &mut Vec<Vec<Item>>) {
     out.push(block);
 }
 
-/// Median of `values`, or `None` when empty. Averages the middle pair on an even
-/// count so the result does not jump when one item is added.
+/// Median of `values`, or `None` when empty. Delegates to `crate::geometry::median`.
 fn median(values: &[f64]) -> Option<f64> {
-    if values.is_empty() {
-        return None;
-    }
     let mut v = values.to_vec();
-    v.sort_by(f64::total_cmp);
-    let mid = v.len() / 2;
-    Some(if v.len().is_multiple_of(2) {
-        (v[mid - 1] + v[mid]) / 2.0
-    } else {
-        v[mid]
-    })
+    crate::geometry::median(&mut v)
 }
 
 #[cfg(test)]

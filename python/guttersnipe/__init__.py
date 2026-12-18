@@ -20,10 +20,8 @@ if not _os.environ.get("GUTTERSNIPE_WORKER_BIN") and _worker_bin.is_file():
     _os.environ["GUTTERSNIPE_WORKER_BIN"] = str(_worker_bin)
 
 # Ensure the bundled worker (and in-process PDFium) can discover `pypdfium2_raw`
-# inside the active Python environment (system, conda, venv, pipx, Windows, etc.).
-if not _os.environ.get("VIRTUAL_ENV") and _Path(_sys.prefix).is_dir():
-    _os.environ["VIRTUAL_ENV"] = _sys.prefix
-
+# inside the active Python environment without mutating `VIRTUAL_ENV` when
+# `PDFIUM_LIB_PATH` is already resolved directly.
 if not _os.environ.get("PDFIUM_LIB_PATH") and (
     _sys.platform != "linux" or _platform.machine().lower() not in ("x86_64", "amd64")
 ):
@@ -37,6 +35,13 @@ if not _os.environ.get("PDFIUM_LIB_PATH") and (
         _cand = _Path(_raw_spec.submodule_search_locations[0]) / _lib_name
         if _cand.is_file():
             _os.environ["PDFIUM_LIB_PATH"] = str(_cand)
+
+if (
+    not _os.environ.get("PDFIUM_LIB_PATH")
+    and not _os.environ.get("VIRTUAL_ENV")
+    and _Path(_sys.prefix).is_dir()
+):
+    _os.environ["VIRTUAL_ENV"] = _sys.prefix
 
 from ._guttersnipe import ParseResult, parse, parse_batch, parse_bytes  # noqa: E402
 

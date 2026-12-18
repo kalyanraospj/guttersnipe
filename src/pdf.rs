@@ -242,7 +242,7 @@ pub fn extract_page_geometry(page: &PdfPage) -> PageGeometry {
     // Form XObject; without recursion their lines/curves are invisible and the
     // figure is lost. A child's page-space coordinates are the parent form's
     // matrix composed over the child's own matrix.
-    walk_objects(page.objects().iter(), Ctm::default(), height, &mut acc);
+    walk_objects(page.objects().iter(), Ctm::default(), height, &mut acc, 0);
 
     PageGeometry {
         width,
@@ -304,6 +304,10 @@ impl Ctm {
     }
 }
 
+/// Maximum Form XObject nesting depth before stopping recursion to guard
+/// against stack overflow on crafted or cyclic PDFs.
+const MAX_FORM_DEPTH: usize = 32;
+
 /// Recursively walk a page-objects iterator, flattening Form XObjects.
 /// `parent` is the accumulated transform from all enclosing forms (empty at the
 /// page root); it is composed with each object's own matrix. See [`Ctm`].
@@ -312,6 +316,7 @@ fn walk_objects<'a>(
     parent: Ctm,
     height: f64,
     acc: &mut GeomAcc,
+    depth: usize,
 ) {
     let at_root = parent.fwd.is_none() && parent.rev.is_none();
     for obj in iter {
@@ -381,8 +386,14 @@ fn walk_objects<'a>(
                 }
             }
             PdfPageObjectType::XObjectForm => {
+                if depth >= MAX_FORM_DEPTH {
+                    eprintln!(
+                        "[!] Form XObject nesting exceeded limit ({MAX_FORM_DEPTH}); skipping deeper subtree"
+                    );
+                    continue;
+                }
                 if let Some(form) = obj.as_x_object_form_object() {
-                    walk_objects(form.iter(), ctm, height, acc);
+                    walk_objects(form.iter(), ctm, height, acc, depth + 1);
                 }
             }
             _ => {}

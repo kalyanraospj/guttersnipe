@@ -136,8 +136,10 @@ log "Built: $BIN ($(du -h "$BIN" | cut -f1))"
 # Pick the SMALLEST available PDF so the smoke test is fast on any server.
 SMOKE_PDF=""
 SMOKE_PDF="$(
-  { ls -1 "$SCRIPT_DIR"/benchmark/public_corpus/*.pdf 2>/dev/null || true; } \
-  | while read -r f; do [ -f "$f" ] && printf '%s\t%s\n' "$(stat -c '%s' "$f" 2>/dev/null || echo 0)" "$f"; done \
+  { ls -1 "$SCRIPT_DIR"/benchmark/datasets/tier_a/*.pdf 2>/dev/null || true; } \
+  | while read -r f; do
+      [ -f "$f" ] && printf '%s\t%s\n' "$(wc -c < "$f" | tr -d ' ')" "$f"
+    done \
   | sort -n | head -1 | cut -f2-
 )"
 

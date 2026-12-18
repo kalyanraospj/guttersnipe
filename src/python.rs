@@ -388,6 +388,8 @@ fn parse_batch(
     let num_workers = workers.unwrap_or_else(num_cpus::get).max(1);
     let llm_concurrency = llm_concurrency.unwrap_or(DEFAULT_LLM_CONCURRENCY);
 
+    // Validate every input before creating any output directories so a bad path
+    // later in the batch does not leave partial empty directories behind.
     let mut resolved = Vec::with_capacity(inputs.len());
     for (idx, inp) in inputs.iter().enumerate() {
         let per_doc_out_dir = output_dir.as_ref().map(|d| {
@@ -398,8 +400,18 @@ fn parse_batch(
             inp,
             None,
             per_doc_out_dir.as_deref(),
-            write_files && !plain,
+            false,
         )?);
+    }
+    if write_files && !plain {
+        for (_, out_dir, assets_dir, _) in &resolved {
+            std::fs::create_dir_all(out_dir)
+                .map_err(crate::Error::io("cannot create output directory", out_dir))?;
+            std::fs::create_dir_all(assets_dir).map_err(crate::Error::io(
+                "cannot create assets directory",
+                assets_dir,
+            ))?;
+        }
     }
 
     let outcomes = py.detach(|| {

@@ -1,32 +1,10 @@
-# Development and benchmark dependencies.
+# Development and test dependencies.
 #
-# NOT runtime dependencies: the wheel is self-contained and declares none. The
-# parser itself is Rust and needs nothing from this file to build or run.
+# NOT runtime dependencies: on Linux x86_64 the wheel embeds libpdfium.so;
+# other platforms declare pypdfium2 automatically in pyproject.toml.
 #
-# This replaces the old requirements.txt, which was headed "Python PDF parser
-# (src/*.py)" -- a file set that no longer exists -- and listed pdfplumber,
-# Pillow, google-genai, boto3 and botocore. All five became dead when the Python
-# reference parser moved out of this repository; Gemini and Secrets Manager are
-# called from Rust via reqwest and the AWS SDK.
+# For pinned benchmark competitor versions, see benchmark/requirements-bench.txt.
 
-# --- Building and testing the Python bindings -------------------------------
 maturin>=1.0,<2.0
-pytest
-
-# --- Benchmark harnesses ----------------------------------------------------
-# Independent text oracle for accuracy scoring (benchmark/reference_text.py).
-pdf_inspector
-# Similarity scoring (benchmark/sweep_*.py, run_public_benchmark.py).
-rapidfuzz
-
-# --- Optional ---------------------------------------------------------------
-# Only needed to source a libpdfium.so when NOT using the vendored one, i.e. for
-# `--no-default-features` builds or non-x86_64-Linux hosts. setup.sh installs it
-# on demand in that case. The default build embeds vendor/libpdfium.so and needs
-# nothing here.
-# pypdfium2
-#
-# The cross-parser comparison (benchmark/run_parser_comparison.py and
-# run_opendataloader_comparison.py) provisions its competitors and their official
-# scorers into dedicated venvs under benchmark/.venv-*, because none of those
-# dependency sets can share an environment. Do not add them here.
+pytest>=8.0
+reportlab>=4.2

@@ -71,7 +71,7 @@ const FIGURE_TEXT_MAJORITY: f64 = 0.5;
 ///
 /// Consumers that want the page markers -- the Python bindings' `result.pages`,
 /// and anything that splits output per page -- simply do not pass the flag.
-/// Read once per page by [`parse_page_local`] and passed down from there, rather
+/// Read once per page by `parse_page_local` and passed down from there, rather
 /// than consulted deep in the walk: `page_elements` takes the answer as an
 /// argument so its tests can set it directly. An environment read inside it would
 /// make those tests race each other, since cargo runs them as threads in one
@@ -185,6 +185,10 @@ pub struct PageOptions<'a> {
     pub plain: bool,
     /// Populate structured [`DocumentBlock`] metadata alongside Markdown.
     pub include_blocks: bool,
+    /// Write cropped figure PNGs to `assets_dir`. When `false`, figure blocks
+    /// are still recorded with their bounding box, but no directories or image
+    /// files are created on disk.
+    pub write_files: bool,
 }
 
 /// A figure-summary job deferred until after the walk (the caller runs these,
@@ -335,7 +339,7 @@ fn find_figures(geom: &PageGeometry, tables: &[DetectedTable], chars: &[Char]) -
 
 /// One piece of the page, in reading order. Prose arrives already rendered;
 /// tables and figures arrive as indices, because rendering them needs the
-/// `PdfPage` and the assets directory that only [`parse_page_local`] holds.
+/// `PdfPage` and the assets directory that only `parse_page_local` holds.
 #[cfg(test)]
 #[derive(Debug, Clone, PartialEq)]
 enum Emitted {
@@ -374,10 +378,12 @@ fn char_owned_by(ch: &Char, regions: &[BBox]) -> bool {
     owned_by_point(cx, cy, regions)
 }
 
+type RenderedTable = (String, Option<Box<DocumentBlock>>, usize);
+
 #[derive(Debug, Clone)]
 enum Assembled {
     Text(String, Vec<DocumentBlock>),
-    Table(String, Option<Box<DocumentBlock>>),
+    Table(String, Option<Box<DocumentBlock>>, usize),
     Figure(usize),
 }
 
@@ -455,7 +461,7 @@ fn page_elements(
         .into_iter()
         .map(|a| match a {
             Assembled::Text(s, _) => Emitted::Text(s),
-            Assembled::Table(s, _) => Emitted::Table(s),
+            Assembled::Table(s, _, _) => Emitted::Table(s),
             Assembled::Figure(i) => Emitted::Figure(i),
         })
         .collect()
@@ -482,8 +488,7 @@ fn page_assembled(
     // whose grid comes out empty is dropped: it renders nothing, so it can only
     // displace prose.
     let mut by_mid: Option<Vec<&Char>> = None;
-    let mut rendered: Vec<Option<(String, Option<Box<DocumentBlock>>)>> =
-        Vec::with_capacity(tables.len());
+    let mut rendered: Vec<Option<RenderedTable>> = Vec::with_capacity(tables.len());
     for t in tables {
         let sorted = by_mid.get_or_insert_with(|| sort_by_vertical_mid(chars));
         let spanned = extract_spanned_table(t, sorted);
@@ -491,9 +496,10 @@ fn page_assembled(
         if md.trim().is_empty() {
             rendered.push(None);
         } else {
+            let content_len: usize = spanned.cells.iter().map(|c| c.text.chars().count()).sum();
             let blk =
                 include_blocks.then(|| Box::new(make_table_block(t.bbox, md.clone(), &spanned)));
-            rendered.push(Some((md, blk)));
+            rendered.push(Some((md, blk, content_len)));
         }
     }
     let table_boxes: Vec<BBox> = tables
@@ -575,9 +581,10 @@ fn page_assembled(
         let md = table_to_markdown_or_html(&spanned);
         if !md.trim().is_empty() {
             let idx = rendered.len();
+            let content_len: usize = spanned.cells.iter().map(|c| c.text.chars().count()).sum();
             let blk =
                 include_blocks.then(|| Box::new(make_table_block(bt.bbox, md.clone(), &spanned)));
-            rendered.push(Some((md, blk)));
+            rendered.push(Some((md, blk, content_len)));
             all_table_boxes.push(bt.bbox);
             borderless_items.push((bt.bbox, idx));
         }
@@ -597,10 +604,10 @@ fn page_assembled(
             std::collections::BTreeMap::new();
         for &idx in &rotated_indices {
             let c = &chars[idx];
-            if char_owned_by(c, &table_boxes) || char_owned_by(c, owning_figures) {
+            if char_owned_by(c, &all_table_boxes) || char_owned_by(c, owning_figures) {
                 continue;
             }
-            let bucket = ((c.angle_deg / 2.0).round() as i32 * 2).rem_euclid(360);
+            let bucket = crate::geometry::angle_bucket(c.angle_deg);
             by_angle.entry(bucket).or_default().push(idx);
         }
         let sole_content_page = upright_chars.is_empty()
@@ -782,8 +789,8 @@ fn page_assembled(
                 }
                 ItemKind::Table(i) => {
                     flush(&mut run, &mut out);
-                    if let Some((md, blk)) = rendered[i].clone() {
-                        out.push(Assembled::Table(md, blk));
+                    if let Some((md, blk, content_len)) = rendered[i].clone() {
+                        out.push(Assembled::Table(md, blk, content_len));
                     }
                 }
                 // Plain mode emits document content only, so a figure
@@ -845,7 +852,7 @@ fn figure_clip(
 /// When PDFium cannot load the page's text layer. Everything after that
 /// degrades per element instead: a figure that fails to render or crop becomes
 /// a comment in the Markdown.
-pub fn parse_page_local(
+pub(crate) fn parse_page_local(
     page: &PdfPage,
     page_num: usize,
     opts: &PageOptions,
@@ -890,10 +897,10 @@ pub fn parse_page_local(
                     doc_blocks.extend(sub_blocks);
                 }
             }
-            Assembled::Table(md, tbl_blk) => {
+            Assembled::Table(md, tbl_blk, content_len) => {
                 let stripped = md.trim().to_string();
                 if !stripped.is_empty() {
-                    local_text_len += stripped.chars().count();
+                    local_text_len += content_len;
                     elements.push(stripped);
                     if opts.include_blocks {
                         if let Some(mut tb) = tbl_blk {
@@ -905,6 +912,27 @@ pub fn parse_page_local(
             }
             Assembled::Figure(i) => {
                 let bbox = clip_bbox(&figures[i], page_width, page_height);
+                if !opts.write_files {
+                    image_count += 1;
+                    let fig_md = format!(
+                        "<!-- Figure on Page {page_num} (not saved: write_files=false) -->"
+                    );
+                    if opts.include_blocks {
+                        doc_blocks.push(DocumentBlock {
+                            page: page_num,
+                            kind: "figure".to_string(),
+                            bbox: [bbox.x0, bbox.top, bbox.x1, bbox.bottom],
+                            text: String::new(),
+                            markdown: fig_md.clone(),
+                            level: None,
+                            ordered: None,
+                            table: None,
+                            image_path: None,
+                        });
+                    }
+                    elements.push(fig_md);
+                    continue;
+                }
                 let filename = format!("page_{page_num}_img_{img_counter}.png");
                 img_counter += 1;
                 let full_path = opts.assets_dir.join(&filename);

@@ -55,7 +55,7 @@ PDFium is licensed under the 3-Clause BSD License:
 2. pdfplumber and pdfminer.six  --  algorithms reimplemented from source
 -------------------------------------------------------------------------------
 
-No code from either project is copied into this repository. Two components are
+No code from either project is copied into this repository. Three components are
 nonetheless close reimplementations, read from the upstream sources, and are
 acknowledged here rather than merely in comments:
 
@@ -73,6 +73,9 @@ acknowledged here rather than merely in comments:
 
     pdfplumber    https://github.com/jsvine/pdfplumber        (MIT)
     pdfminer.six  https://github.com/pdfminer/pdfminer.six    (MIT)
+
+  Copyright (c) 2015, Jeremy Singer-Vine
+  Copyright (c) 2004-2016  Yusuke Shinyama <yusuke at shinyama dot jp>
 
   MIT License
 
@@ -96,16 +99,19 @@ acknowledged here rather than merely in comments:
 
 
 -------------------------------------------------------------------------------
-3. Benchmark corpus  --  benchmark/public_corpus/
+3. Benchmark corpora  --  benchmark/
 -------------------------------------------------------------------------------
 
-The 20 PDFs in `benchmark/public_corpus/` are third-party public documents,
-included so the benchmark is reproducible. `manifest.json` records the source
-URL of each. They comprise arXiv preprints (arXiv.org submission licenses),
-US federal government publications (govinfo, census.gov, federalreserve.gov --
-public domain as US government works), Berkshire Hathaway shareholder letters,
-Wikipedia article exports (CC BY-SA 4.0), and a 1980s US patent (public domain).
-Each remains under its own terms; none is covered by this project's license.
+No third-party PDFs are bundled in this repository or its published packages.
+The synthetic Tier A and Domain benchmark suites (`benchmark/generate_corpus.py`
+and `benchmark/generate_domain_corpus.py`) generate disposable PDFs locally from
+fictional text and Pillow-drawn assets.
+
+Optional Tier B real-world benchmarks (`opendataloader-bench` and
+`allenai/olmOCR-bench`) are fetched on demand into the gitignored
+`benchmark/datasets/tier_b/` directory by `benchmark/fetch_public_corpus.py`.
+Each fetched document remains under its upstream license; none is covered by
+this project's license.
 
 
 -------------------------------------------------------------------------------

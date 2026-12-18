@@ -41,16 +41,15 @@ documents the full resolution order, and `PDFIUM_LIB_PATH` overrides everything.
 
 ## Updating
 
-```bash
-./scripts/update_vendored_pdfium.sh              # latest upstream release
-./scripts/update_vendored_pdfium.sh 151.0.7920   # a specific tag
-```
-
-The script downloads, verifies its own download, replaces the library, rewrites
-`version.json` and `libpdfium.so.sha256`, and reminds you to update the sha256 in
-`../NOTICE`. Rebuild and run the tests afterwards: PDFium's rasterizer output is
-not bit-stable across builds, and `tests/spacing_integration.rs` asserts on
-extracted text.
+1. Download a matching `x86_64-unknown-linux-gnu` archive from
+   <https://github.com/bblanchon/pdfium-binaries/releases>.
+2. Replace `vendor/libpdfium.so` and update `vendor/version.json` with the new
+   build number.
+3. Recompute the checksum (`sha256sum libpdfium.so > libpdfium.so.sha256`) and
+   update the sha256/build references in `../NOTICE` and this file.
+4. Rebuild and run `cargo test --release --lib` and `pytest -v tests/test_python_api.py`.
+   PDFium's rasterizer output is not bit-stable across builds, so review any
+   visual/text diffs carefully.
 
 ## Minimum build number
 

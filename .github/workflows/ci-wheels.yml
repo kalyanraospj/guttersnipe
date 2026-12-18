@@ -7,6 +7,13 @@ on:
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   rust-test:
     strategy:
@@ -25,13 +32,50 @@ jobs:
         run: cargo fmt -- --check
       - name: Run unit tests
         run: cargo test --release --lib
-      - name: Run clippy
+      - name: Run loopback HTTP stub test
+        run: cargo test --release --lib -- --ignored generate_content_round_trips_local_http_stub
+      - name: Run benchmark scorer tests
+        if: runner.os == 'Linux'
+        run: |
+          python3 -m pip install --upgrade pytest rapidfuzz beautifulsoup4 lxml
+          python3 -m pytest -v benchmark/test_scoring.py
+      - name: Run clippy (default features)
         run: cargo clippy --all-targets -- -D warnings
-      - name: Check rustdoc
+      - name: Check non-embedded build
+        if: runner.os == 'Linux'
+        run: cargo build --release --no-default-features
+      - name: Check rustdoc (default features)
         if: runner.os == 'Linux'
         env:
           RUSTDOCFLAGS: "-D warnings"
         run: cargo doc --no-deps
+      - name: Check crate archive packaging
+        if: runner.os == 'Linux'
+        run: cargo package --no-verify --allow-dirty
+
+  msrv-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@1.88
+      - uses: Swatinem/rust-cache@v2
+      - name: Verify MSRV 1.88
+        run: cargo check --all-targets
+
+  security-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: rustsec/audit-check@v2
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+  docker-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Verify Docker image builds
+        run: docker build -t guttersnipe:ci .
 
   build-wheels:
     needs: rust-test
@@ -96,34 +140,8 @@ jobs:
         run: |
           whl="$(ls -1 dist/*.whl | head -n 1)"
           python -m pip install --upgrade pip
-          python -m pip install "$whl" reportlab
-          python - <<'PY'
-          import json, os, tempfile
-          from reportlab.pdfgen import canvas
-          os.environ["PDF_NO_LLM"] = "1"
-          import guttersnipe
-          with tempfile.TemporaryDirectory() as td:
-              pdf = os.path.join(td, "smoke.pdf")
-              c = canvas.Canvas(pdf)
-              c.setFont("Helvetica-Bold", 16)
-              c.drawString(72, 720, "CI Wheel Smoke Test")
-              c.setFont("Helvetica", 11)
-              c.drawString(72, 690, "Cross-platform PDFium and worker verification.")
-              c.showPage()
-              c.save()
-              res = guttersnipe.parse(pdf, output_dir=td, workers=2, image_summary=False)
-              assert len(res.pages) == 1 and res.failures == 0, res
-              assert "CI Wheel Smoke Test" in res.markdown, res.markdown
-              assert len(res.blocks) >= 2 and len(res.blocks[0]["bbox"]) == 4, res.blocks
-              assert len(res.chunks(max_tokens=128)) >= 1
-              parsed_json = json.loads(res.to_json(max_tokens=128))
-              assert parsed_json["total_pages"] == 1 and len(parsed_json["blocks"]) >= 2
-              with open(pdf, "rb") as f:
-                  res_bytes = guttersnipe.parse_bytes(f.read(), name="smoke.pdf", workers=1, image_summary=False)
-              assert res_bytes.markdown == res.markdown
-              assert len(res_bytes.blocks) == len(res.blocks)
-          print("Smoke test passed:", guttersnipe.__version__)
-          PY
+          python -m pip install "$whl" reportlab pytest
+          python -m pytest -v tests/test_python_api.py
 
       - name: Smoke-test installed wheel (Windows)
         if: runner.os == 'Windows'
@@ -131,34 +149,8 @@ jobs:
         run: |
           $whl = Get-ChildItem dist/*.whl | Select-Object -First 1 -ExpandProperty FullName
           python -m pip install --upgrade pip
-          python -m pip install "$whl" reportlab
-          python -c @"
-          import json, os, tempfile
-          from reportlab.pdfgen import canvas
-          os.environ['PDF_NO_LLM'] = '1'
-          import guttersnipe
-          with tempfile.TemporaryDirectory() as td:
-              pdf = os.path.join(td, 'smoke.pdf')
-              c = canvas.Canvas(pdf)
-              c.setFont('Helvetica-Bold', 16)
-              c.drawString(72, 720, 'CI Wheel Smoke Test')
-              c.setFont('Helvetica', 11)
-              c.drawString(72, 690, 'Cross-platform PDFium and worker verification.')
-              c.showPage()
-              c.save()
-              res = guttersnipe.parse(pdf, output_dir=td, workers=2, image_summary=False)
-              assert len(res.pages) == 1 and res.failures == 0, res
-              assert 'CI Wheel Smoke Test' in res.markdown, res.markdown
-              assert len(res.blocks) >= 2 and len(res.blocks[0]['bbox']) == 4, res.blocks
-              assert len(res.chunks(max_tokens=128)) >= 1
-              parsed_json = json.loads(res.to_json(max_tokens=128))
-              assert parsed_json['total_pages'] == 1 and len(parsed_json['blocks']) >= 2
-              with open(pdf, 'rb') as f:
-                  res_bytes = guttersnipe.parse_bytes(f.read(), name='smoke.pdf', workers=1, image_summary=False)
-              assert res_bytes.markdown == res.markdown
-              assert len(res_bytes.blocks) == len(res.blocks)
-          print('Smoke test passed:', guttersnipe.__version__)
-          "@
+          python -m pip install "$whl" reportlab pytest
+          python -m pytest -v tests/test_python_api.py
 
       - uses: actions/upload-artifact@v4
         with:
@@ -167,11 +159,20 @@ jobs:
 
   publish-pypi:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: build-wheels
+    needs: [build-wheels, msrv-check, security-audit, docker-build]
     runs-on: ubuntu-latest
+    environment: pypi
     permissions:
       id-token: write
     steps:
+      - uses: actions/checkout@v7
+      - name: Verify release tag matches Cargo.toml and pyproject.toml
+        run: |
+          tag_ver="${GITHUB_REF_NAME#v}"
+          cargo_ver="$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml","rb"))["package"]["version"])')"
+          py_ver="$(python3 -c 'import tomllib; print(tomllib.load(open("pyproject.toml","rb"))["project"]["version"])')"
+          echo "tag=$tag_ver cargo=$cargo_ver pyproject=$py_ver"
+          test "$tag_ver" = "$cargo_ver" && test "$tag_ver" = "$py_ver"
       - uses: actions/download-artifact@v4
         with:
           pattern: wheel-*

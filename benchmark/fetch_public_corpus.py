@@ -139,7 +139,7 @@ def fetch_opendataloader(dest_dir: Path, limit: int | None = None) -> list[dict[
     return entries
 
 
-def fetch_olmocr(dest_dir: Path, limit: int = 25) -> list[dict[str, Any]]:
+def fetch_olmocr(dest_dir: Path, limit: int | None = 25) -> list[dict[str, Any]]:
     from huggingface_hub import snapshot_download
 
     repo_dir = dest_dir / "olmOCR-bench"
@@ -152,6 +152,7 @@ def fetch_olmocr(dest_dir: Path, limit: int = 25) -> list[dict[str, Any]]:
     )
 
     entries: list[dict[str, Any]] = []
+    pdfs_root = (repo_dir / "bench_data" / "pdfs").resolve()
     jsonl_files = sorted((repo_dir / "bench_data").glob("*.jsonl"))
     for jf in jsonl_files:
         cat = jf.stem
@@ -160,9 +161,12 @@ def fetch_olmocr(dest_dir: Path, limit: int = 25) -> list[dict[str, Any]]:
                 continue
             rec = json.loads(line)
             pdf_rel = rec.get("pdf")
-            if not pdf_rel:
+            if not pdf_rel or not isinstance(pdf_rel, str):
                 continue
-            pdf_path = repo_dir / "bench_data" / "pdfs" / pdf_rel
+            pdf_path = (pdfs_root / pdf_rel).resolve()
+            if not pdf_path.is_relative_to(pdfs_root):
+                print(f"[!] Skipping unsafe PDF path outside bench_data/pdfs: {pdf_rel!r}")
+                continue
             if not pdf_path.is_file():
                 continue
             doc_id = f"olm_{cat}_{pdf_path.stem}"
@@ -196,7 +200,7 @@ def fetch_olmocr(dest_dir: Path, limit: int = 25) -> list[dict[str, Any]]:
                     "pages": 1,
                 }
             )
-            if len(entries) >= limit:
+            if limit is not None and len(entries) >= limit:
                 return entries
     return entries
 
@@ -219,7 +223,7 @@ def main() -> None:
     if args.dataset in ("opendataloader", "all"):
         docs.extend(fetch_opendataloader(TIER_B_DIR, limit=limit))
     if args.dataset in ("olmocr", "all"):
-        docs.extend(fetch_olmocr(TIER_B_DIR, limit=limit or 25))
+        docs.extend(fetch_olmocr(TIER_B_DIR, limit=limit))
 
     manifest = {"tier": "tier_b", "documents": docs}
     (TIER_B_DIR / "manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")

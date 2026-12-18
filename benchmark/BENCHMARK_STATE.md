@@ -1,4 +1,8 @@
-# Benchmark Implementation State Checkpoint
+# Benchmark Implementation State Checkpoint (Historical Snapshot)
+
+> **Note:** Historical working notes from initial benchmark setup (`2026-12-18`).
+> Current authoritative results live in the root `README.md`, and pinned package
+> versions live in `benchmark/requirements-bench.txt`.
 
 **Updated**: 2026-12-18  
 **Host**: macOS `27.2.1` (`Darwin 27.2.0`, ARM64, 10 CPUs, 24 GiB RAM)  
@@ -65,4 +69,4 @@
    benchmark/.venv-bench/bin/python benchmark/fetch_public_corpus.py --dataset opendataloader --limit 20
    benchmark/.venv-bench/bin/python benchmark/runner.py --tier all --engines guttersnipe_w1,guttersnipe_w4,guttersnipe_plain,pymupdf4llm,pymupdf,pdfplumber,pdfminer,pypdf,pdftext,pypdfium2 --runs 2
    ```
-3. **Optional follow-ups**: Investigate Tier A accuracy gaps (`borderless_table` 0.0%, `bold_runin` 0.0%, `list_f1` 50.0%, `fig_acc` 50.0%) or build/test `guttersnipe_py` on Linux/Docker.
+3. **Current status**: Tier A (`12` PDFs, `10,122` pages) and `tier_domains` (`8` PDFs) completed across all **12** engines (including `guttersnipe_py_w1`). `borderless_table` and `list_f1` now score **100.0%**; remaining Tier A gaps (`fig_acc` 50.0% vector chart veto and `bold_runin` 0.0%) are documented in root `README.md`.

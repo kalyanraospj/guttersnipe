@@ -369,6 +369,7 @@ fn process_loaded_range(
             has_form_data,
             plain: opts.plain,
             include_blocks: opts.include_blocks,
+            write_files: opts.write_files,
         };
 
         for page_num in start..=end {
@@ -1256,7 +1257,10 @@ pub fn parse_pdf(
     )
 }
 
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "internal outcome assembler passing explicit run context"
+)]
 fn finalize_outcome(
     collected: Collector,
     total_pages: usize,
@@ -1477,6 +1481,9 @@ fn run_workers_parallel(
         if opts.include_blocks {
             cmd.arg("--emit-blocks");
         }
+        if !opts.write_files {
+            cmd.arg("--no-write-files");
+        }
         if opts.plain || crate::page::plain_output() {
             cmd.env("PDF_PLAIN", "1");
         }
@@ -1535,16 +1542,24 @@ fn run_workers_parallel(
         };
         match finished {
             Some(chunk) => {
-                // The worker names the chunk it finished, so a stray line cannot
-                // desynchronise the accounting.
-                let expected = pool[slot].in_flight.take();
-                if expected != Some(chunk) {
+                // The worker names the chunk it finished; reject mismatches and
+                // spurious acks rather than absorbing output for the wrong range.
+                let Some(expected) = pool[slot].in_flight.take() else {
+                    eprintln!("\n[Warning] worker {slot} sent spurious ack {chunk:?}; ignoring");
+                    continue;
+                };
+                if expected != chunk {
                     eprintln!(
-                        "\n[Warning] worker {slot} reported {chunk:?} while assigned {expected:?}"
+                        "\n[Warning] worker {slot} reported {chunk:?} while assigned {expected:?}; failing assigned chunk"
                     );
+                    collected.fail_chunk(
+                        expected,
+                        &format!("worker {slot} ack mismatch: reported {chunk:?}"),
+                    );
+                } else {
+                    // Still running: it answered, so there is no exit status to report.
+                    collect_worker_output(&out_path(expected), expected, collected, None);
                 }
-                // Still running: it answered, so there is no exit status to report.
-                collect_worker_output(&out_path(chunk), chunk, collected, None);
                 outstanding -= 1;
                 eprint!(
                     "\rParsing pages completed: {}/{}...",
@@ -1695,12 +1710,18 @@ fn assign_next(
         worker.stdin = None; // EOF: the child's read loop ends and it exits 0.
         return;
     };
-    let line = format!(
-        "{}:{}\t{}\n",
-        chunk.0,
-        chunk.1,
-        out_path(chunk).to_string_lossy()
-    );
+    let cmd = PersistentWorkerCmd {
+        start: chunk.0,
+        end: chunk.1,
+        out: out_path(chunk),
+    };
+    let Ok(mut line) = serde_json::to_string(&cmd) else {
+        queue.push_front(chunk);
+        worker.alive = false;
+        worker.stdin = None;
+        return;
+    };
+    line.push('\n');
     let ok = worker.stdin.as_mut().is_some_and(|s| {
         s.write_all(line.as_bytes())
             .and_then(|()| s.flush())
@@ -1885,8 +1906,61 @@ pub struct BatchJob<'a> {
     pub assets_dir: &'a Path,
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
+struct PersistentWorkerCmd {
+    start: usize,
+    end: usize,
+    out: PathBuf,
+}
+
+#[derive(serde::Serialize, serde::Deserialize)]
+struct BatchWorkerCmd {
+    job_idx: usize,
+    start: usize,
+    end: usize,
+    pdf_path: PathBuf,
+    assets_dir: PathBuf,
+    out_path: PathBuf,
+}
+
+fn write_json_atomic(path: &Path, json: &str) -> Result<(), Error> {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static SEQ: AtomicU64 = AtomicU64::new(0);
+    let tmp_name = format!(
+        ".{}.{}.{}.tmp",
+        path.file_name().and_then(|s| s.to_str()).unwrap_or("chunk"),
+        std::process::id(),
+        SEQ.fetch_add(1, Ordering::Relaxed)
+    );
+    let tmp = path.with_file_name(tmp_name);
+    std::fs::write(&tmp, json).map_err(Error::io("cannot write worker temp output", &tmp))?;
+    std::fs::rename(&tmp, path).map_err(|source| {
+        let _ = std::fs::remove_file(&tmp);
+        Error::Io {
+            what: "cannot commit worker output",
+            path: path.to_path_buf(),
+            source,
+        }
+    })
+}
+
+fn worker_io_err(what: impl Into<String>, source: std::io::Error) -> Error {
+    Error::Worker {
+        what: what.into(),
+        source,
+    }
+}
+
+fn worker_msg_err(what: impl Into<String>) -> Error {
+    Error::Worker {
+        what: what.into(),
+        source: std::io::Error::new(std::io::ErrorKind::InvalidData, "invalid worker protocol"),
+    }
+}
+
 /// Persistent single-document worker loop: binds `Pdfium` and loads `pdf_path`
-/// once, then serves `START:END\t<out-file>` commands from stdin.
+/// once, then serves newline-delimited JSON commands (`start`, `end`, `out`)
+/// from stdin.
 ///
 /// # Errors
 ///
@@ -1896,7 +1970,7 @@ pub fn run_persistent_worker_loop(
     pdf_path: &Path,
     assets_dir: &Path,
     opts: &ParseOptions,
-) -> Result<()> {
+) -> Result<(), Error> {
     use std::io::{BufRead, Write};
 
     let bindings = Pdfium::bind_to_library(crate::pdfium_lib_path())
@@ -1909,32 +1983,35 @@ pub fn run_persistent_worker_loop(
     let stdin = std::io::stdin();
     let mut stdout = std::io::stdout();
     for line in stdin.lock().lines() {
-        let line = line.context("reading worker command")?;
+        let line = line.map_err(|e| worker_io_err("reading worker command", e))?;
         let line = line.trim();
         if line.is_empty() {
             continue;
         }
-        let (range, out) = line
-            .split_once('\t')
-            .with_context(|| format!("malformed worker command {line:?}"))?;
-        let (start, end) = parse_worker_range(range)?;
-        let results = process_loaded_range(&doc, pdf_path, start, end, assets_dir, opts);
-        let json = serde_json::to_string(&results).context("serializing worker results")?;
-        std::fs::write(out, json).with_context(|| format!("writing worker output to {out}"))?;
-        writeln!(stdout, "OK {start}:{end}").context("acking worker chunk")?;
-        stdout.flush().context("flushing worker ack")?;
+        let cmd: PersistentWorkerCmd = serde_json::from_str(line)
+            .map_err(|e| worker_msg_err(format!("malformed worker command: {e}")))?;
+        validate_worker_range(cmd.start, cmd.end)?;
+        let results = process_loaded_range(&doc, pdf_path, cmd.start, cmd.end, assets_dir, opts);
+        let json = serde_json::to_string(&results)
+            .map_err(|e| Error::Json(format!("serializing worker results: {e}")))?;
+        write_json_atomic(&cmd.out, &json)?;
+        writeln!(stdout, "OK {}:{}", cmd.start, cmd.end)
+            .map_err(|e| worker_io_err("acking worker chunk", e))?;
+        stdout
+            .flush()
+            .map_err(|e| worker_io_err("flushing worker ack", e))?;
     }
     Ok(())
 }
 
 /// Persistent multi-document batch worker loop: binds `Pdfium` once for the
 /// process lifetime, caches the most recently opened `PdfDocument`, and serves
-/// `IDX\tSTART:END\tPDF_PATH\tASSETS_DIR\tOUT_PATH` lines from stdin.
+/// newline-delimited JSON commands from stdin.
 ///
 /// # Errors
 ///
 /// Returns an error if `libpdfium` cannot bind or stdin/stdout I/O fails.
-pub fn run_batch_worker_loop(opts: &ParseOptions) -> Result<()> {
+pub fn run_batch_worker_loop(opts: &ParseOptions) -> Result<(), Error> {
     use std::io::{BufRead, Write};
 
     let bindings = Pdfium::bind_to_library(crate::pdfium_lib_path())
@@ -1945,55 +2022,54 @@ pub fn run_batch_worker_loop(opts: &ParseOptions) -> Result<()> {
     let stdin = std::io::stdin();
     let mut stdout = std::io::stdout();
     for line in stdin.lock().lines() {
-        let line = line.context("reading batch worker command")?;
+        let line = line.map_err(|e| worker_io_err("reading batch worker command", e))?;
         let line = line.trim();
         if line.is_empty() {
             continue;
         }
-        let parts: Vec<&str> = line.splitn(5, '\t').collect();
-        if parts.len() != 5 {
-            anyhow::bail!("malformed batch worker command {line:?}");
-        }
-        let job_idx: usize = parts[0].parse().context("batch job_idx")?;
-        let (start, end) = parse_worker_range(parts[1])?;
-        let pdf_path = Path::new(parts[2]);
-        let assets_dir = Path::new(parts[3]);
-        let out_path = Path::new(parts[4]);
+        let cmd: BatchWorkerCmd = serde_json::from_str(line)
+            .map_err(|e| worker_msg_err(format!("malformed batch worker command: {e}")))?;
+        validate_worker_range(cmd.start, cmd.end)?;
 
         let need_open = cached
             .as_ref()
-            .is_none_or(|(cached_path, _)| cached_path != pdf_path);
+            .is_none_or(|(cached_path, _)| cached_path != &cmd.pdf_path);
         if need_open {
             // Drop the prior document before loading the next.
             drop(cached.take());
             let doc = pdfium
-                .load_pdf_from_file(pdf_path, None)
+                .load_pdf_from_file(&cmd.pdf_path, None)
                 .map_err(|e| Error::Pdfium(format!("open pdf: {e:?}")))?;
-            cached = Some((pdf_path.to_path_buf(), doc));
+            cached = Some((cmd.pdf_path.clone(), doc));
         }
         let Some((_, doc)) = cached.as_ref() else {
             unreachable!("cached just populated");
         };
-        let results = process_loaded_range(doc, pdf_path, start, end, assets_dir, opts);
-        let json = serde_json::to_string(&results).context("serializing batch worker results")?;
-        std::fs::write(out_path, json)
-            .with_context(|| format!("writing worker output to {}", out_path.display()))?;
-        writeln!(stdout, "OK {job_idx}:{start}:{end}").context("acking batch worker chunk")?;
-        stdout.flush().context("flushing batch worker ack")?;
+        let results = process_loaded_range(
+            doc,
+            &cmd.pdf_path,
+            cmd.start,
+            cmd.end,
+            &cmd.assets_dir,
+            opts,
+        );
+        let json = serde_json::to_string(&results)
+            .map_err(|e| Error::Json(format!("serializing batch worker results: {e}")))?;
+        write_json_atomic(&cmd.out_path, &json)?;
+        writeln!(stdout, "OK {}:{}:{}", cmd.job_idx, cmd.start, cmd.end)
+            .map_err(|e| worker_io_err("acking batch worker chunk", e))?;
+        stdout
+            .flush()
+            .map_err(|e| worker_io_err("flushing batch worker ack", e))?;
     }
     Ok(())
 }
 
-fn parse_worker_range(s: &str) -> Result<(usize, usize)> {
-    let (a, b) = s
-        .split_once(':')
-        .with_context(|| format!("range must be START:END, got {s:?}"))?;
-    let start: usize = a.trim().parse().context("range start")?;
-    let end: usize = b.trim().parse().context("range end")?;
+fn validate_worker_range(start: usize, end: usize) -> Result<(), Error> {
     if start == 0 || end < start {
-        anyhow::bail!("invalid range {start}:{end}");
+        return Err(worker_msg_err(format!("invalid range {start}:{end}")));
     }
-    Ok((start, end))
+    Ok(())
 }
 
 struct BatchChunk {
@@ -2143,9 +2219,23 @@ pub fn parse_pdfs_batch(
     }
 
     if let Err(e) = run_batch_workers_pool(jobs, opts, &mut queue, &mut job_states) {
-        return jobs
-            .iter()
-            .map(|_| Err(Error::Pdfium(e.to_string())))
+        let detail = e.to_string();
+        let mut first = Some(e);
+        for (job_idx, state) in job_states.into_iter().enumerate() {
+            if state.is_some() {
+                let err = first.take().unwrap_or_else(|| Error::Worker {
+                    what: format!("batch pool failed: {detail}"),
+                    source: std::io::Error::other(detail.clone()),
+                });
+                outcomes[job_idx] = Some(Err(err));
+            }
+        }
+        return outcomes
+            .into_iter()
+            .enumerate()
+            .map(|(i, o)| {
+                o.unwrap_or_else(|| Err(Error::EmptyDocument(jobs[i].pdf_path.to_path_buf())))
+            })
             .collect();
     }
 
@@ -2164,7 +2254,10 @@ pub fn parse_pdfs_batch(
 
     outcomes
         .into_iter()
-        .map(|o| o.unwrap_or_else(|| Err(Error::EmptyDocument(PathBuf::new()))))
+        .enumerate()
+        .map(|(i, o)| {
+            o.unwrap_or_else(|| Err(Error::EmptyDocument(jobs[i].pdf_path.to_path_buf())))
+        })
         .collect()
 }
 
@@ -2254,6 +2347,9 @@ fn run_batch_workers_pool(
         if opts.include_blocks {
             cmd.arg("--emit-blocks");
         }
+        if !opts.write_files {
+            cmd.arg("--no-write-files");
+        }
         if opts.plain || crate::page::plain_output() {
             cmd.env("PDF_PLAIN", "1");
         }
@@ -2317,15 +2413,21 @@ fn run_batch_workers_pool(
         };
         let out_p = make_out(&chunk);
         let job = &jobs[chunk.job_idx];
-        let cmd_line = format!(
-            "{}\t{}:{}\t{}\t{}\t{}\n",
-            chunk.job_idx,
-            chunk.start,
-            chunk.end,
-            job.pdf_path.to_string_lossy(),
-            job.assets_dir.to_string_lossy(),
-            out_p.to_string_lossy()
-        );
+        let cmd = BatchWorkerCmd {
+            job_idx: chunk.job_idx,
+            start: chunk.start,
+            end: chunk.end,
+            pdf_path: job.pdf_path.to_path_buf(),
+            assets_dir: job.assets_dir.to_path_buf(),
+            out_path: out_p.clone(),
+        };
+        let Ok(mut cmd_line) = serde_json::to_string(&cmd) else {
+            queue.push_front(chunk);
+            worker.alive = false;
+            worker.stdin = None;
+            return;
+        };
+        cmd_line.push('\n');
         let ok = worker.stdin.as_mut().is_some_and(|s| {
             s.write_all(cmd_line.as_bytes())
                 .and_then(|()| s.flush())
@@ -2351,9 +2453,24 @@ fn run_batch_workers_pool(
             break;
         };
         match finished {
-            Some(_) => {
-                if let Some(chunk) = pool[slot].0.in_flight.take() {
-                    if let Some(Some((_, _, collected))) = job_states.get_mut(chunk.job_idx) {
+            Some(ack) => {
+                let Some(chunk) = pool[slot].0.in_flight.take() else {
+                    eprintln!(
+                        "\n[Warning] batch worker {slot} sent spurious ack {ack:?}; ignoring"
+                    );
+                    continue;
+                };
+                let expected = (chunk.job_idx, chunk.start, chunk.end);
+                if let Some(Some((_, _, collected))) = job_states.get_mut(chunk.job_idx) {
+                    if ack != expected {
+                        eprintln!(
+                            "\n[Warning] batch worker {slot} reported {ack:?} while assigned {expected:?}; failing assigned chunk"
+                        );
+                        collected.fail_chunk(
+                            (chunk.start, chunk.end),
+                            &format!("batch worker {slot} ack mismatch: reported {ack:?}"),
+                        );
+                    } else {
                         collect_worker_output(
                             &pool[slot].1,
                             (chunk.start, chunk.end),
@@ -2361,8 +2478,8 @@ fn run_batch_workers_pool(
                             None,
                         );
                     }
-                    outstanding -= 1;
                 }
+                outstanding -= 1;
                 let (ref mut worker, ref mut out_buf) = pool[slot];
                 assign_batch(worker, out_buf, queue, &mut next_out_path);
                 if worker.in_flight.is_some() {

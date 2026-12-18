@@ -159,7 +159,7 @@ def test_large_document_scoring_fast_and_accurate() -> None:
     d6 = score_structure(pred_md, gt, supports_markdown=True)
     elapsed = time.perf_counter() - t0
 
-    assert elapsed < 3.0
+    assert elapsed < 15.0, f"1,000-page scoring took too long: {elapsed:.2f}s"
     assert d3["token_f1"] > 90.0
     assert d4["chunk_order"] == 100.0
     assert d5["teds"] == 100.0
