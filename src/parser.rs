@@ -1610,6 +1610,7 @@ struct ScratchDir(PathBuf);
 impl ScratchDir {
     fn create() -> Result<Self, Error> {
         static SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        #[cfg_attr(not(unix), allow(unused_mut))]
         let mut builder = std::fs::DirBuilder::new();
         #[cfg(unix)]
         {

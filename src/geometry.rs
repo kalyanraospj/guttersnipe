@@ -131,10 +131,7 @@ pub fn merge_tiled_image_slices(images: &[BBox], edge_tol: f64, gap_tol: f64) ->
         }
         let same_top_bottom =
             (a.top - b.top).abs() <= edge_tol && (a.bottom - b.bottom).abs() <= edge_tol;
-        if same_top_bottom && ((a.x1 - b.x0).abs() <= gap_tol || (b.x1 - a.x0).abs() <= gap_tol) {
-            return true;
-        }
-        false
+        same_top_bottom && ((a.x1 - b.x0).abs() <= gap_tol || (b.x1 - a.x0).abs() <= gap_tol)
     };
 
     for i in 0..n {

@@ -352,6 +352,7 @@ fn trusted_cache_dir() -> Option<PathBuf> {
 /// which case ownership cannot be checked and only the mode is enforced —
 /// [`trusted_cache_dir`] already refuses the *shared* temp location outright in
 /// that case, so this only relaxes the private `HOME`-derived path.
+#[cfg(any(unix, test))]
 fn dir_is_private(is_dir: bool, owner_uid: u32, mode: u32, our_uid: Option<u32>) -> bool {
     // Group- or other-writable means someone else can swap the library.
     is_dir && mode & 0o022 == 0 && our_uid.is_none_or(|u| owner_uid == u)
