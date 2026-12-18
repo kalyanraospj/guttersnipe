@@ -1,0 +1,139 @@
+"""Type stubs for the native extension module.
+
+Mirrors `src/python.rs`. Every `ParseResult` attribute is read-only.
+"""
+
+import os
+from typing import Any, Final
+
+class ParseResult:
+    """Result of a `parse()` call: the rendered Markdown plus run metrics."""
+
+    #: The assembled document.
+    markdown: Final[str]
+    #: Per-page Markdown, ``{"<stem>_page_<n>": text}``, in page order. The keys
+    #: are the same page ids as the ``<!-- PAGE_ID: -->`` markers in the file.
+    #: Every page is present; a failed page holds the same
+    #: ``<!-- Failed to parse page n: ... -->`` comment the file holds.
+    pages: Final[dict[str, str]]
+    #: Structured document elements (``heading``, ``paragraph``, ``list_item``,
+    #: ``table``, ``figure``, ``ocr``) with ``bbox`` and table span grids.
+    blocks: Final[list[dict[str, Any]]]
+    #: Path the Markdown was written to.
+    output_md_path: Final[str]
+    #: Directory holding the Markdown and ``extracted_assets/``.
+    output_dir: Final[str]
+    #: Directory holding the figure crops.
+    assets_dir: Final[str]
+    #: Pages that fell back to LLM vision OCR.
+    pages_scanned: Final[int]
+    #: Summed worker-seconds of local PDFium parsing.
+    local_secs: Final[float]
+    #: Summed request-seconds spent in the LLM page fallback.
+    fallback_secs: Final[float]
+    #: Figure-summary cache hits.
+    cache_hits: Final[int]
+    #: Figure-summary cache misses.
+    cache_misses: Final[int]
+    #: Pages that failed to parse. ``0`` is a clean run.
+    failures: Final[int]
+    #: Total figure summaries produced.
+    total_image_summaries: Final[int]
+
+    def chunks(self, max_tokens: int = 384, overlap: int = 0) -> list[dict[str, Any]]:
+        """Group ``blocks`` into RAG-ready semantic chunks keeping tables intact."""
+        ...
+
+    def to_json(self, max_tokens: int = 384, overlap: int = 0) -> str:
+        """Serialize pages, metrics, structured blocks, and RAG chunks to JSON."""
+        ...
+
+def parse(
+    input: str | os.PathLike[str],
+    output: str | os.PathLike[str] | None = None,
+    output_dir: str | os.PathLike[str] | None = None,
+    workers: int | None = None,
+    resolution: int | None = None,
+    model: str | None = None,
+    api_key: str | None = None,
+    image_summary: bool = True,
+    llm_concurrency: int | None = None,
+    base_url: str | None = None,
+    plain: bool = False,
+    write_files: bool = True,
+    include_blocks: bool = True,
+) -> ParseResult:
+    """Parse a PDF into Markdown.
+
+    Mirrors the ``guttersnipe`` CLI's behaviour and defaults.
+
+    The LLM (scanned-page OCR fallback, figure summaries) is any
+    OpenAI-compatible Chat Completions API. It is used only when ``base_url``,
+    ``api_key`` and ``model`` all resolve; each falls back to its environment
+    variables, and ``PDF_NO_LLM=1`` switches it off regardless.
+
+    :param input: Path to the PDF.
+    :param output: Exact path for the Markdown. Overrides only the Markdown
+        location; figure crops still land next to the *input*.
+    :param output_dir: Put the Markdown **and** ``extracted_assets/`` here. Prefer
+        this over ``output`` -- figure links are relative, so the two only resolve
+        while they sit side by side.
+    :param workers: Worker subprocesses. Defaults to the CPU count. PDFium is not
+        thread-safe, so parallelism is by process.
+    :param resolution: Render DPI for figure crops. Defaults to 300.
+    :param model: Vision model id. Falls back to ``LLM_MODEL``.
+    :param api_key: API key. Falls back to ``LLM_API_KEY``, then
+        ``OPENAI_API_KEY``. A keyless local server takes any dummy value.
+    :param image_summary: Summarize extracted figures via the LLM. When ``False``
+        figures are still cropped and saved, just not summarized.
+    :param llm_concurrency: LLM requests in flight across the whole document,
+        split between concurrently running workers. Defaults to 8.
+    :param base_url: API base, e.g. ``https://api.openai.com/v1`` (the part
+        before ``/chat/completions``). Falls back to ``LLM_BASE_URL``, then
+        ``OPENAI_BASE_URL``.
+    :raises FileNotFoundError: ``input`` does not exist.
+    :raises ValueError: ``input`` is not a regular file, or ``resolution`` or
+        ``llm_concurrency`` is 0.
+    :raises RuntimeError: The document as a whole could not be parsed: no
+        working libpdfium, an unreadable PDF, zero pages, an output location that
+        cannot be written, or worker processes that cannot start. A page that
+        fails does *not* raise; it is counted in ``failures`` and its entry in
+        ``pages`` explains why.
+    """
+    ...
+
+def parse_bytes(
+    data: bytes,
+    name: str = "document.pdf",
+    output: str | os.PathLike[str] | None = None,
+    output_dir: str | os.PathLike[str] | None = None,
+    workers: int | None = None,
+    resolution: int | None = None,
+    model: str | None = None,
+    api_key: str | None = None,
+    image_summary: bool = True,
+    llm_concurrency: int | None = None,
+    base_url: str | None = None,
+    plain: bool = False,
+    write_files: bool = False,
+    include_blocks: bool = True,
+) -> ParseResult:
+    """Parse an in-memory PDF byte buffer into Markdown, blocks, and RAG chunks."""
+    ...
+
+def parse_batch(
+    inputs: list[str | os.PathLike[str]],
+    output_dir: str | os.PathLike[str] | None = None,
+    workers: int | None = None,
+    resolution: int | None = None,
+    model: str | None = None,
+    api_key: str | None = None,
+    image_summary: bool = True,
+    llm_concurrency: int | None = None,
+    base_url: str | None = None,
+    plain: bool = False,
+    write_files: bool = True,
+    include_blocks: bool = True,
+) -> list[ParseResult]:
+    """Parse multiple PDFs while reusing a single PDFium binding or worker pool."""
+    ...

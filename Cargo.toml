@@ -1,0 +1,102 @@
+[package]
+name = "guttersnipe"
+version = "0.1.0"
+edition = "2021"
+description = "Layout-aware PDF to Markdown parser with table detection and reading-order analysis"
+license = "MIT"
+readme = "README.md"
+repository = "https://github.com/kalyanraospj/guttersnipe"
+homepage = "https://github.com/kalyanraospj/guttersnipe"
+# MSRV. A floor, expressed here rather than pinned in rust-toolchain.toml:
+# image 0.25 and libloading 0.9 need >= 1.88.
+rust-version = "1.88"
+keywords = ["pdf", "markdown", "text-extraction", "pdfium", "table-extraction"]
+categories = ["text-processing", "command-line-utilities", "parser-implementations"]
+# Keep the published .crate under crates.io's 10 MB ceiling. vendor/libpdfium.so
+# is 7.3 MB on its own, so the 33 MB benchmark corpus and the 3.4k-line design doc
+# cannot come along. Verify before publishing with:
+#   cargo package --list && ls -l target/package/*.crate
+#
+# Note for whoever publishes: `tests/spacing_integration.rs` is packaged but its
+# fixtures live in the excluded benchmark corpus, so `cargo test` on the published
+# crate skips nothing and fails. Either allow-list the two fixture PDFs (~1.6 MB,
+# still under the ceiling) or exclude that test file too. Not an issue while
+# distribution is clone-and-build.
+exclude = [
+    "/benchmark",
+    "/docs",
+    "/exclude",
+    "/data",
+    "/python",
+    "/.github",
+    "/tests/*.py",
+    "/env*.txt",
+    "**/.DS_Store",
+    "**/__pycache__",
+    "*.pyc",
+]
+
+[[bin]]
+name = "guttersnipe"
+path = "src/main.rs"
+
+[lib]
+name = "guttersnipe"
+path = "src/lib.rs"
+crate-type = ["cdylib", "rlib"]
+
+[features]
+# Embed a known-good libpdfium.so (vendor/libpdfium.so) into the binary so it
+# runs with zero external setup. On by default; disable with
+# `--no-default-features` to build a smaller binary that relies on a
+# system/pypdfium2 libpdfium.so instead.
+default = ["embed-pdfium"]
+embed-pdfium = []
+# Build the PyO3 extension module (src/python.rs). Off by default so the
+# plain CLI build never links pyo3; enabled by maturin via pyproject.toml.
+python = ["dep:pyo3", "pyo3/extension-module"]
+
+[dependencies]
+pdfium-render = "0.8"
+pyo3 = { version = "0.29", features = ["abi3-py39"], optional = true }
+image = "0.25"
+clap = { version = "4", features = ["derive"] }
+reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "rustls-tls"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+base64 = "0.22"
+anyhow = "1"
+# The public error type. Already in the graph through image/pdfium-render, so this
+# adds no crate; it is a proc macro with no runtime cost.
+thiserror = "2"
+num_cpus = "1"
+
+[lints.rust]
+# There is none, and the one place that loads native code (libpdfium) does it
+# through pdfium-render. `deny` rather than `forbid`, so an audited exception can
+# still be allowed locally.
+unsafe_code = "deny"
+missing_docs = "warn"
+
+[lints.clippy]
+# Clippy's default groups, plus a handful of pedantic lints that catch real
+# non-idioms here. The pedantic group as a whole is not enabled: in coordinate
+# code it is mostly cast-precision noise.
+manual_let_else = "warn"
+uninlined_format_args = "warn"
+cloned_instead_of_copied = "warn"
+redundant_closure_for_method_calls = "warn"
+map_unwrap_or = "warn"
+unnested_or_patterns = "warn"
+items_after_statements = "warn"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+# One codegen unit: the parser is a single hot pipeline, so cross-module inlining
+# beats parallel codegen. Measured on a 16,600-page internal report: 85.8s -> 84.4s
+# of summed parse CPU, for a 37s -> 2m47 release build. `lto = "fat"` was measured
+# too and landed at 84.7s -- no better, 4m08 to build -- so it stays thin.
+# NOT `panic = "abort"`: the crate is also a cdylib for PyO3.
+codegen-units = 1

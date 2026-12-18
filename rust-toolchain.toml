@@ -1,0 +1,12 @@
+[toolchain]
+# `stable`, not a pinned version. The minimum supported Rust version is a
+# *floor*, and it belongs in Cargo.toml as `rust-version = "1.88"` (image 0.25
+# and libloading 0.9 need >= 1.88); pinning an exact channel here would instead
+# force every contributor and CI runner onto one toolchain and make a newer
+# stable an error rather than a non-event.
+#
+# What this file is actually for: guaranteeing `rustfmt` and `clippy` are present
+# so `cargo fmt --check` and `cargo clippy` work on a fresh rustup install
+# without a separate `rustup component add`.
+channel = "stable"
+components = ["rustfmt", "clippy"]

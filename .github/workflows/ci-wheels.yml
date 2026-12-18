@@ -1,0 +1,183 @@
+name: CI & Cross-Platform Wheels
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  rust-test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@v2
+      - name: Check formatting
+        if: runner.os == 'Linux'
+        run: cargo fmt -- --check
+      - name: Run unit tests
+        run: cargo test --release --lib
+      - name: Run clippy
+        run: cargo clippy --all-targets -- -D warnings
+      - name: Check rustdoc
+        if: runner.os == 'Linux'
+        env:
+          RUSTDOCFLAGS: "-D warnings"
+        run: cargo doc --no-deps
+
+  build-wheels:
+    needs: rust-test
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: x86_64
+            manylinux: "2_28"
+          - os: ubuntu-24.04-arm
+            target: aarch64
+            manylinux: "2_28"
+          - os: macos-latest
+            target: aarch64
+          - os: macos-15-intel
+            target: x86_64
+          - os: windows-latest
+            target: x64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.os == 'macos-15-intel' && 'x86_64-apple-darwin' || '' }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Build & stage worker binary (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          cargo build --release --bin guttersnipe
+          mkdir -p python/guttersnipe/bin
+          cp target/release/guttersnipe python/guttersnipe/bin/guttersnipe
+          chmod +x python/guttersnipe/bin/guttersnipe
+
+      - name: Build & stage worker binary (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          cargo build --release --bin guttersnipe
+          New-Item -ItemType Directory -Force -Path python/guttersnipe/bin | Out-Null
+          Copy-Item target/release/guttersnipe.exe python/guttersnipe/bin/guttersnipe.exe -Force
+
+      - name: Build abi3 wheel
+        uses: PyO3/maturin-action@v1
+        with:
+          command: build
+          args: --release --out dist
+          manylinux: ${{ matrix.manylinux || 'auto' }}
+          before-script-linux: |
+            cargo build --release --bin guttersnipe
+            mkdir -p python/guttersnipe/bin
+            cp target/release/guttersnipe python/guttersnipe/bin/guttersnipe
+            chmod +x python/guttersnipe/bin/guttersnipe
+
+      - name: Smoke-test installed wheel (Unix)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          whl="$(ls -1 dist/*.whl | head -n 1)"
+          python -m pip install --upgrade pip
+          python -m pip install "$whl" reportlab
+          python - <<'PY'
+          import json, os, tempfile
+          from reportlab.pdfgen import canvas
+          os.environ["PDF_NO_LLM"] = "1"
+          import guttersnipe
+          with tempfile.TemporaryDirectory() as td:
+              pdf = os.path.join(td, "smoke.pdf")
+              c = canvas.Canvas(pdf)
+              c.setFont("Helvetica-Bold", 16)
+              c.drawString(72, 720, "CI Wheel Smoke Test")
+              c.setFont("Helvetica", 11)
+              c.drawString(72, 690, "Cross-platform PDFium and worker verification.")
+              c.showPage()
+              c.save()
+              res = guttersnipe.parse(pdf, output_dir=td, workers=2, image_summary=False)
+              assert len(res.pages) == 1 and res.failures == 0, res
+              assert "CI Wheel Smoke Test" in res.markdown, res.markdown
+              assert len(res.blocks) >= 2 and len(res.blocks[0]["bbox"]) == 4, res.blocks
+              assert len(res.chunks(max_tokens=128)) >= 1
+              parsed_json = json.loads(res.to_json(max_tokens=128))
+              assert parsed_json["total_pages"] == 1 and len(parsed_json["blocks"]) >= 2
+              with open(pdf, "rb") as f:
+                  res_bytes = guttersnipe.parse_bytes(f.read(), name="smoke.pdf", workers=1, image_summary=False)
+              assert res_bytes.markdown == res.markdown
+              assert len(res_bytes.blocks) == len(res.blocks)
+          print("Smoke test passed:", guttersnipe.__version__)
+          PY
+
+      - name: Smoke-test installed wheel (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $whl = Get-ChildItem dist/*.whl | Select-Object -First 1 -ExpandProperty FullName
+          python -m pip install --upgrade pip
+          python -m pip install "$whl" reportlab
+          python -c @"
+          import json, os, tempfile
+          from reportlab.pdfgen import canvas
+          os.environ['PDF_NO_LLM'] = '1'
+          import guttersnipe
+          with tempfile.TemporaryDirectory() as td:
+              pdf = os.path.join(td, 'smoke.pdf')
+              c = canvas.Canvas(pdf)
+              c.setFont('Helvetica-Bold', 16)
+              c.drawString(72, 720, 'CI Wheel Smoke Test')
+              c.setFont('Helvetica', 11)
+              c.drawString(72, 690, 'Cross-platform PDFium and worker verification.')
+              c.showPage()
+              c.save()
+              res = guttersnipe.parse(pdf, output_dir=td, workers=2, image_summary=False)
+              assert len(res.pages) == 1 and res.failures == 0, res
+              assert 'CI Wheel Smoke Test' in res.markdown, res.markdown
+              assert len(res.blocks) >= 2 and len(res.blocks[0]['bbox']) == 4, res.blocks
+              assert len(res.chunks(max_tokens=128)) >= 1
+              parsed_json = json.loads(res.to_json(max_tokens=128))
+              assert parsed_json['total_pages'] == 1 and len(parsed_json['blocks']) >= 2
+              with open(pdf, 'rb') as f:
+                  res_bytes = guttersnipe.parse_bytes(f.read(), name='smoke.pdf', workers=1, image_summary=False)
+              assert res_bytes.markdown == res.markdown
+              assert len(res_bytes.blocks) == len(res.blocks)
+          print('Smoke test passed:', guttersnipe.__version__)
+          "@
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wheel-${{ matrix.os }}-${{ matrix.target }}
+          path: dist/*.whl
+
+  publish-pypi:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build-wheels
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: wheel-*
+          path: dist
+          merge-multiple: true
+      - name: Publish wheels to PyPI
+        uses: pypa/action-gh-publish@release/v1
+        with:
+          packages-dir: dist

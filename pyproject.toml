@@ -1,0 +1,59 @@
+[build-system]
+requires = ["maturin>=1.0,<2.0"]
+build-backend = "maturin"
+
+[project]
+name = "guttersnipe"
+version = "0.1.0"
+description = "Layout-aware PDF to Markdown parser with table detection and reading-order analysis"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE", "NOTICE"]
+requires-python = ">=3.9"
+# On Linux x86_64 the bundled worker embeds a vetted libpdfium.so, so zero
+# runtime dependencies are needed. Other platforms (macOS, Windows, Linux
+# ARM64) pull `pypdfium2` to provide the matching native PDFium shared library.
+dependencies = [
+    "pypdfium2>=4.30; platform_system != 'Linux' or platform_machine != 'x86_64'",
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Operating System :: POSIX :: Linux",
+    "Operating System :: MacOS",
+    "Operating System :: Microsoft :: Windows",
+    "Programming Language :: Rust",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: Implementation :: CPython",
+    "Topic :: Text Processing :: Markup :: Markdown",
+    "Topic :: Utilities",
+    "Typing :: Typed",
+]
+authors = [{ name = "kalyanrao" }]
+
+[project.urls]
+Homepage = "https://github.com/kalyanraospj/guttersnipe"
+Repository = "https://github.com/kalyanraospj/guttersnipe"
+Changelog = "https://github.com/kalyanraospj/guttersnipe/blob/main/CHANGELOG.md"
+Issues = "https://github.com/kalyanraospj/guttersnipe/issues"
+
+[tool.maturin]
+bindings = "pyo3"
+python-source = "python"
+module-name = "guttersnipe._guttersnipe"
+features = ["python"]
+# The worker binary lives under python/ (bundled by build_python_wheel.sh) but
+# is .gitignored — a ~30 MB build artifact we don't commit. maturin collects
+# python-source files via the `ignore` crate, which honors .gitignore, so
+# without this the binary is silently dropped from the wheel and every worker
+# subprocess fails with "worker output missing". `include` force-adds it back.
+#
+# `py.typed` and the stub are listed for a different reason: they are not
+# gitignored, so maturin does pick them up today, but naming them here makes the
+# wheel contents explicit and survives a future .gitignore edit. PEP 561 requires
+# `py.typed` or type checkers ignore the package entirely.
+include = [
+    "python/guttersnipe/bin/guttersnipe*",
+    "python/guttersnipe/py.typed",
+    "python/guttersnipe/_guttersnipe.pyi",
+]

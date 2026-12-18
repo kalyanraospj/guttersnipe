@@ -1,0 +1,30 @@
+# Build context for the Dockerfile: it needs the crate, vendor/ and python/ only.
+# Everything below either does not ship or is rebuilt inside the image.
+
+# The quarantine (2.4 GB of proprietary corpus and local cruft).
+/exclude
+
+/.git
+/target
+
+# The benchmark harness is not part of the image: its corpora, third-party
+# scorer venvs and datasets are ~7 GB and COPY . . would drag them all in.
+/benchmark
+
+/image_summaries_cache
+/python/guttersnipe/bin
+
+# Local editor / agent state.
+/.claude
+/.claude-flow
+/.agents
+/.swarm
+/.benchmarks
+/.mcp.json
+/skills-lock.json
+
+# Python build artifacts.
+/dist
+*.egg-info
+__pycache__
+.pytest_cache

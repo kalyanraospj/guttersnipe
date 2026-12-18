@@ -1,0 +1,117 @@
+guttersnipe
+===========
+
+This product includes software developed by third parties, as set out below.
+The project's own license is MIT; see LICENSE.
+
+
+-------------------------------------------------------------------------------
+1. PDFium  --  redistributed in binary form
+-------------------------------------------------------------------------------
+
+`vendor/libpdfium.so` is a prebuilt PDFium shared library, embedded into the
+compiled binary by `build.rs` under the default `embed-pdfium` cargo feature.
+
+    Build:    7920 (see vendor/version.json)
+    Target:   x86_64-unknown-linux-gnu
+    Upstream: https://github.com/bblanchon/pdfium-binaries
+    Project:  https://pdfium.googlesource.com/pdfium/
+    sha256:   687dce861f959c7097d47c5864509d51a926a71b38322596a8ee3e7a99c6b96e
+
+Building with `--no-default-features` omits it entirely; see vendor/README.md.
+
+PDFium is licensed under the 3-Clause BSD License:
+
+    Copyright 2014 The PDFium Authors. All rights reserved.
+
+    Redistribution and use in source and binary forms, with or without
+    modification, are permitted provided that the following conditions are
+    met:
+
+       * Redistributions of source code must retain the above copyright
+    notice, this list of conditions and the following disclaimer.
+       * Redistributions in binary form must reproduce the above
+    copyright notice, this list of conditions and the following disclaimer
+    in the documentation and/or other materials provided with the
+    distribution.
+       * Neither the name of Google Inc. nor the names of its
+    contributors may be used to endorse or promote products derived from
+    this software without specific prior written permission.
+
+    THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+    "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+    LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+    A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+    OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+    SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+    LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+    DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+    THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+    (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+    OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+
+-------------------------------------------------------------------------------
+2. pdfplumber and pdfminer.six  --  algorithms reimplemented from source
+-------------------------------------------------------------------------------
+
+No code from either project is copied into this repository. Two components are
+nonetheless close reimplementations, read from the upstream sources, and are
+acknowledged here rather than merely in comments:
+
+  * `src/text.rs` reimplements pdfplumber's default word-based `extract_text`
+    (upstream `pdfplumber/utils/text.py`), operating on PDFium per-character
+    boxes instead of pdfminer objects.
+
+  * `src/tables.rs` reimplements pdfplumber's "lines" table-detection strategy
+    end to end -- edges, snapping, joining, intersections, cells, tables
+    (upstream `pdfplumber/table.py`).
+
+  * `src/pdf.rs`'s path classification follows the approach pdfminer.six takes
+    in `paint_path`, though it classifies geometrically rather than by operator
+    string, because PDFium emits different path segment sequences.
+
+    pdfplumber    https://github.com/jsvine/pdfplumber        (MIT)
+    pdfminer.six  https://github.com/pdfminer/pdfminer.six    (MIT)
+
+  MIT License
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in
+  all copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.
+
+
+-------------------------------------------------------------------------------
+3. Benchmark corpus  --  benchmark/public_corpus/
+-------------------------------------------------------------------------------
+
+The 20 PDFs in `benchmark/public_corpus/` are third-party public documents,
+included so the benchmark is reproducible. `manifest.json` records the source
+URL of each. They comprise arXiv preprints (arXiv.org submission licenses),
+US federal government publications (govinfo, census.gov, federalreserve.gov --
+public domain as US government works), Berkshire Hathaway shareholder letters,
+Wikipedia article exports (CC BY-SA 4.0), and a 1980s US patent (public domain).
+Each remains under its own terms; none is covered by this project's license.
+
+
+-------------------------------------------------------------------------------
+4. Rust dependencies
+-------------------------------------------------------------------------------
+
+Cargo dependencies are all permissively licensed (MIT, Apache-2.0, BSD, or
+similar). `Cargo.lock` pins the exact set; regenerate a full attribution report
+with `cargo about generate` or audit with `cargo deny check licenses`.
