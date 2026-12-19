@@ -43,267 +43,635 @@
   <style>
     :root {
       --bg: #ffffff;
-      --surface: #f6f7f9;
-      --border: #e2e6ed;
-      --text: #161b26;
-      --muted: #4b5565;
-      --subtle: #667085;
-      --accent: #1d4ed8;
-      --code-bg: #111827;
+      --surface: #f5f5f7;
+      --surface-elevated: #ffffff;
+      --border: #e5e7eb;
+      --border-strong: #d2d6dc;
+      --text: #1d1d1f;
+      --muted: #515154;
+      --subtle: #6e6e73;
+      --blue: #0071e3;
+      --blue-soft: #eef5ff;
+      --green: #1a7f37;
+      --amber: #b45309;
+      --code-bg: #111318;
+      --code-bar: #1a1e26;
       --code-text: #f3f4f6;
-      --inline-bg: #f1f3f7;
-      --sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --inline-bg: #f0f2f5;
+      --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Google Sans", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      --mono: "SF Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --shadow-card: 0 2px 12px rgba(0, 0, 0, 0.04);
     }
     @media (prefers-color-scheme: dark) {
       :root {
-        --bg: #0d1117;
-        --surface: #151b23;
-        --border: #2a3441;
-        --text: #eef2f6;
-        --muted: #b0bac5;
-        --subtle: #8b949e;
-        --accent: #60a5fa;
-        --code-bg: #090d12;
-        --inline-bg: #1b2430;
+        --bg: #000000;
+        --surface: #121215;
+        --surface-elevated: #18181c;
+        --border: #27272c;
+        --border-strong: #3a3a42;
+        --text: #f5f5f7;
+        --muted: #b3b3ba;
+        --subtle: #8e8e95;
+        --blue: #4da3ff;
+        --blue-soft: #0f2138;
+        --green: #4ade80;
+        --amber: #fbbf24;
+        --code-bg: #0e1015;
+        --code-bar: #161a22;
+        --inline-bg: #1c1d22;
+        --shadow-card: 0 4px 24px rgba(0, 0, 0, 0.4);
       }
     }
+
     * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
     body {
       margin: 0;
       background: var(--bg);
       color: var(--text);
       font-family: var(--sans);
       font-size: 17px;
-      line-height: 1.72;
+      line-height: 1.68;
       -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
     }
-    a { color: var(--accent); text-decoration: none; }
+    a { color: var(--blue); text-decoration: none; }
     a:hover { text-decoration: underline; }
+
+    /* Top bar + reading progress */
+    .progress {
+      position: fixed;
+      top: 0;
+      left: 0;
+      height: 2.5px;
+      width: 0%;
+      background: linear-gradient(90deg, #0071e3, #1a73e8, #34a853);
+      z-index: 50;
+      transition: width 0.06s linear;
+    }
     nav {
-      border-bottom: 1px solid var(--border);
-      background: var(--bg);
       position: sticky;
       top: 0;
-      z-index: 10;
+      z-index: 40;
+      backdrop-filter: saturate(180%) blur(20px);
+      -webkit-backdrop-filter: saturate(180%) blur(20px);
+      background: color-mix(in srgb, var(--bg) 82%, transparent);
+      border-bottom: 1px solid var(--border);
     }
     .nav-inner {
-      max-width: 780px;
+      max-width: 980px;
       margin: 0 auto;
-      padding: 14px 20px;
+      padding: 13px 22px;
       display: flex;
       justify-content: space-between;
       align-items: center;
-      gap: 12px;
+      gap: 14px;
       font-size: 14px;
     }
-    .brand { font-weight: 800; color: var(--text); letter-spacing: -0.02em; }
-    .nav-links { display: flex; gap: 16px; color: var(--muted); }
-    article {
-      max-width: 760px;
+    .brand { font-weight: 700; color: var(--text); letter-spacing: -0.02em; font-size: 15px; }
+    .nav-links { display: flex; gap: 18px; align-items: center; }
+    .nav-links a { color: var(--muted); font-weight: 500; }
+    .nav-links a:hover { color: var(--text); text-decoration: none; }
+    .nav-cta {
+      background: var(--blue);
+      color: #ffffff !important;
+      padding: 6px 13px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600 !important;
+    }
+    .nav-cta:hover { opacity: 0.9; }
+
+    /* Apple-style centered hero */
+    .hero {
+      max-width: 920px;
       margin: 0 auto;
-      padding: 46px 20px 80px;
+      padding: 68px 22px 44px;
+      text-align: center;
     }
     .eyebrow {
-      font-size: 12px;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12.5px;
       font-weight: 700;
-      letter-spacing: 0.08em;
+      letter-spacing: 0.06em;
       text-transform: uppercase;
-      color: var(--accent);
-      margin-bottom: 10px;
+      color: var(--blue);
+      margin-bottom: 16px;
+    }
+    .eyebrow-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 999px;
+      background: var(--green);
     }
     h1 {
-      margin: 0;
-      font-size: clamp(2rem, 4.5vw, 2.75rem);
-      line-height: 1.15;
-      letter-spacing: -0.03em;
+      margin: 0 auto;
+      max-width: 18ch;
+      font-size: clamp(2.5rem, 6vw, 4rem);
+      font-weight: 700;
+      line-height: 1.07;
+      letter-spacing: -0.035em;
     }
-    .subtitle {
-      font-size: 1.2rem;
-      line-height: 1.5;
+    .hero-sub {
+      max-width: 600px;
+      margin: 22px auto 26px;
+      font-size: clamp(1.1rem, 2vw, 1.32rem);
+      line-height: 1.48;
       color: var(--muted);
-      margin: 14px 0 18px;
+      font-weight: 400;
     }
-    .byline {
+    .meta-line {
       font-size: 13.5px;
       color: var(--subtle);
-      padding-bottom: 24px;
-      border-bottom: 1px solid var(--border);
-      margin-bottom: 30px;
+    }
+
+    /* Key stat strip (Apple keynote style) */
+    .stats-band {
+      max-width: 980px;
+      margin: 12px auto 48px;
+      padding: 0 22px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 14px;
+    }
+    .stat-tile {
+      background: var(--surface);
+      border-radius: 18px;
+      padding: 26px 24px;
+      text-align: center;
+      border: 1px solid var(--border);
+    }
+    .stat-figure {
+      font-size: clamp(2rem, 4vw, 2.7rem);
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      line-height: 1.08;
+      color: var(--text);
+    }
+    .stat-figure.blue { color: var(--blue); }
+    .stat-caption {
+      margin-top: 8px;
+      font-size: 13.5px;
+      color: var(--subtle);
+      line-height: 1.4;
+    }
+
+    /* Google-style crisp editorial body */
+    article {
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 0 22px 84px;
+    }
+    .wide {
+      max-width: 920px;
+      margin: 34px auto;
+      padding: 0 22px;
+    }
+    p { margin: 0 0 20px; }
+    .lead-p {
+      font-size: 1.18rem;
+      line-height: 1.62;
+      color: var(--text);
     }
     h2 {
-      font-size: 1.55rem;
-      line-height: 1.25;
-      letter-spacing: -0.02em;
-      margin: 44px 0 12px;
+      font-size: clamp(1.65rem, 3vw, 2.15rem);
+      font-weight: 700;
+      line-height: 1.18;
+      letter-spacing: -0.025em;
+      margin: 56px 0 16px;
     }
     h3 {
-      font-size: 1.12rem;
-      margin: 26px 0 8px;
+      font-size: 1.14rem;
+      font-weight: 650;
+      letter-spacing: -0.01em;
+      margin: 30px 0 10px;
     }
-    p { margin: 0 0 18px; color: var(--text); }
-    ul, ol { margin: 0 0 20px; padding-left: 22px; }
-    li { margin-bottom: 8px; }
     code {
       font-family: var(--mono);
-      font-size: 0.86em;
+      font-size: 0.85em;
       background: var(--inline-bg);
-      padding: 0.14em 0.38em;
+      padding: 0.14em 0.4em;
       border-radius: 5px;
-      border: 1px solid var(--border);
     }
-    pre {
-      background: var(--code-bg);
-      color: var(--code-text);
-      padding: 18px 20px;
-      border-radius: 10px;
-      overflow-x: auto;
-      font: 13.5px/1.55 var(--mono);
-      margin: 12px 0 22px;
-      border: 1px solid var(--border);
+
+    /* Three-column contrast cards */
+    .trio {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 14px;
+      margin: 28px 0;
     }
-    pre code {
-      background: transparent;
-      border: none;
-      padding: 0;
-      color: inherit;
-      font-size: inherit;
-    }
-    .callout {
+    .trio-card {
       background: var(--surface);
       border: 1px solid var(--border);
-      border-left: 4px solid var(--accent);
-      border-radius: 8px;
-      padding: 16px 20px;
-      margin: 24px 0;
-      font-size: 15.5px;
-      color: var(--muted);
+      border-radius: 16px;
+      padding: 20px 22px;
     }
-    .callout strong { color: var(--text); }
+    .trio-card .kicker {
+      font-size: 11.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--subtle);
+      margin-bottom: 6px;
+    }
+    .trio-card h3 { margin: 0 0 8px; font-size: 1.05rem; }
+    .trio-card p { margin: 0; font-size: 14.5px; color: var(--muted); line-height: 1.55; }
+
+    /* Pipeline visual card */
+    .diagram-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 28px 24px 22px;
+      box-shadow: var(--shadow-card);
+    }
+    .diagram-label {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--subtle);
+      margin-bottom: 14px;
+      text-align: center;
+    }
+
+    /* Apple-clean pull quote */
+    .pullquote {
+      margin: 40px 0;
+      padding: 24px 28px;
+      border-radius: 18px;
+      background: var(--blue-soft);
+      font-size: 1.25rem;
+      font-weight: 600;
+      line-height: 1.42;
+      letter-spacing: -0.015em;
+      color: var(--text);
+      text-align: center;
+    }
+
+    /* Google-style code block with copy button */
+    .code-wrap {
+      margin: 14px 0 24px;
+      border-radius: 14px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background: var(--code-bg);
+      box-shadow: var(--shadow-card);
+    }
+    .code-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 14px;
+      background: var(--code-bar);
+      color: #9ca3af;
+      font: 600 12px/1 var(--mono);
+    }
+    .copy-btn {
+      appearance: none;
+      border: 1px solid #374151;
+      background: transparent;
+      color: #e5e7eb;
+      font: 600 11.5px/1 var(--sans);
+      padding: 5px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .copy-btn:hover { background: #262c36; }
+    pre {
+      margin: 0;
+      padding: 16px 18px;
+      overflow-x: auto;
+      font: 13.5px/1.58 var(--mono);
+      color: var(--code-text);
+    }
+    pre code { background: transparent; padding: 0; font-size: inherit; }
+
+    /* Benchmark bar chart */
+    .bench-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 26px 26px 20px;
+      box-shadow: var(--shadow-card);
+    }
+    .bench-title {
+      font-size: 16px;
+      font-weight: 700;
+      margin: 0 0 4px;
+    }
+    .bench-sub {
+      font-size: 13px;
+      color: var(--subtle);
+      margin: 0 0 18px;
+    }
+    .bar-row {
+      display: grid;
+      grid-template-columns: 205px 1fr 92px;
+      gap: 12px;
+      align-items: center;
+      margin-bottom: 11px;
+      font-size: 13.5px;
+    }
+    .bar-name { font-weight: 500; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .bar-row.is-us .bar-name { font-weight: 700; color: var(--text); }
+    .bar-track {
+      height: 14px;
+      border-radius: 999px;
+      background: var(--border);
+      overflow: hidden;
+    }
+    .bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: #8e8e93;
+    }
+    .bar-row.is-us .bar-fill {
+      background: linear-gradient(90deg, #0071e3, #34a853);
+    }
+    .bar-val {
+      text-align: right;
+      font-family: var(--mono);
+      font-size: 12.5px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+    .bar-row.is-us .bar-val { font-weight: 700; color: var(--text); }
+
+    /* Tables */
     .table-wrap {
       overflow-x: auto;
       border: 1px solid var(--border);
-      border-radius: 10px;
-      margin: 18px 0 24px;
+      border-radius: 16px;
+      background: var(--surface-elevated);
+      margin: 18px 0 26px;
+      box-shadow: var(--shadow-card);
     }
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 14px;
-      text-align: left;
-    }
-    th, td {
-      padding: 10px 13px;
-      border-bottom: 1px solid var(--border);
-      white-space: nowrap;
-    }
+    table { width: 100%; border-collapse: collapse; font-size: 13.8px; text-align: left; }
+    th, td { padding: 11px 14px; border-bottom: 1px solid var(--border); white-space: nowrap; }
     th {
       background: var(--surface);
-      color: var(--muted);
       font-size: 11.5px;
+      font-weight: 700;
       text-transform: uppercase;
       letter-spacing: 0.05em;
+      color: var(--subtle);
     }
     tr:last-child td { border-bottom: none; }
     .num { text-align: right; font-variant-numeric: tabular-nums; }
-    .cta-box {
+
+    /* Feature pillars */
+    .pillars {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 14px;
+      margin: 22px 0 26px;
+    }
+    .pillar {
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 22px 24px;
-      margin-top: 34px;
+      border-radius: 16px;
+      padding: 18px 20px;
     }
-    .cta-box ul { margin-bottom: 0; }
+    .pillar h3 { margin: 0 0 6px; font-size: 0.98rem; }
+    .pillar p { margin: 0; font-size: 14px; color: var(--muted); line-height: 1.55; }
+
+    /* Honest caveats callout */
+    .note-box {
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-left: 4px solid var(--amber);
+      border-radius: 14px;
+      padding: 20px 24px;
+      margin: 22px 0;
+    }
+    .note-box ul { margin: 10px 0 0; padding-left: 20px; }
+    .note-box li { font-size: 15px; color: var(--muted); margin-bottom: 8px; }
+    .note-box li strong { color: var(--text); }
+
+    /* Final CTA */
+    .closing {
+      max-width: 920px;
+      margin: 0 auto 72px;
+      padding: 0 22px;
+    }
+    .closing-inner {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      padding: 40px 28px;
+      text-align: center;
+      box-shadow: var(--shadow-card);
+    }
+    .closing-inner h2 { margin: 0 0 10px; font-size: clamp(1.6rem, 3vw, 2.1rem); }
+    .closing-inner p { max-width: 540px; margin: 0 auto 24px; color: var(--muted); font-size: 1rem; }
+    .cta-row { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      padding: 11px 20px;
+      border-radius: 999px;
+      font-size: 14.5px;
+      font-weight: 600;
+      border: 1px solid var(--border-strong);
+      background: var(--surface-elevated);
+      color: var(--text);
+    }
+    .btn:hover { text-decoration: none; border-color: var(--blue); }
+    .btn-primary {
+      background: var(--blue);
+      border-color: var(--blue);
+      color: #ffffff;
+    }
+    .btn-primary:hover { opacity: 0.92; }
+
     footer {
-      max-width: 760px;
+      max-width: 980px;
       margin: 0 auto;
-      padding: 22px 20px 44px;
+      padding: 22px 22px 48px;
       border-top: 1px solid var(--border);
       color: var(--subtle);
-      font-size: 13.5px;
+      font-size: 13px;
       display: flex;
       justify-content: space-between;
       flex-wrap: wrap;
       gap: 10px;
     }
+
+    @media (max-width: 600px) {
+      .bar-row { grid-template-columns: 120px 1fr 74px; font-size: 12px; gap: 8px; }
+      .hero { padding-top: 46px; }
+      .nav-links .hide-sm { display: none; }
+    }
   </style>
 </head>
 <body>
+  <div class="progress" id="progress"></div>
+
   <nav>
     <div class="nav-inner">
       <a class="brand" href="../">guttersnipe</a>
       <div class="nav-links">
         <a href="./">Blog</a>
-        <a href="https://github.com/kalyanraospj/guttersnipe">GitHub</a>
-        <a href="https://pypi.org/project/guttersnipe/">PyPI</a>
-        <a href="https://crates.io/crates/guttersnipe">crates.io</a>
+        <a class="hide-sm" href="https://pypi.org/project/guttersnipe/">PyPI</a>
+        <a class="hide-sm" href="https://crates.io/crates/guttersnipe">crates.io</a>
+        <a class="hide-sm" href="https://docs.rs/guttersnipe/latest/guttersnipe/">docs.rs</a>
+        <a class="nav-cta" href="https://github.com/kalyanraospj/guttersnipe">GitHub</a>
       </div>
     </div>
   </nav>
 
-  <article>
-    <div class="eyebrow">Engineering · Release v0.1.2</div>
-    <h1>Why Parsing a PDF Shouldn’t Require a GPU</h1>
-    <p class="subtitle">
-      Introducing <strong>guttersnipe</strong> — an offline, byte-deterministic PDF to Markdown,
-      structured JSON, and RAG-chunk parser written in Rust on top of PDFium, with native Python bindings.
+  <header class="hero">
+    <div class="eyebrow"><span class="eyebrow-dot"></span> Engineering · Release v0.1.2</div>
+    <h1>Why Parsing a PDF Shouldn’t Require a GPU.</h1>
+    <p class="hero-sub">
+      Introducing <strong>guttersnipe</strong> — a deterministic Rust and Python PDF parser
+      engineered to turn coordinates back into structure, without the ML bloat.
     </p>
-    <div class="byline">By <strong>kalyanraospj</strong> · December 19, 2026 · 5 min read</div>
+    <div class="meta-line">By <strong>kalyanraospj</strong> · December 19, 2026 · 5 min read · MIT License</div>
+  </header>
 
-    <p>
-      PDF was invented to solve one problem extraordinarily well: make a document look the same on every
+  <section class="stats-band" aria-label="Headline benchmarks">
+    <div class="stat-tile">
+      <div class="stat-figure blue">0.314 s</div>
+      <div class="stat-caption">10,000-page PDF parsed end to end<br />(CLI <code>-w 4</code>, Apple Silicon)</div>
+    </div>
+    <div class="stat-tile">
+      <div class="stat-figure">150.9×</div>
+      <div class="stat-caption">Faster than <code>pdfplumber</code><br />with 32.4× lower peak memory</div>
+    </div>
+    <div class="stat-tile">
+      <div class="stat-figure">100%</div>
+      <div class="stat-caption">Byte-deterministic offline output<br />on Tier A &amp; multi-domain suites</div>
+    </div>
+    <div class="stat-tile">
+      <div class="stat-figure">0</div>
+      <div class="stat-caption">Lines of <code>unsafe</code> Rust<br />and zero PyTorch / ONNX deps</div>
+    </div>
+  </section>
+
+  <article>
+    <p class="lead-p">
+      PDF was designed to solve one problem extraordinarily well: make a document look identical on every
       screen and every printer.
     </p>
     <p>
-      In doing that, it quietly forgot one of the most important things a modern application needs —
-      <em>meaning</em>. Inside a PDF, there are no paragraphs, no headings, no tables, and no reliable
-      reading order. There are only instructions to draw characters and lines at exact <code>(x, y)</code> coordinates.
+      In doing that, it quietly left behind something modern software relies on — <em>meaning</em>.
+      Inside a PDF, there are no paragraphs, no headings, no tables, and no reliable reading order.
+      There are only instructions to paint characters and lines at exact <code>(x, y)</code> coordinates.
     </p>
-    <p>For thirty years, developers have lived with an uncomfortable compromise when trying to recover that meaning:</p>
-    <ul>
-      <li><strong>Fast text dumpers</strong> (<code>pypdf</code>, <code>pypdfium2</code>, <code>PyMuPDF</code>, <code>pdfminer.six</code>) are quick and lightweight, but flatten documents into raw character streams — dropping headings, mangling tables, and interleaving multi-column papers.</li>
-      <li><strong>ML and vision pipelines</strong> recover layout impressively well, yet pull gigabytes of PyTorch or ONNX dependencies, burn GPU cycles, and slow batch ingestion to a crawl.</li>
-      <li><strong>Pure-Python table parsers</strong> (<code>pdfplumber</code>) handle ruled grids nicely, but struggle with borderless tables and can climb past <strong>5 GB of RAM</strong> on a single 10,000-page document.</li>
-    </ul>
     <p>
-      We built <strong>guttersnipe</strong> to fill the quiet middle ground most engineering teams actually live in:
-      <strong>native speed, structured output, zero ML runtime overhead, and complete determinism.</strong>
+      For decades, teams building search indexes and RAG pipelines have been forced into an awkward three-way compromise:
+    </p>
+  </article>
+
+  <div class="wide">
+    <div class="trio">
+      <div class="trio-card">
+        <div class="kicker">Raw Text Extractors</div>
+        <h3>Fast, but flat.</h3>
+        <p><code>pypdf</code>, <code>pypdfium2</code>, <code>PyMuPDF</code>, and <code>pdfminer.six</code> dump character streams quickly, but lose headings, lists, tables, and multi-column reading order.</p>
+      </div>
+      <div class="trio-card">
+        <div class="kicker">ML Layout Pipelines</div>
+        <h3>Accurate, but heavy.</h3>
+        <p>Vision and transformer stacks recover layout well, yet pull gigabytes of PyTorch or ONNX weights, demand GPUs, and slow batch ingestion to a crawl.</p>
+      </div>
+      <div class="trio-card">
+        <div class="kicker">Pure-Python Tables</div>
+        <h3>Helpful, but fragile at scale.</h3>
+        <p><code>pdfplumber</code> parses ruled grids well, but struggles with borderless tables and climbed past <strong>5.1 GB of RAM</strong> on our 10,000-page stress test.</p>
+      </div>
+    </div>
+  </div>
+
+  <article>
+    <div class="pullquote">
+      Most digital PDFs aren’t mysteries. Their structure is already written in the geometry.
+    </div>
+
+    <h2>One Deterministic Pipeline</h2>
+    <p>
+      Font sizes separate titles from body copy. Line spacing reveals paragraph boundaries. Vertical gutters divide
+      columns. Thin vector strokes form table cells. Whitespace alignment implies borderless columns.
+    </p>
+    <p>
+      Rather than rasterizing crisp digital text and asking a neural network to guess what it says,
+      <code>guttersnipe</code> begins from PDFium’s exact character boxes and vector paths, and runs a single,
+      one-way Rust pipeline:
+    </p>
+  </article>
+
+  <div class="wide">
+    <div class="diagram-card">
+      <div class="diagram-label">guttersnipe architecture · src/</div>
+      <svg viewBox="0 0 860 156" width="100%" role="img" aria-label="guttersnipe one-way parsing pipeline">
+        <defs>
+          <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#6e6e73" />
+          </marker>
+        </defs>
+        <g font-family="-apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="13" font-weight="600" text-anchor="middle">
+          <rect x="10" y="54" width="84" height="48" rx="12" fill="#0071e3" />
+          <text x="52" y="83" fill="#ffffff">pdf</text>
+          <line x1="94" y1="78" x2="122" y2="78" stroke="#6e6e73" stroke-width="2" marker-end="url(#arr)" />
+
+          <rect x="128" y="54" width="86" height="48" rx="12" fill="var(--surface-elevated)" stroke="var(--border-strong)" stroke-width="1.5" />
+          <text x="171" y="83" fill="var(--text)">text</text>
+          <line x1="214" y1="78" x2="242" y2="78" stroke="#6e6e73" stroke-width="2" marker-end="url(#arr)" />
+
+          <rect x="248" y="54" width="106" height="48" rx="12" fill="var(--surface-elevated)" stroke="var(--border-strong)" stroke-width="1.5" />
+          <text x="301" y="75" fill="var(--text)">layout</text>
+          <text x="301" y="92" fill="var(--subtle)" font-size="10.5" font-weight="500">XY-cut</text>
+
+          <path d="M 354 68 C 378 68, 376 34, 404 34" fill="none" stroke="#6e6e73" stroke-width="2" marker-end="url(#arr)" />
+          <path d="M 354 88 C 378 88, 376 122, 404 122" fill="none" stroke="#6e6e73" stroke-width="2" marker-end="url(#arr)" />
+
+          <rect x="410" y="10" width="212" height="48" rx="12" fill="var(--surface-elevated)" stroke="var(--border-strong)" stroke-width="1.5" />
+          <text x="516" y="39" fill="var(--text)">structure → lists → inline</text>
+
+          <rect x="410" y="98" width="212" height="48" rx="12" fill="var(--surface-elevated)" stroke="var(--border-strong)" stroke-width="1.5" />
+          <text x="516" y="127" fill="var(--text)">tables → markdown / HTML</text>
+
+          <path d="M 622 34 C 650 34, 648 68, 672 68" fill="none" stroke="#6e6e73" stroke-width="2" marker-end="url(#arr)" />
+          <path d="M 622 122 C 650 122, 648 88, 672 88" fill="none" stroke="#6e6e73" stroke-width="2" marker-end="url(#arr)" />
+
+          <rect x="678" y="54" width="76" height="48" rx="12" fill="var(--surface-elevated)" stroke="var(--border-strong)" stroke-width="1.5" />
+          <text x="716" y="83" fill="var(--text)">page</text>
+          <line x1="754" y1="78" x2="778" y2="78" stroke="#6e6e73" stroke-width="2" marker-end="url(#arr)" />
+
+          <rect x="784" y="54" width="66" height="48" rx="12" fill="#1a7f37" />
+          <text x="817" y="83" fill="#ffffff">output</text>
+        </g>
+      </svg>
+    </div>
+  </div>
+
+  <article>
+    <p>
+      For the rare pages where geometry genuinely cannot help — scanned images or complex diagrams —
+      <code>guttersnipe</code> includes an optional OpenAI-compatible Vision LLM fallback
+      (<code>OpenAI</code>, <code>Gemini</code>, <code>Ollama</code>, <code>vLLM</code>). You spend tokens only on
+      the pages that need them, and figure summaries are cached locally by SHA-256 content hash.
     </p>
 
-    <h2>The Core Insight: Most Digital PDFs Already Tell the Truth</h2>
+    <h2>Built for Both Python and Rust</h2>
     <p>
-      When you zoom into a financial filing, a biomedical study, or an enterprise report, the structure isn’t hidden
-      inside a neural mystery — it’s encoded right in the geometry. Font sizes separate titles from body copy.
-      Line spacing reveals paragraph boundaries. Vertical gutters divide columns. Thin vector strokes form table
-      cells. Whitespace alignment implies borderless columns.
-    </p>
-    <p>
-      Instead of asking a vision model to squint at a rasterized image of text that already exists as exact coordinates,
-      <code>guttersnipe</code> starts from PDFium’s character boxes and vector paths and runs a single, deterministic Rust pipeline:
-    </p>
-    <pre><code>pdf → text → layout (XY-cut) ─┬─► structure → lists → inline ──┐
-                              └─► tables ──────────► markdown ──┴─► page → parser</code></pre>
-    <p>
-      No PyTorch. No ONNX. No network calls. Same input bytes, same output bytes — every single time.
-    </p>
-    <p>
-      And when geometry genuinely <em>cannot</em> help — scanned pages or complex embedded diagrams — <code>guttersnipe</code>
-      offers an optional, provider-neutral OpenAI-compatible Vision LLM fallback (OpenAI, Gemini, Ollama, vLLM).
-      You pay for tokens only on the pages that need them, and figure summaries are cached locally by SHA-256 content hash.
+      A fast engine shouldn’t be hard to adopt. Every installation path runs the exact same compiled Rust core:
     </p>
 
-    <h2>Designed to Feel Effortless</h2>
-    <p>
-      <code>guttersnipe</code> ships as a <strong>Python package</strong>, a <strong>Rust crate</strong>, and a
-      <strong>standalone CLI</strong> — all backed by the same native engine.
-    </p>
-
-    <h3>Python (<code>pip</code>)</h3>
-    <pre><code>pip install guttersnipe</code></pre>
-    <pre><code>import json
+    <div class="code-wrap">
+      <div class="code-header">
+        <span>Python · pip install guttersnipe</span>
+        <button class="copy-btn" type="button" data-copy="py-code">Copy</button>
+      </div>
+      <pre><code id="py-code">import json
 import guttersnipe
 
-# Parse to Markdown, per-page dict, bounding-box blocks, and RAG chunks
+# File parse -> Markdown, per-page dict, bounding-box blocks, and RAG chunks
 result = guttersnipe.parse("paper.pdf", output_dir="out/", workers=4)
 print(result.markdown[:500])
 
@@ -311,72 +679,94 @@ print(result.markdown[:500])
 chunks = result.chunks(max_tokens=384, overlap=0)
 doc_json = json.loads(result.to_json(max_tokens=384))
 
-# Zero-disk in-memory parsing for APIs and serverless workloads
+# Zero-disk in-memory parse for APIs & serverless functions
 with open("paper.pdf", "rb") as f:
     mem = guttersnipe.parse_bytes(f.read(), name="paper.pdf", write_files=False)
 
 # Batch parse multiple documents with a shared worker pool
 batch = guttersnipe.parse_batch(["a.pdf", "b.pdf"], workers=4, plain=True, write_files=False)</code></pre>
-    <p>
-      Prebuilt <code>abi3</code> wheels (<code>Python &gt;= 3.9</code>) cover <strong>Linux</strong> (<code>x86_64</code> &amp; <code>aarch64</code>),
-      <strong>macOS</strong> (<code>arm64</code> &amp; <code>x86_64</code>), and <strong>Windows</strong> (<code>x64</code>).
-      On Linux <code>x86_64</code>, <code>libpdfium.so</code> is embedded directly inside the worker binary with zero runtime dependencies.
-    </p>
-
-    <h3>Rust &amp; CLI</h3>
-    <pre><code>cargo install guttersnipe   # CLI binary
-cargo add guttersnipe       # Library crate</code></pre>
-    <pre><code># Recover Markdown and cropped PNG figures offline
-guttersnipe -i paper.pdf --output-dir out/ --no-llm
-
-# Emit structured JSON with [x0, top, x1, bottom] bounding boxes and RAG chunks
-guttersnipe -i paper.pdf --output-dir out/ --format json --max-chunk-tokens 384 --no-llm</code></pre>
-
-    <h2>Proof Over Promises: Reproducible Benchmarks</h2>
-    <p>
-      Every number below comes directly from <code>benchmark/runner.py</code> running in isolated subprocesses with
-      <code>--no-llm</code> on Apple Silicon ARM64 (10 CPUs, Python <code>3.12.13</code>, 3 measured runs + 1 warmup;
-      1 run on the 10,000-page stress PDF).
-    </p>
-
-    <h3>10,000 Pages, Measured</h3>
-    <p>
-      On a 10,000-page PDF containing <strong>10,000 headings and 3,333 tables</strong>, <code>guttersnipe -w 4</code>
-      completes in <strong>0.314 seconds</strong> — faster than single-process raw <code>pypdfium2</code>,
-      <strong>150.9× faster</strong> and <strong>32.4× lighter on memory</strong> than <code>pdfplumber</code>,
-      while <code>PyMuPDF4LLM</code> times out past 300 seconds.
-    </p>
-    <div class="table-wrap">
-      <table>
-        <thead>
-          <tr>
-            <th>Engine</th>
-            <th class="num">10k Wall (s)</th>
-            <th class="num">Pages / s</th>
-            <th class="num">Peak RSS (MB)</th>
-            <th>Status</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr><td><strong>guttersnipe (CLI, -w 4)</strong></td><td class="num"><strong>0.314</strong></td><td class="num"><strong>31,838.8</strong></td><td class="num">157.5</td><td>OK</td></tr>
-          <tr><td><strong>guttersnipe (Python PyO3, w=4)</strong></td><td class="num"><strong>0.388</strong></td><td class="num"><strong>25,745.3</strong></td><td class="num">204.9</td><td>OK</td></tr>
-          <tr><td><strong>guttersnipe (CLI, -w 1)</strong></td><td class="num">0.875</td><td class="num">11,427.7</td><td class="num"><strong>56.7</strong></td><td>OK</td></tr>
-          <tr><td>pypdfium2 (raw text only)</td><td class="num">0.619</td><td class="num">16,145.2</td><td class="num">72.2</td><td>OK</td></tr>
-          <tr><td>PyMuPDF (raw text only)</td><td class="num">3.131</td><td class="num">3,193.6</td><td class="num">79.1</td><td>OK</td></tr>
-          <tr><td>pypdf (raw text only)</td><td class="num">3.962</td><td class="num">2,524.0</td><td class="num">123.3</td><td>OK</td></tr>
-          <tr><td>pdfminer.six (raw text only)</td><td class="num">14.148</td><td class="num">706.8</td><td class="num">76.8</td><td>OK</td></tr>
-          <tr><td>pdfplumber (text + lines tables)</td><td class="num">47.391</td><td class="num">211.0</td><td class="num">5,109.8</td><td>OK</td></tr>
-          <tr><td>PyMuPDF4LLM (Markdown)</td><td class="num">&gt;300.0</td><td class="num">0.0</td><td class="num">494.7</td><td>TIMEOUT</td></tr>
-        </tbody>
-      </table>
     </div>
 
-    <h3>Structure, Tables &amp; Rotated Text (Tier A — 12 Deterministic PDFs)</h3>
+    <div class="code-wrap">
+      <div class="code-header">
+        <span>CLI &amp; Rust · cargo install guttersnipe</span>
+        <button class="copy-btn" type="button" data-copy="cli-code">Copy</button>
+      </div>
+      <pre><code id="cli-code"># Markdown + cropped PNG figures (100% offline & deterministic)
+guttersnipe -i paper.pdf --output-dir out/ --no-llm
+
+# Structured JSON with [x0, top, x1, bottom] bounding boxes and RAG chunks
+guttersnipe -i paper.pdf --output-dir out/ --format json --max-chunk-tokens 384 --no-llm</code></pre>
+    </div>
+
+    <p>
+      Prebuilt <code>abi3</code> wheels (<code>Python &gt;= 3.9</code>) ship for Linux (<code>x86_64</code>, <code>aarch64</code>),
+      macOS (<code>arm64</code>, <code>x86_64</code>), and Windows (<code>x64</code>). On Linux <code>x86_64</code>,
+      <code>libpdfium.so</code> is embedded directly in the worker binary — zero runtime setup.
+    </p>
+
+    <h2>Measured, Not Estimated</h2>
+    <p>
+      Every benchmark below is reproducible from <code>benchmark/runner.py</code> in isolated subprocesses with
+      <code>--no-llm</code> on Apple Silicon ARM64 (10 CPUs, Python <code>3.12.13</code>, 3 measured runs + 1 warmup;
+      1 measured run for the 10,000-page document).
+    </p>
+  </article>
+
+  <div class="wide">
+    <div class="bench-card">
+      <div class="bench-title">10,000-Page Throughput (pages / second — higher is better)</div>
+      <div class="bench-sub">Document: <code>11_stress_10000pages</code> with 10,000 headings and 3,333 tables · <code>PyMuPDF4LLM</code> timed out (&gt;300 s)</div>
+
+      <div class="bar-row is-us">
+        <span class="bar-name">guttersnipe (CLI, -w 4)</span>
+        <div class="bar-track"><div class="bar-fill" style="width:100%"></div></div>
+        <span class="bar-val">31,838.8</span>
+      </div>
+      <div class="bar-row is-us">
+        <span class="bar-name">guttersnipe (PyO3, w=4)</span>
+        <div class="bar-track"><div class="bar-fill" style="width:80.9%"></div></div>
+        <span class="bar-val">25,745.3</span>
+      </div>
+      <div class="bar-row">
+        <span class="bar-name">pypdfium2 (raw text)</span>
+        <div class="bar-track"><div class="bar-fill" style="width:50.7%"></div></div>
+        <span class="bar-val">16,145.2</span>
+      </div>
+      <div class="bar-row is-us">
+        <span class="bar-name">guttersnipe (CLI, -w 1)</span>
+        <div class="bar-track"><div class="bar-fill" style="width:35.9%"></div></div>
+        <span class="bar-val">11,427.7</span>
+      </div>
+      <div class="bar-row">
+        <span class="bar-name">PyMuPDF (raw text)</span>
+        <div class="bar-track"><div class="bar-fill" style="width:10.0%"></div></div>
+        <span class="bar-val">3,193.6</span>
+      </div>
+      <div class="bar-row">
+        <span class="bar-name">pypdf (raw text)</span>
+        <div class="bar-track"><div class="bar-fill" style="width:7.9%"></div></div>
+        <span class="bar-val">2,524.0</span>
+      </div>
+      <div class="bar-row">
+        <span class="bar-name">pdfminer.six (raw text)</span>
+        <div class="bar-track"><div class="bar-fill" style="width:2.2%"></div></div>
+        <span class="bar-val">706.8</span>
+      </div>
+      <div class="bar-row">
+        <span class="bar-name">pdfplumber (text + lines)</span>
+        <div class="bar-track"><div class="bar-fill" style="width:0.7%"></div></div>
+        <span class="bar-val">211.0</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="wide">
     <div class="table-wrap">
       <table>
         <thead>
           <tr>
-            <th>Engine</th>
+            <th>Tier A Engine (12 Deterministic PDFs)</th>
             <th class="num">Text Sim</th>
             <th class="num">2-Col NID</th>
             <th class="num">3-Col NID</th>
@@ -410,47 +800,92 @@ guttersnipe -i paper.pdf --output-dir out/ --format json --max-chunk-tokens 384 
         </tbody>
       </table>
     </div>
+  </div>
+
+  <article>
     <p>
-      Across our 8-document multi-domain suite (ML papers, biomedical studies, 10-Q filings, fund factsheets, clinical lab panels,
-      trial reports, invoices, and retail summaries), <code>guttersnipe</code> hits <strong>99.5% text similarity</strong>,
-      <strong>99.5% reading-order NID</strong>, <strong>100.0% ruled table TEDS</strong>, <strong>97.4% heading MHS</strong>,
-      and <strong>100.0% list F1</strong> — deterministically on every run.
+      Across our 8-document multi-domain suite (ML papers, biomedical studies, 10-Q filings, fund factsheets,
+      clinical lab panels, trial reports, invoices, and retail summaries), <code>guttersnipe</code> reaches
+      <strong>99.5% text similarity</strong>, <strong>99.5% reading-order NID</strong>,
+      <strong>100.0% ruled table TEDS</strong>, <strong>97.4% heading MHS</strong>, and
+      <strong>100.0% list F1</strong> — deterministically on every run.
     </p>
 
-    <h2>Engineered for Safety &amp; Predictability</h2>
-    <ul>
-      <li><strong>Zero <code>unsafe</code> Rust:</strong> Enforced at the crate level via <code>unsafe_code = "deny"</code>.</li>
-      <li><strong>Safe process isolation:</strong> PDFium is not thread-safe, so parallelism runs across worker subprocesses communicating via newline-delimited JSON with atomic temp-file writes and strict acknowledgement checks.</li>
-      <li><strong>Defensive limits:</strong> Nested Form XObject recursion is capped (<code>MAX_FORM_DEPTH = 32</code>), non-finite and inverted spans are filtered safely, and <code>write_files=false</code> guarantees zero stray PNGs or directories on disk.</li>
-      <li><strong>Secret hygiene:</strong> LLM API keys live in <code>Authorization</code> headers (never URLs), cross-origin redirects are blocked, <code>LlmConfig::Debug</code> redacts keys, and error messages scrub <code>AIza…</code>, <code>sk-…</code>, <code>Bearer …</code>, and <code>key=</code> patterns.</li>
-      <li><strong>CI verified across every target:</strong> Linux, macOS, and Windows wheels, MSRV <code>1.88</code>, <code>rustsec/audit-check</code>, <code>docker build</code>, 226 Rust unit tests, and Python API integration tests.</li>
-    </ul>
-
-    <h2>Where It Falls Short Today (Honest Trade-Offs)</h2>
-    <div class="callout">
-      <strong>No benchmark is trustworthy if it hides the misses.</strong> Known gaps in <code>v0.1.2</code>:
-      <ul style="margin-top:10px;margin-bottom:0;">
-        <li><strong>Pure-vector charts with heavy text:</strong> Our callout veto avoids cropping prose boxes as images, skipping a pure-vector bar chart in Tier A’s <code>08_vector_and_raster_figures</code> (<code>Fig Acc: 50.0%</code> vs <code>100.0%</code> for <code>PyMuPDF4LLM</code>; <code>100.0%</code> on <code>tier_domains</code>).</li>
-        <li><strong>Bold run-in recall:</strong> Currently scores <code>0.0%</code> on Tier A’s synthetic <code>01_single_col_structure</code> vs <code>100.0%</code> for <code>PyMuPDF4LLM</code>.</li>
-        <li><strong>Scanned PDFs without an LLM:</strong> No bundled Tesseract OCR — image-only pages emit a clean placeholder offline until an OpenAI-compatible Vision endpoint is configured.</li>
-      </ul>
+    <h2>Safety by Design</h2>
+    <div class="pillars">
+      <div class="pillar">
+        <h3>Zero <code>unsafe</code> Rust</h3>
+        <p>Enforced crate-wide via <code>unsafe_code = "deny"</code>, with <code>missing_docs</code> and strict clippy checks in CI.</p>
+      </div>
+      <div class="pillar">
+        <h3>Process Isolation</h3>
+        <p>Workers communicate over newline-delimited JSON with atomic temp-file writes and strict acknowledgement checks.</p>
+      </div>
+      <div class="pillar">
+        <h3>Defensive Limits</h3>
+        <p>Form XObject recursion capped at 32 levels; inverted/non-finite geometry rejected; <code>write_files=false</code> stays strictly zero-disk.</p>
+      </div>
+      <div class="pillar">
+        <h3>Credential Hygiene</h3>
+        <p>Bearer auth only, cross-origin redirects blocked, and automatic redaction for <code>AIza…</code>, <code>sk-…</code>, <code>Bearer</code>, and <code>key=</code>.</p>
+      </div>
     </div>
 
-    <div class="cta-box">
-      <h3 style="margin-top:0;">Try It, Break It, Shape What’s Next</h3>
-      <p style="margin-bottom:10px;"><code>guttersnipe</code> is MIT-licensed and available today on every major channel:</p>
+    <h2>Honest Trade-Offs</h2>
+    <p>No benchmark is credible if it only shows the wins. Here is where <code>v0.1.2</code> falls short today:</p>
+    <div class="note-box">
+      <strong>Known gaps we’re tracking openly:</strong>
       <ul>
-        <li><strong>GitHub:</strong> <a href="https://github.com/kalyanraospj/guttersnipe">github.com/kalyanraospj/guttersnipe</a></li>
-        <li><strong>Docs &amp; <code>llms.txt</code>:</strong> <a href="https://kalyanraospj.github.io/guttersnipe/">kalyanraospj.github.io/guttersnipe</a> · <a href="../llms.txt">llms.txt</a></li>
-        <li><strong>Python (<code>pip</code>):</strong> <a href="https://pypi.org/project/guttersnipe/">pypi.org/project/guttersnipe</a></li>
-        <li><strong>Rust (<code>cargo</code>):</strong> <a href="https://crates.io/crates/guttersnipe">crates.io/crates/guttersnipe</a> · <a href="https://docs.rs/guttersnipe/latest/guttersnipe/">docs.rs</a></li>
+        <li><strong>Pure-vector charts with heavy text:</strong> Our callout veto avoids cropping text boxes as images, skipping a pure-vector bar chart in Tier A’s <code>08_vector_and_raster_figures</code> (<code>Fig Acc: 50.0%</code> vs <code>100.0%</code> for <code>PyMuPDF4LLM</code>; <code>100.0%</code> on <code>tier_domains</code>).</li>
+        <li><strong>Bold run-in recall:</strong> Currently scores <code>0.0%</code> on Tier A’s synthetic <code>01_single_col_structure</code> vs <code>100.0%</code> for <code>PyMuPDF4LLM</code>.</li>
+        <li><strong>Scanned PDFs offline:</strong> No built-in Tesseract OCR — image-only pages emit a placeholder unless you configure an OpenAI-compatible Vision endpoint.</li>
       </ul>
     </div>
   </article>
 
+  <section class="closing">
+    <div class="closing-inner">
+      <h2>Try it on your toughest PDF.</h2>
+      <p>
+        <code>guttersnipe</code> is MIT-licensed and available today on GitHub, PyPI, and crates.io.
+        If a document breaks reading order or table recovery, open an issue with a sanitized reproducer.
+      </p>
+      <div class="cta-row">
+        <a class="btn btn-primary" href="https://github.com/kalyanraospj/guttersnipe">Explore on GitHub</a>
+        <a class="btn" href="https://pypi.org/project/guttersnipe/">PyPI (pip)</a>
+        <a class="btn" href="https://crates.io/crates/guttersnipe">crates.io</a>
+        <a class="btn" href="https://docs.rs/guttersnipe/latest/guttersnipe/">docs.rs</a>
+        <a class="btn" href="../llms.txt">llms.txt</a>
+      </div>
+    </div>
+  </section>
+
   <footer>
     <span>guttersnipe · MIT License · Zero <code>unsafe</code> Rust</span>
-    <span><a href="../">Home</a> · <a href="./">Blog</a> · <a href="../llms.txt">llms.txt</a></span>
+    <span><a href="../">Home</a> · <a href="./">Blog</a> · <a href="../llms.txt">llms.txt</a> · <a href="https://github.com/kalyanraospj/guttersnipe/blob/main/SECURITY.md">Security</a></span>
   </footer>
+
+  <script>
+    "use strict";
+    window.addEventListener("scroll", () => {
+      const h = document.documentElement;
+      const pct = (h.scrollTop / Math.max(1, h.scrollHeight - h.clientHeight)) * 100;
+      document.getElementById("progress").style.width = `${Math.min(100, Math.max(0, pct))}%`;
+    }, { passive: true });
+
+    document.querySelectorAll(".copy-btn").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const el = document.getElementById(btn.getAttribute("data-copy"));
+        if (!el) return;
+        try {
+          await navigator.clipboard.writeText(el.textContent);
+          btn.textContent = "Copied";
+          window.setTimeout(() => { btn.textContent = "Copy"; }, 1400);
+        } catch (_) {
+          btn.textContent = "Select text";
+        }
+      });
+    });
+  </script>
 </body>
 </html>
