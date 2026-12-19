@@ -893,370 +893,200 @@
     .method-body p { margin: 0 0 8px; }
     .method-body p:last-child { margin: 0; }
 
-    /* Interactive Architecture Explorer */
-    .arch-shell {
+    /* Animated Architecture Pipeline (zero JS / non-interactive) */
+    .arch-card {
       background: var(--surface);
       border: 1px solid var(--line);
       border-radius: 12px;
       padding: 20px;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
     }
-    @media (max-width: 640px) { .arch-shell { padding: 16px; } }
-
-    .dag {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) 24px minmax(0, 1.35fr) 24px minmax(0, 0.85fr);
-      gap: 0;
-      align-items: center;
-    }
-    .dag-col {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      min-width: 0;
-    }
-    .dag-col-label {
-      font-family: var(--mono);
-      font-size: 11px;
-      color: var(--ink-3);
-      margin-bottom: 4px;
-    }
-    .dag-fork {
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-      min-width: 0;
-    }
-    .dag-lane {
-      border: 1px solid var(--line);
-      border-radius: 10px;
-      padding: 12px;
-      background: var(--bg);
-    }
-    .dag-lane-row {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      flex-wrap: wrap;
-    }
-    .dag-lane-row .dag-node { flex: 1 1 88px; }
-    .dag-lane-tag {
-      font-family: var(--mono);
-      font-size: 10.5px;
-      color: var(--ink-3);
-      margin-bottom: 8px;
-      display: flex;
-      justify-content: space-between;
-      gap: 8px;
-    }
-    .dag-arrow {
-      display: grid;
-      place-items: center;
-      color: var(--ink-3);
-      font-family: var(--mono);
-      font-size: 14px;
-      user-select: none;
-    }
-    .dag-sep {
-      color: var(--ink-3);
-      font-family: var(--mono);
-      font-size: 12px;
-      flex: none;
-    }
-    .dag-node {
-      appearance: none;
-      text-align: left;
+    .arch-svg {
+      display: block;
       width: 100%;
-      padding: 10px 12px;
-      border-radius: 8px;
-      border: 1px solid var(--line-strong);
-      background: var(--surface);
-      color: var(--ink);
-      cursor: pointer;
-      transition: border-color 140ms var(--ease), background-color 140ms var(--ease), opacity 140ms var(--ease), transform 140ms var(--ease);
-    }
-    .dag-node:hover { border-color: var(--accent); }
-    .dag-node:active { transform: scale(0.985); }
-    .dag-node-name {
-      display: block;
-      font-family: var(--mono);
-      font-size: 12.5px;
-      font-weight: 600;
-      color: var(--ink);
-      line-height: 1.2;
-    }
-    .dag-node-role {
-      display: block;
-      margin-top: 2px;
-      font-size: 11.5px;
-      color: var(--ink-3);
-      line-height: 1.25;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    .dag-node.is-core .dag-node-name { color: var(--accent-ink); }
-    .dag-node.is-dim { opacity: 0.48; }
-    .dag-node.is-related {
-      opacity: 1;
-      border-color: color-mix(in srgb, var(--accent) 42%, transparent);
-    }
-    .dag-node[aria-pressed="true"] {
-      opacity: 1;
-      border-color: var(--accent);
-      background: var(--accent-soft);
-      box-shadow: inset 0 0 0 1px var(--accent);
-    }
-    .dag-node[aria-pressed="true"] .dag-node-name { color: var(--accent-ink); }
-
-    .dag-side {
-      margin-top: 12px;
-      padding: 12px;
-      border: 1px dashed var(--line-strong);
-      border-radius: 10px;
-      display: flex;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 12px;
-      background: var(--bg);
-    }
-    .dag-side-label {
-      font-family: var(--mono);
-      font-size: 11px;
-      color: var(--ink-3);
-      flex: 1 1 200px;
-    }
-    .dag-side-nodes {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      flex: 1 1 260px;
-    }
-    @media (max-width: 900px) {
-      .dag { grid-template-columns: minmax(0, 1fr); gap: 12px; }
-      .dag-arrow { transform: rotate(90deg); height: 20px; }
-      .dag-col-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-      .dag-col-row.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    }
-    @media (max-width: 520px) {
-      .dag-col-row, .dag-col-row.two { grid-template-columns: minmax(0, 1fr); }
-      .dag-side-nodes { flex-direction: column; align-items: stretch; }
-      .dag-sep { display: none; }
-    }
-
-    /* Stage Inspector */
-    .inspector {
-      margin-top: 16px;
-      border: 1px solid var(--line-strong);
-      border-radius: 10px;
-      background: var(--bg);
-      overflow: hidden;
-    }
-    .insp-head {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 12px;
-      padding: 12px 16px;
-      background: var(--surface-alt);
-      border-bottom: 1px solid var(--line);
-    }
-    .insp-title {
-      display: flex;
-      align-items: baseline;
-      flex-wrap: wrap;
-      gap: 8px 12px;
-      min-width: 0;
-    }
-    .insp-step {
-      font-family: var(--mono);
-      font-size: 11px;
-      color: var(--ink-3);
-      font-variant-numeric: tabular-nums;
-    }
-    .insp-name {
-      font-family: var(--display);
-      font-size: 16px;
-      font-weight: 500;
+      min-width: 720px;
+      height: auto;
       color: var(--ink);
     }
-    .insp-file {
+    .arch-svg .box {
+      fill: var(--bg);
+      stroke: var(--line-strong);
+      stroke-width: 1.25;
+    }
+    .arch-svg .box-core {
+      fill: var(--surface);
+      stroke: var(--line-strong);
+      stroke-width: 1.25;
+    }
+    .arch-svg .box-opt {
+      fill: var(--bg);
+      stroke: var(--line-strong);
+      stroke-width: 1.1;
+      stroke-dasharray: 4 4;
+    }
+    .arch-svg .box-out {
+      fill: var(--code-bg);
+      stroke: var(--code-line);
+      stroke-width: 1.25;
+    }
+    .arch-svg .lane-bg {
+      fill: color-mix(in srgb, var(--surface-alt) 50%, transparent);
+      stroke: var(--line);
+      stroke-width: 1;
+    }
+    .arch-svg .rail {
+      fill: none;
+      stroke: var(--line-strong);
+      stroke-width: 1.5;
+    }
+    .arch-svg .rail-opt {
+      fill: none;
+      stroke: var(--line-strong);
+      stroke-width: 1.25;
+      stroke-dasharray: 4 4;
+    }
+    .arch-svg .flow-dash {
+      fill: none;
+      stroke: var(--accent);
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-dasharray: 18 140;
+      animation: flowDash 8s linear infinite;
+    }
+    .arch-svg .flow-dash.d2 { animation-delay: -0.6s; }
+    .arch-svg .flow-dash.d3 { animation-delay: -1.4s; }
+    .arch-svg .flow-dash.d4 { animation-delay: -2.2s; }
+    .arch-svg .flow-dash.d5 { animation-delay: -3.2s; }
+    .arch-svg .flow-dash.d6 { animation-delay: -4.4s; }
+    .arch-svg .flow-dash.d7 { animation-delay: -5.4s; }
+    .arch-svg .t-label {
+      font-family: var(--mono);
+      font-size: 10px;
+      fill: var(--ink-3);
+    }
+    .arch-svg .t-name {
       font-family: var(--mono);
       font-size: 12px;
-      color: var(--accent-ink);
+      font-weight: 600;
+      fill: var(--ink);
     }
-    .insp-controls {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-    }
-    .insp-btn {
-      appearance: none;
-      height: 28px;
-      padding: 0 10px;
-      border-radius: 6px;
-      border: 1px solid var(--line-strong);
-      background: var(--surface);
-      color: var(--ink);
+    .arch-svg .t-name.core { fill: var(--accent-ink); }
+    .arch-svg .t-role {
       font-family: var(--sans);
-      font-size: 12px;
-      font-weight: 500;
-      cursor: pointer;
-      transition: border-color 140ms var(--ease), background-color 140ms var(--ease), color 140ms var(--ease);
+      font-size: 10.5px;
+      fill: var(--ink-3);
     }
-    .insp-btn:hover { border-color: var(--accent); }
-    .insp-btn.is-playing {
-      background: var(--accent);
-      border-color: var(--accent);
-      color: var(--bg);
-    }
-    .insp-body {
-      padding: 16px;
-    }
-    .insp-desc {
-      margin: 0 0 16px;
-      font-size: 14px;
-      color: var(--ink-2);
-      max-width: 72ch;
-    }
-    .insp-trace {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 12px;
-    }
-    @media (max-width: 820px) { .insp-trace { grid-template-columns: minmax(0, 1fr); } }
-    .trace-box {
-      min-width: 0;
-      border: 1px solid var(--line);
-      border-radius: 8px;
-      background: var(--surface);
-      padding: 12px;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-    .trace-box.is-out {
-      background: var(--code-bg);
-      border-color: var(--code-line);
-    }
-    .trace-label {
+    .arch-svg .t-out-title {
       font-family: var(--mono);
-      font-size: 11px;
-      color: var(--ink-3);
-    }
-    .trace-box.is-out .trace-label { color: #8f9bb0; }
-    .trace-text {
-      margin: 0;
-      font-size: 13px;
-      color: var(--ink);
-      line-height: 1.5;
-    }
-    .trace-code {
-      margin: 0;
-      font-family: var(--mono);
-      font-size: 11.5px;
-      line-height: 1.55;
-      color: var(--code-ink);
-      white-space: pre-wrap;
-      overflow-wrap: anywhere;
-    }
-    .insp-note {
-      margin: 12px 0 0;
-      padding-top: 12px;
-      border-top: 1px solid var(--line);
-      font-size: 12.5px;
-      color: var(--ink-2);
-    }
-    .insp-note strong { color: var(--ink); font-weight: 500; }
-
-    /* Runtime & Workers view */
-    .runtime-flow {
-      display: grid;
-      grid-template-columns: minmax(0, 0.78fr) 24px minmax(0, 1.56fr) 24px minmax(0, 0.78fr);
-      gap: 0;
-      align-items: center;
-    }
-    @media (max-width: 860px) {
-      .runtime-flow { grid-template-columns: minmax(0, 1fr); gap: 12px; }
-    }
-    .rt-box {
-      border: 1px solid var(--line-strong);
-      border-radius: 10px;
-      padding: 16px;
-      background: var(--bg);
-      min-width: 0;
-    }
-    .rt-box h3 {
-      margin: 0 0 6px;
-      font-family: var(--display);
-      font-size: 14px;
-      font-weight: 500;
-    }
-    .rt-box p {
-      margin: 0;
-      font-size: 12.5px;
-      color: var(--ink-2);
-      line-height: 1.45;
-    }
-    .rt-workers {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 8px;
-    }
-    @media (max-width: 560px) { .rt-workers { grid-template-columns: minmax(0, 1fr); } }
-    .rt-worker {
-      border: 1px solid color-mix(in srgb, var(--accent) 32%, transparent);
-      background: var(--accent-soft);
-      border-radius: 8px;
-      padding: 12px;
-    }
-    .rt-worker code {
-      display: block;
       font-size: 11px;
       font-weight: 600;
-      color: var(--accent-ink);
-      background: none;
-      padding: 0;
-      margin-bottom: 4px;
+      fill: #eef0f5;
     }
-    .rt-worker span {
-      display: block;
-      font-size: 11.5px;
-      color: var(--ink-2);
-      line-height: 1.35;
+    .arch-svg .t-out-code {
+      font-family: var(--mono);
+      font-size: 9.8px;
+      fill: #98a2b3;
     }
-    .rt-steps {
+    .arch-svg .t-out-hi { fill: #7aa2ff; }
+    .arch-svg .t-out-ok { fill: #4cc38a; }
+
+    /* Sequential node highlight wave (8s loop) */
+    .arch-svg .pulse-box {
+      fill: var(--accent);
+      fill-opacity: 0;
+      stroke: var(--accent);
+      stroke-opacity: 0;
+      stroke-width: 1.8;
+      animation: stagePulse 8s var(--ease) infinite;
+    }
+    .arch-svg .p-pdf { animation-delay: 0.7s; }
+    .arch-svg .p-text { animation-delay: 1.4s; }
+    .arch-svg .p-layout { animation-delay: 2.1s; }
+    .arch-svg .p-fork1 { animation-delay: 2.9s; }
+    .arch-svg .p-fork2 { animation-delay: 3.6s; }
+    .arch-svg .p-fork3 { animation-delay: 4.3s; }
+    .arch-svg .p-page { animation-delay: 5.0s; }
+    .arch-svg .p-parser { animation-delay: 5.7s; }
+    .arch-svg .p-out1 { animation-delay: 6.3s; }
+    .arch-svg .p-out2 { animation-delay: 6.6s; }
+    .arch-svg .p-out3 { animation-delay: 6.9s; }
+
+    .arch-svg .scan-line {
+      stroke: var(--accent);
+      stroke-width: 2;
+      animation: pdfScan 8s var(--ease) infinite;
+    }
+    .arch-svg .scan-glow {
+      fill: var(--accent);
+      opacity: 0.14;
+      animation: pdfScanGlow 8s var(--ease) infinite;
+    }
+    @keyframes flowDash {
+      0% { stroke-dashoffset: 158; opacity: 0; }
+      10% { opacity: 1; }
+      85% { opacity: 1; }
+      100% { stroke-dashoffset: -158; opacity: 0; }
+    }
+    @keyframes stagePulse {
+      0%, 22%, 100% { fill-opacity: 0; stroke-opacity: 0; }
+      6% { fill-opacity: 0.12; stroke-opacity: 0.95; }
+      14% { fill-opacity: 0.05; stroke-opacity: 0.45; }
+    }
+    @keyframes pdfScan {
+      0% { transform: translateY(0px); opacity: 0; }
+      3% { opacity: 1; }
+      14% { transform: translateY(156px); opacity: 1; }
+      18%, 100% { transform: translateY(156px); opacity: 0; }
+    }
+    @keyframes pdfScanGlow {
+      0% { transform: translateY(0px); opacity: 0; }
+      3% { opacity: 0.16; }
+      14% { transform: translateY(134px); opacity: 0.16; }
+      18%, 100% { transform: translateY(134px); opacity: 0; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .arch-svg .flow-dash,
+      .arch-svg .pulse-box,
+      .arch-svg .scan-line,
+      .arch-svg .scan-glow {
+        animation: none !important;
+      }
+      .arch-svg .flow-dash { opacity: 0.65; stroke-dasharray: none; }
+      .arch-svg .scan-line, .arch-svg .scan-glow { opacity: 0; }
+    }
+
+    .arch-meta {
       margin-top: 16px;
       display: grid;
       grid-template-columns: repeat(4, minmax(0, 1fr));
       gap: 8px;
     }
-    @media (max-width: 820px) { .rt-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-    @media (max-width: 480px) { .rt-steps { grid-template-columns: minmax(0, 1fr); } }
-    .rt-step {
+    @media (max-width: 820px) { .arch-meta { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 480px) { .arch-meta { grid-template-columns: minmax(0, 1fr); } }
+    .arch-meta-item {
       border: 1px solid var(--line);
       border-radius: 8px;
       padding: 12px;
-      background: var(--bg);
+      background: var(--surface);
     }
-    .rt-step-num {
+    .arch-meta-num {
       font-family: var(--mono);
       font-size: 11px;
       color: var(--accent-ink);
       margin-bottom: 4px;
     }
-    .rt-step-val {
+    .arch-meta-val {
       font-family: var(--mono);
       font-size: 12px;
       color: var(--ink);
       word-break: break-word;
     }
-    .rt-step-desc {
-      margin-top: 4px;
+    .arch-meta-desc {
+      margin-top: 2px;
       font-size: 12px;
       color: var(--ink-3);
     }
-
     .arch-grid {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1858,213 +1688,227 @@ docker run --rm -v /path/to/pdfs:/data guttersnipe \
       </details>
     </section>
 
-    <!-- Architecture -->
+    <!-- Architecture (pure CSS/SVG animated flow, zero interactivity) -->
     <section class="block" id="architecture">
       <div class="sec-head">
         <div>
           <div class="sec-kicker">Architecture</div>
-          <h2>One-way Rust pipeline, zero shared mutable state</h2>
+          <h2>How a PDF flows into structured output</h2>
         </div>
         <p class="sec-sub">
-          Click any stage below to trace how raw PDF coordinates turn into Markdown, bounding-box JSON, and atomic RAG chunks — or switch to see process isolation.
+          A one-way Rust pipeline running inside isolated PDFium worker subprocesses — splitting prose and tables into parallel branches before emitting deterministic Markdown, JSON, and RAG chunks.
         </p>
       </div>
 
-      <div class="tabs js-only" role="tablist" aria-label="Architecture view">
-        <button class="tab-btn" role="tab" aria-selected="true" aria-controls="arch-pipeline" id="atab-pipe" data-group="arch">Data pipeline (src/)</button>
-        <button class="tab-btn" role="tab" aria-selected="false" aria-controls="arch-runtime" id="atab-rt" data-group="arch">Runtime &amp; workers</button>
+      <div class="arch-card" aria-label="Animated data flow from PDF input through Rust pipeline to Markdown, JSON, and RAG chunks">
+        <svg class="arch-svg" viewBox="0 0 1040 404" role="img" aria-labelledby="arch-svg-title">
+          <title id="arch-svg-title">Animated guttersnipe PDF processing pipeline</title>
+
+          <!-- Column labels -->
+          <text x="16" y="24" class="t-label">Input</text>
+          <text x="164" y="24" class="t-label">1 · Extract &amp; order</text>
+          <text x="332" y="24" class="t-label">2 · Parallel branches</text>
+          <text x="678" y="24" class="t-label">3 · Assemble</text>
+          <text x="828" y="24" class="t-label">Output artifacts</text>
+
+          <!-- Background lane containers -->
+          <rect x="332" y="42" width="316" height="106" rx="10" class="lane-bg" />
+          <text x="346" y="60" class="t-label">2a · Prose branch</text>
+          <rect x="332" y="164" width="316" height="106" rx="10" class="lane-bg" />
+          <text x="346" y="182" class="t-label">2b · Table branch</text>
+
+          <!-- Optional side-channel container -->
+          <rect x="332" y="302" width="466" height="72" rx="10" class="box-opt" />
+          <text x="350" y="324" class="t-label">Optional Vision LLM side-channel</text>
+          <text x="350" y="342" class="t-role">Skipped completely in --no-llm mode</text>
+          <rect x="578" y="314" width="94" height="48" rx="7" class="box" />
+          <text x="625" y="335" text-anchor="middle" class="t-name">llm</text>
+          <text x="625" y="350" text-anchor="middle" class="t-role">Vision API</text>
+          <line x1="672" y1="338" x2="690" y2="338" class="rail-opt" />
+          <rect x="690" y="314" width="94" height="48" rx="7" class="box" />
+          <text x="737" y="335" text-anchor="middle" class="t-name">summarizer</text>
+          <text x="737" y="350" text-anchor="middle" class="t-role">SHA-256 cache</text>
+          <!-- Dashed connection up to page/parser -->
+          <path d="M 625 314 L 625 288 L 732 288 L 732 252" class="rail-opt" />
+
+          <!-- Static connector rails -->
+          <path d="M 134 148 C 148 148, 150 96, 164 96" class="rail" />
+          <path d="M 224 126 L 224 142" class="rail" />
+          <path d="M 224 198 L 224 214" class="rail" />
+          <!-- Fork from layout -->
+          <path d="M 284 242 C 308 242, 314 102, 344 102" class="rail" />
+          <path d="M 284 242 C 308 242, 316 224, 344 224" class="rail" />
+          <!-- Prose lane internal -->
+          <path d="M 432 102 L 446 102" class="rail" />
+          <path d="M 534 102 L 548 102" class="rail" />
+          <!-- Table lane internal -->
+          <path d="M 462 224 L 496 224" class="rail" />
+          <!-- Merge into page -->
+          <path d="M 636 102 C 658 102, 660 120, 678 120" class="rail" />
+          <path d="M 616 224 C 658 224, 658 134, 678 134" class="rail" />
+          <!-- page -> parser -->
+          <path d="M 732 162 L 732 184" class="rail" />
+          <!-- parser -> 3 outputs -->
+          <path d="M 786 216 C 808 216, 808 92, 828 92" class="rail" />
+          <path d="M 786 216 L 828 216" class="rail" />
+          <path d="M 786 216 C 808 216, 808 330, 828 330" class="rail" />
+
+          <!-- Animated cobalt flow dashes along the rails -->
+          <path d="M 134 148 C 148 148, 150 96, 164 96" class="flow-dash" />
+          <path d="M 224 126 L 224 214" class="flow-dash d2" />
+          <path d="M 284 242 C 308 242, 314 102, 344 102" class="flow-dash d3" />
+          <path d="M 284 242 C 308 242, 316 224, 344 224" class="flow-dash d3" />
+          <path d="M 432 102 L 548 102" class="flow-dash d4" />
+          <path d="M 462 224 L 496 224" class="flow-dash d4" />
+          <path d="M 636 102 C 658 102, 660 120, 678 120" class="flow-dash d5" />
+          <path d="M 616 224 C 658 224, 658 134, 678 134" class="flow-dash d5" />
+          <path d="M 732 162 L 732 184" class="flow-dash d6" />
+          <path d="M 786 216 C 808 216, 808 92, 828 92" class="flow-dash d7" />
+          <path d="M 786 216 L 828 216" class="flow-dash d7" />
+          <path d="M 786 216 C 808 216, 808 330, 828 330" class="flow-dash d7" />
+
+          <!-- Input PDF card with animated scan beam -->
+          <g transform="translate(16,48)">
+            <rect x="0" y="0" width="118" height="196" rx="8" class="box-core" />
+            <text x="12" y="20" class="t-name">paper.pdf</text>
+            <!-- Miniature heading, 2 columns, table -->
+            <rect x="12" y="34" width="68" height="6" rx="2" fill="currentColor" fill-opacity="0.7" />
+            <rect x="12" y="45" width="44" height="3.5" rx="1" fill="currentColor" fill-opacity="0.3" />
+            <g fill="currentColor" fill-opacity="0.32">
+              <rect x="12" y="60" width="42" height="3" rx="1" /><rect x="12" y="67" width="38" height="3" rx="1" /><rect x="12" y="74" width="41" height="3" rx="1" /><rect x="12" y="81" width="34" height="3" rx="1" /><rect x="12" y="88" width="40" height="3" rx="1" /><rect x="12" y="95" width="30" height="3" rx="1" />
+              <rect x="64" y="60" width="42" height="3" rx="1" /><rect x="64" y="67" width="36" height="3" rx="1" /><rect x="64" y="74" width="42" height="3" rx="1" /><rect x="64" y="81" width="39" height="3" rx="1" /><rect x="64" y="88" width="32" height="3" rx="1" /><rect x="64" y="95" width="41" height="3" rx="1" />
+            </g>
+            <line x1="12" y1="118" x2="106" y2="118" stroke="currentColor" stroke-opacity="0.55" stroke-width="1.2" />
+            <line x1="12" y1="130" x2="106" y2="130" stroke="currentColor" stroke-opacity="0.32" stroke-width="0.9" />
+            <line x1="12" y1="158" x2="106" y2="158" stroke="currentColor" stroke-opacity="0.55" stroke-width="1.2" />
+            <g fill="currentColor" fill-opacity="0.26">
+              <rect x="14" y="136" width="24" height="3" rx="1" /><rect x="46" y="136" width="20" height="3" rx="1" /><rect x="76" y="136" width="24" height="3" rx="1" />
+              <rect x="14" y="146" width="20" height="3" rx="1" /><rect x="46" y="146" width="24" height="3" rx="1" /><rect x="76" y="146" width="18" height="3" rx="1" />
+            </g>
+            <text x="12" y="182" class="t-label">PDFium bytes</text>
+            <!-- Animated scan beam -->
+            <rect x="2" y="28" width="114" height="22" rx="2" class="scan-glow" />
+            <line x1="4" y1="28" x2="114" y2="28" class="scan-line" />
+          </g>
+
+          <!-- Extract column: pdf, text, layout -->
+          <g>
+            <rect x="164" y="66" width="120" height="60" rx="8" class="box-core" />
+            <rect x="164" y="66" width="120" height="60" rx="8" class="pulse-box p-pdf" />
+            <text x="224" y="92" text-anchor="middle" class="t-name core">pdf</text>
+            <text x="224" y="109" text-anchor="middle" class="t-role">CropBox glyphs + rules</text>
+
+            <rect x="164" y="142" width="120" height="56" rx="8" class="box-core" />
+            <rect x="164" y="142" width="120" height="56" rx="8" class="pulse-box p-text" />
+            <text x="224" y="167" text-anchor="middle" class="t-name">text</text>
+            <text x="224" y="183" text-anchor="middle" class="t-role">Word &amp; line boxes</text>
+
+            <rect x="164" y="214" width="120" height="56" rx="8" class="box-core" />
+            <rect x="164" y="214" width="120" height="56" rx="8" class="pulse-box p-layout" />
+            <text x="224" y="239" text-anchor="middle" class="t-name core">layout</text>
+            <text x="224" y="255" text-anchor="middle" class="t-role">XY-cut reading order</text>
+          </g>
+
+          <!-- Prose branch: structure, lists, inline -->
+          <g>
+            <rect x="344" y="74" width="88" height="56" rx="8" class="box-core" />
+            <rect x="344" y="74" width="88" height="56" rx="8" class="pulse-box p-fork1" />
+            <text x="388" y="99" text-anchor="middle" class="t-name">structure</text>
+            <text x="388" y="115" text-anchor="middle" class="t-role">Headings</text>
+
+            <rect x="446" y="74" width="88" height="56" rx="8" class="box-core" />
+            <rect x="446" y="74" width="88" height="56" rx="8" class="pulse-box p-fork2" />
+            <text x="490" y="99" text-anchor="middle" class="t-name">lists</text>
+            <text x="490" y="115" text-anchor="middle" class="t-role">Bullets</text>
+
+            <rect x="548" y="74" width="88" height="56" rx="8" class="box-core" />
+            <rect x="548" y="74" width="88" height="56" rx="8" class="pulse-box p-fork3" />
+            <text x="592" y="99" text-anchor="middle" class="t-name">inline</text>
+            <text x="592" y="115" text-anchor="middle" class="t-role">Bold/hyphen</text>
+          </g>
+
+          <!-- Table branch: tables, markdown -->
+          <g>
+            <rect x="344" y="196" width="118" height="56" rx="8" class="box-core" />
+            <rect x="344" y="196" width="118" height="56" rx="8" class="pulse-box p-fork1" />
+            <text x="403" y="221" text-anchor="middle" class="t-name core">tables</text>
+            <text x="403" y="237" text-anchor="middle" class="t-role">Grid / booktabs / zebra</text>
+
+            <rect x="496" y="196" width="120" height="56" rx="8" class="box-core" />
+            <rect x="496" y="196" width="120" height="56" rx="8" class="pulse-box p-fork2" />
+            <text x="556" y="221" text-anchor="middle" class="t-name">markdown</text>
+            <text x="556" y="237" text-anchor="middle" class="t-role">GFM / HTML spans</text>
+          </g>
+
+          <!-- Assemble column: page, parser -->
+          <g>
+            <rect x="678" y="94" width="108" height="68" rx="8" class="box-core" />
+            <rect x="678" y="94" width="108" height="68" rx="8" class="pulse-box p-page" />
+            <text x="732" y="124" text-anchor="middle" class="t-name">page</text>
+            <text x="732" y="141" text-anchor="middle" class="t-role">Merge + 16 MP cap</text>
+
+            <rect x="678" y="184" width="108" height="68" rx="8" class="box-core" />
+            <rect x="678" y="184" width="108" height="68" rx="8" class="pulse-box p-parser" />
+            <text x="732" y="214" text-anchor="middle" class="t-name core">parser</text>
+            <text x="732" y="231" text-anchor="middle" class="t-role">NDJSON worker pool</text>
+          </g>
+
+          <!-- Final Output Result Cards -->
+          <g transform="translate(828,42)">
+            <rect x="0" y="0" width="196" height="98" rx="8" class="box-out" />
+            <rect x="0" y="0" width="196" height="98" rx="8" class="pulse-box p-out1" />
+            <text x="12" y="22" class="t-out-title">output.md</text>
+            <text x="184" y="22" text-anchor="end" class="t-out-code t-out-ok">GFM</text>
+            <text x="12" y="44" class="t-out-code t-out-hi"># 1. Executive Summary</text>
+            <text x="12" y="60" class="t-out-code">Multi-column prose...</text>
+            <text x="12" y="76" class="t-out-code t-out-ok">| Metric | Q1   | Q2   |</text>
+            <text x="12" y="90" class="t-out-code">| Rev    | 4.2M | 5.1M |</text>
+          </g>
+
+          <g transform="translate(828,162)">
+            <rect x="0" y="0" width="196" height="106" rx="8" class="box-out" />
+            <rect x="0" y="0" width="196" height="106" rx="8" class="pulse-box p-out2" />
+            <text x="12" y="22" class="t-out-title">output.json</text>
+            <text x="184" y="22" text-anchor="end" class="t-out-code t-out-hi">blocks</text>
+            <text x="12" y="44" class="t-out-code">{</text>
+            <text x="20" y="59" class="t-out-code">"type": <tspan class="t-out-ok">"table"</tspan>,</text>
+            <text x="20" y="74" class="t-out-code">"bbox": [56, 412, 556, 560],</text>
+            <text x="20" y="89" class="t-out-code">"html": "&lt;table&gt;…&lt;/table&gt;"</text>
+            <text x="12" y="101" class="t-out-code">}</text>
+          </g>
+
+          <g transform="translate(828,288)">
+            <rect x="0" y="0" width="196" height="86" rx="8" class="box-out" />
+            <rect x="0" y="0" width="196" height="86" rx="8" class="pulse-box p-out3" />
+            <text x="12" y="22" class="t-out-title">chunks()</text>
+            <text x="184" y="22" text-anchor="end" class="t-out-code t-out-ok">RAG</text>
+            <text x="12" y="44" class="t-out-code">"heading_path": ["1. Exec"]</text>
+            <text x="12" y="60" class="t-out-code">"tokens": 312</text>
+            <text x="12" y="76" class="t-out-code t-out-ok">"table_atomic": true</text>
+          </g>
+        </svg>
       </div>
 
-      <!-- View 1: Interactive DAG -->
-      <div id="arch-pipeline" role="tabpanel" aria-labelledby="atab-pipe" data-group="arch">
-        <div class="arch-shell">
-          <div class="dag" aria-label="Interactive guttersnipe module pipeline">
-            <!-- Extract column -->
-            <div class="dag-col">
-              <div class="dag-col-label">1 · Extract &amp; order</div>
-              <div class="dag-col dag-col-row">
-                <button type="button" class="dag-node is-core" data-stage="pdf" aria-pressed="true">
-                  <span class="dag-node-name">pdf</span>
-                  <span class="dag-node-role">PDFium read</span>
-                </button>
-                <button type="button" class="dag-node" data-stage="text" aria-pressed="false">
-                  <span class="dag-node-name">text</span>
-                  <span class="dag-node-role">Word boxes</span>
-                </button>
-                <button type="button" class="dag-node is-core" data-stage="layout" aria-pressed="false">
-                  <span class="dag-node-name">layout</span>
-                  <span class="dag-node-role">XY-cut order</span>
-                </button>
-              </div>
-            </div>
-
-            <div class="dag-arrow" aria-hidden="true">→</div>
-
-            <!-- Parallel fork -->
-            <div class="dag-fork">
-              <div class="dag-lane">
-                <div class="dag-lane-tag"><span>2a · Prose branch</span><span>reading order</span></div>
-                <div class="dag-lane-row">
-                  <button type="button" class="dag-node" data-stage="structure" aria-pressed="false">
-                    <span class="dag-node-name">structure</span>
-                    <span class="dag-node-role">Headings &amp; ¶</span>
-                  </button>
-                  <span class="dag-sep" aria-hidden="true">→</span>
-                  <button type="button" class="dag-node" data-stage="lists" aria-pressed="false">
-                    <span class="dag-node-name">lists</span>
-                    <span class="dag-node-role">Bullets &amp; num</span>
-                  </button>
-                  <span class="dag-sep" aria-hidden="true">→</span>
-                  <button type="button" class="dag-node" data-stage="inline" aria-pressed="false">
-                    <span class="dag-node-name">inline</span>
-                    <span class="dag-node-role">Bold &amp; hyphen</span>
-                  </button>
-                </div>
-              </div>
-
-              <div class="dag-lane">
-                <div class="dag-lane-tag"><span>2b · Table branch</span><span>vector + whitespace</span></div>
-                <div class="dag-lane-row">
-                  <button type="button" class="dag-node is-core" data-stage="tables" aria-pressed="false">
-                    <span class="dag-node-name">tables</span>
-                    <span class="dag-node-role">Grid / booktabs</span>
-                  </button>
-                  <span class="dag-sep" aria-hidden="true">→</span>
-                  <button type="button" class="dag-node" data-stage="markdown" aria-pressed="false">
-                    <span class="dag-node-name">markdown</span>
-                    <span class="dag-node-role">GFM / HTML</span>
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            <div class="dag-arrow" aria-hidden="true">→</div>
-
-            <!-- Assemble column -->
-            <div class="dag-col">
-              <div class="dag-col-label">3 · Assemble</div>
-              <div class="dag-col dag-col-row two">
-                <button type="button" class="dag-node" data-stage="page" aria-pressed="false">
-                  <span class="dag-node-name">page</span>
-                  <span class="dag-node-role">Page merge</span>
-                </button>
-                <button type="button" class="dag-node is-core" data-stage="parser" aria-pressed="false">
-                  <span class="dag-node-name">parser</span>
-                  <span class="dag-node-role">Chunks &amp; pool</span>
-                </button>
-              </div>
-            </div>
-          </div>
-
-          <!-- Optional side-channel -->
-          <div class="dag-side" aria-label="Optional vision LLM fallback">
-            <div class="dag-side-label">Optional side-channel · skipped completely in --no-llm mode</div>
-            <div class="dag-side-nodes">
-              <button type="button" class="dag-node" data-stage="llm" aria-pressed="false">
-                <span class="dag-node-name">llm</span>
-                <span class="dag-node-role">Vision endpoint</span>
-              </button>
-              <span class="dag-sep" aria-hidden="true">↔</span>
-              <button type="button" class="dag-node" data-stage="summarizer" aria-pressed="false">
-                <span class="dag-node-name">summarizer</span>
-                <span class="dag-node-role">SHA-256 cache</span>
-              </button>
-            </div>
-          </div>
-
-          <!-- Live Stage Inspector -->
-          <div class="inspector" id="stage-inspector" aria-live="polite">
-            <div class="insp-head">
-              <div class="insp-title">
-                <span class="insp-step" id="insp-step">Stage 01 / 12</span>
-                <span class="insp-name" id="insp-name">pdf</span>
-                <a class="insp-file" id="insp-file" href="https://github.com/kalyanraospj/guttersnipe/blob/main/src/pdf.rs">src/pdf.rs ↗</a>
-              </div>
-              <div class="insp-controls js-only">
-                <button type="button" class="insp-btn" id="insp-prev" aria-label="Previous stage">← Prev</button>
-                <button type="button" class="insp-btn" id="insp-play" aria-label="Auto-step through pipeline">Play flow</button>
-                <button type="button" class="insp-btn" id="insp-next" aria-label="Next stage">Next →</button>
-              </div>
-            </div>
-            <div class="insp-body">
-              <p class="insp-desc" id="insp-desc">Reads raw glyphs, font metadata, vector lines/rects, and image bounds from PDFium — clipping off-page bleed against CropBox (±2 pt) on upright pages and display bounds on rotated pages.</p>
-              <div class="insp-trace">
-                <div class="trace-box">
-                  <span class="trace-label">Input</span>
-                  <p class="trace-text" id="insp-in">Raw PDF byte stream or file path opened via single-threaded PDFium bindings.</p>
-                </div>
-                <div class="trace-box">
-                  <span class="trace-label">Transform</span>
-                  <p class="trace-text" id="insp-tx">Extracts CharBox coords, classifies stroked/filled vector paths, and flags bold via font weight or font-name fallback (e.g. Lato-Bold, CMBX12).</p>
-                </div>
-                <div class="trace-box is-out">
-                  <span class="trace-label">Example output</span>
-                  <pre class="trace-code" id="insp-out">CharBox { ch: '1', bbox: [56, 38, 66, 54], bold: true }
-VectorLine { x0: 56, y: 412, x1: 556, rule: true }</pre>
-                </div>
-              </div>
-              <p class="insp-note" id="insp-note"><strong>Safety &amp; v0.2.0:</strong> Form XObject recursion capped at 32 levels. Added extract_chars_in_box() and CropBox clipping, cutting real-world WER from 23.0% to 17.5%.</p>
-            </div>
-          </div>
+      <div class="arch-meta" aria-label="libpdfium resolution order">
+        <div class="arch-meta-item">
+          <div class="arch-meta-num">libpdfium · 1</div>
+          <div class="arch-meta-val">PDFIUM_LIB_PATH</div>
+          <div class="arch-meta-desc">Explicit env override</div>
         </div>
-      </div>
-
-      <!-- View 2: Runtime & Worker Isolation -->
-      <div id="arch-runtime" role="tabpanel" aria-labelledby="atab-rt" data-group="arch">
-        <div class="arch-shell">
-          <div class="runtime-flow" aria-label="Process isolation diagram">
-            <div class="rt-box">
-              <h3>Parent orchestrator</h3>
-              <p>CLI (src/main.rs) or Python PyO3 (src/python.rs) plans page chunks and coordinates workers without touching PDFium directly.</p>
-            </div>
-            <div class="dag-arrow" aria-hidden="true">⇄</div>
-            <div class="rt-box">
-              <h3>Isolated worker pool (NDJSON + ack)</h3>
-              <div class="rt-workers" style="margin-top:10px">
-                <div class="rt-worker">
-                  <code>--worker-persistent</code>
-                  <span>Reused across parse_batch() calls</span>
-                </div>
-                <div class="rt-worker">
-                  <code>--worker-batch</code>
-                  <span>Range of pages per process</span>
-                </div>
-                <div class="rt-worker">
-                  <code>--worker</code>
-                  <span>Single isolated PDFium handle</span>
-                </div>
-              </div>
-            </div>
-            <div class="dag-arrow" aria-hidden="true">→</div>
-            <div class="rt-box">
-              <h3>Atomic outputs</h3>
-              <p>Writes temp + rename artifacts: doc.md, doc.json (blocks + RAG chunks), and extracted_assets/*.png.</p>
-            </div>
-          </div>
-
-          <div class="dag-col-label" style="margin-top:16px">libpdfium resolution order (first match wins)</div>
-          <div class="rt-steps" style="margin-top:8px" aria-label="libpdfium resolution order">
-            <div class="rt-step">
-              <div class="rt-step-num">1 · Override</div>
-              <div class="rt-step-val">PDFIUM_LIB_PATH</div>
-              <div class="rt-step-desc">Explicit env path wins first</div>
-            </div>
-            <div class="rt-step">
-              <div class="rt-step-num">2 · Python wheel</div>
-              <div class="rt-step-val">pypdfium2_raw</div>
-              <div class="rt-step-desc">Auto-discovered on macOS, Win, ARM</div>
-            </div>
-            <div class="rt-step">
-              <div class="rt-step-num">3 · System</div>
-              <div class="rt-step-val">ld / dyld path</div>
-              <div class="rt-step-desc">OS-installed shared library</div>
-            </div>
-            <div class="rt-step">
-              <div class="rt-step-num">4 · Bundled</div>
-              <div class="rt-step-val">vendor/libpdfium.so</div>
-              <div class="rt-step-desc">Embedded default on Linux x86_64</div>
-            </div>
-          </div>
+        <div class="arch-meta-item">
+          <div class="arch-meta-num">libpdfium · 2</div>
+          <div class="arch-meta-val">pypdfium2_raw</div>
+          <div class="arch-meta-desc">Auto-discovered on macOS, Win, ARM</div>
+        </div>
+        <div class="arch-meta-item">
+          <div class="arch-meta-num">libpdfium · 3</div>
+          <div class="arch-meta-val">ld / dyld path</div>
+          <div class="arch-meta-desc">OS-installed shared library</div>
+        </div>
+        <div class="arch-meta-item">
+          <div class="arch-meta-num">libpdfium · 4</div>
+          <div class="arch-meta-val">vendor/libpdfium.so</div>
+          <div class="arch-meta-desc">Bundled default on Linux x86_64</div>
         </div>
       </div>
 
@@ -2075,7 +1919,7 @@ VectorLine { x0: 56, y: 412, x1: 556, rule: true }</pre>
         </div>
         <div class="arch-item">
           <h3>Process isolation</h3>
-          <p>PDFium is not thread-safe, so parallelism spawns isolated subprocesses speaking newline-delimited JSON with strict ack checks.</p>
+          <p>PDFium is not thread-safe, so parallelism spawns --worker-persistent, --worker-batch, and --worker subprocesses over NDJSON with strict ack checks.</p>
         </div>
         <div class="arch-item">
           <h3>Open &amp; auditable</h3>
@@ -2152,224 +1996,6 @@ VectorLine { x0: 56, y: 412, x1: 556, rule: true }</pre>
 
       setupTabs('inst');
       setupTabs('bench');
-      setupTabs('arch');
-
-      // Interactive architecture stage inspector
-      (function () {
-        var repoBase = 'https://github.com/kalyanraospj/guttersnipe/blob/main/';
-        var order = ['pdf', 'text', 'layout', 'structure', 'lists', 'inline', 'tables', 'markdown', 'page', 'parser', 'llm', 'summarizer'];
-        var stages = {
-          pdf: {
-            file: 'src/pdf.rs',
-            desc: 'Reads raw glyphs, font metadata, vector lines/rects, and image bounds from PDFium — clipping off-page bleed against CropBox (±2 pt) on upright pages and display bounds on rotated pages.',
-            input: 'Raw PDF byte stream or file path opened via single-threaded PDFium bindings.',
-            tx: 'Extracts CharBox coords, classifies stroked/filled vector paths, and flags bold via font weight or font-name fallback (e.g. Lato-Bold, CMBX12).',
-            out: "CharBox { ch: '1', bbox: [56, 38, 66, 54], bold: true }\nVectorLine { x0: 56, y: 412, x1: 556, rule: true }",
-            note: 'Safety & v0.2.0: Form XObject recursion capped at 32 levels. Added extract_chars_in_box() and CropBox clipping, cutting real-world WER from 23.0% to 17.5%.',
-            links: ['text']
-          },
-          text: {
-            file: 'src/text.rs',
-            desc: 'Groups individual character bounding boxes into clean words and horizontal lines using font-relative gap tolerances (pdfplumber-style).',
-            input: 'Unordered CharBox glyph stream with font sizes, baselines, and rotation angles.',
-            tx: 'Clusters characters into lines by y-tolerance and splits words using x_tolerance_ratio × prev_char_size (default 0.15) with flat fallback.',
-            out: 'Line 1: "1. Executive Summary" [56, 38, 260, 54]\nLine 2: "Left column prose..." [56, 72, 286, 84]',
-            note: 'Scale invariant: handles giant user-space canvases, no-space-glyph PDFs, and kerning in large display headings without splitting words.',
-            links: ['pdf', 'layout']
-          },
-          layout: {
-            file: 'src/layout.rs',
-            desc: 'Splits pages into true human reading order using recursive XY-cut with full-width band separators (titles, tables, captions, footnotes).',
-            input: 'Extracted text lines, table bounding boxes, and image/figure regions for one page.',
-            tx: 'Finds vertical column gutters without splitting aligned numeric columns or bullet markers; falls back safely to stream order on staggered layouts.',
-            out: 'Band 1 [full-width]: Heading "1. Executive Summary"\nBand 2 [col 1 → col 2]: Left prose, then Right prose\nBand 3 [full-width]: Table region [56, 412, 556, 560]',
-            note: 'Fork point: prose bands flow into structure → lists → inline while table regions flow in parallel through tables → markdown.',
-            links: ['text', 'structure', 'tables']
-          },
-          structure: {
-            file: 'src/structure.rs',
-            desc: 'Classifies heading levels (#–######), merges wrapped multi-line headings, and groups body lines into clean paragraphs.',
-            input: 'Reading-order text lines with font size, bold flags, top/left positions, and margins.',
-            tx: 'Assigns heading depth from size ratio + section numbering, vetoes captions, running heads, and prose sentences on level >= 3.',
-            out: '# 1. Executive Summary   (level 1, merged run)\n[para] "Deterministic parsing avoids ML weight bloat..."',
-            note: 'v0.2.0 fix: rejects bare integers >= 100 without a dot (e.g. "2021 Edition") and skips negative CropBox tops in the margin-band veto.',
-            links: ['layout', 'lists']
-          },
-          lists: {
-            file: 'src/lists.rs',
-            desc: 'Recovers nested bullet, PUA dingbat, and ordered lists while folding wrapped hanging-indent continuations back onto their owning item.',
-            input: 'Structured paragraph runs and line-level indentation geometry.',
-            tx: 'Parses bullet/ordered markers, confirms ordered siblings, clamps nesting depth cleanly, and splits trailing prose back into its own segment.',
-            out: '- Extract glyphs and rules\n  - Clip against visible CropBox\n- Split multi-column gutters',
-            note: 'Prevents a lone numbered prose sentence (like "2024. Revenue grew...") from becoming a false ordered list.',
-            links: ['structure', 'inline']
-          },
-          inline: {
-            file: 'src/inline.rs',
-            desc: 'Applies safe Markdown escaping, wraps inline bold runs and run-in lead-ins, and rejoins soft line-break hyphens.',
-            input: 'Heading, paragraph, and list segments with per-word bold flags.',
-            tx: 'Rejoins lowercase line-break hyphens (re- + covering → recovering), defuses accidental block openers, and emits **bold** spans without touching wholly bold headings.',
-            out: '**Zero ML deps.** Recovering multi-column order\nwithout loading gigabytes of model weights.',
-            note: 'Word-preserving escaping ensures inline spans never corrupt Markdown structure or word counts.',
-            links: ['lists', 'page']
-          },
-          tables: {
-            file: 'src/tables.rs',
-            desc: 'Detects ruled vector grids, 3-rule academic booktabs, zebra-striped alternating rows, and borderless whitespace tables — with rowspan/colspan detection.',
-            input: 'Vector lines/rects and character boxes inside candidate table regions.',
-            tx: 'Filters stacked 1-row zebra strips back to borderless detection, recovers booktabs (>= 3 horizontal rules), splits spanning-header sub-columns, and fills broken-hairline slots.',
-            out: 'Table {\n  rows: 3, cols: 3,\n  cells: [["Metric","Q1","Q2"], ["Revenue","4.2M","5.1M"], ...]\n}',
-            note: 'v0.2.0 impact: lifted real-world Table TEDS on 200-PDF opendataloader-bench from 50.6% to 71.2% (+20.6 pp).',
-            links: ['layout', 'markdown']
-          },
-          markdown: {
-            file: 'src/markdown.rs',
-            desc: 'Compacts all-empty spacer rows/columns out of spanned tables and renders clean GFM Markdown or semantic HTML <table> elements.',
-            input: 'Resolved Table structs with row/col coordinates and optional rowspan/colspan.',
-            tx: 'Strips padding rows/cols via compact_spanned_table(), downgrading back to GFM pipe syntax when fake spans collapse; emits escaped HTML when real spans remain.',
-            out: '| Metric  | Q1   | Q2   |\n|---------|------|------|\n| Revenue | 4.2M | 5.1M |',
-            note: 'Maintains exact cell escaping and valid rectangular headers for downstream LLM and RAG ingestion.',
-            links: ['tables', 'page']
-          },
-          page: {
-            file: 'src/page.rs',
-            desc: 'Assembles prose and table blocks back into page order, handles rotated text (0°–360°), detects scanned pages, and renders bounded figure crops.',
-            input: 'Finished prose segments, rendered tables, image regions, and PDFium page handle.',
-            tx: 'Merges blocks sorted by reading order, caps full-page pre-render bitmaps at 16 MP (~64 MB RGBA), and marks low-text pages for optional Vision LLM fallback.',
-            out: 'PageOutput {\n  markdown: "# 1. Executive Summary\\n...",\n  blocks: [Heading, Paragraph, Table],\n  scanned: false\n}',
-            note: 'v0.2.0 impact: 16 MP bitmap cap dropped CLI peak RSS on 200 real PDFs from 676.9 MB to 175.5 MB (−74.1%) while keeping 300 DPI on Letter/A4.',
-            links: ['inline', 'markdown', 'parser', 'llm']
-          },
-          parser: {
-            file: 'src/parser.rs',
-            desc: 'Plans page chunks across isolated worker subprocesses, merges outputs deterministically, writes atomic files, and builds RAG-ready JSON chunks.',
-            input: 'CLI/Python ParseOptions plus per-page outputs from worker subprocesses.',
-            tx: 'Reassembles pages in exact numeric order, propagates heading_path metadata, keeps tables atomic inside chunks(max_tokens, overlap), and writes temp + rename.',
-            out: '{\n  "chunk_id": 0,\n  "heading_path": ["1. Executive Summary"],\n  "bbox": [56, 38, 556, 560],\n  "table_atomic": true\n}',
-            note: 'Byte-deterministic by default: identical inputs and flags always produce identical Markdown and JSON.',
-            links: ['page', 'llm']
-          },
-          llm: {
-            file: 'src/llm.rs',
-            desc: 'Optional OpenAI-compatible vision client invoked only for low-text scanned pages or cropped figures when LLM_BASE_URL, LLM_API_KEY, and LLM_MODEL are set.',
-            input: 'PNG bytes for a scanned page or figure crop plus strict redirect/timeout policy.',
-            tx: 'Calls POST {base_url}/chat/completions with bounded concurrency (--llm-concurrency, default 8) and automatically redacts credentials from all errors/logs.',
-            out: 'Figure summary or OCR Markdown spliced cleanly\ninto the owning page block (skipped with --no-llm).',
-            note: 'Security: works offline with local Ollama or vLLM; credentials are never logged or serialized.',
-            links: ['page', 'parser', 'summarizer']
-          },
-          summarizer: {
-            file: 'src/summarizer.rs',
-            desc: 'Content-addressed SHA-256 disk cache so repeated runs never pay twice to summarize identical figure images with the same model.',
-            input: 'Raw figure PNG bytes + configured Vision LLM model ID.',
-            tx: 'Computes SHA-256 cache key under IMG_SUMMARY_CACHE_DIR → $XDG_CACHE_HOME/guttersnipe → ~/.cache/guttersnipe and skips blank cache misses.',
-            out: 'cache_key: "e3b0c442...98fc1c14"\nstatus: HIT (0 API calls)',
-            note: 'Tracks exact cache_hits, cache_misses, and failures on ParseResult for observability.',
-            links: ['llm']
-          }
-        };
-
-        var nodes = Array.prototype.slice.call(document.querySelectorAll('.dag-node[data-stage]'));
-        if (!nodes.length) return;
-
-        var elStep = document.getElementById('insp-step');
-        var elName = document.getElementById('insp-name');
-        var elFile = document.getElementById('insp-file');
-        var elDesc = document.getElementById('insp-desc');
-        var elIn = document.getElementById('insp-in');
-        var elTx = document.getElementById('insp-tx');
-        var elOut = document.getElementById('insp-out');
-        var elNote = document.getElementById('insp-note');
-        var btnPrev = document.getElementById('insp-prev');
-        var btnNext = document.getElementById('insp-next');
-        var btnPlay = document.getElementById('insp-play');
-
-        var current = 'pdf';
-        var timer = null;
-
-        function stopPlay() {
-          if (timer) {
-            clearInterval(timer);
-            timer = null;
-          }
-          if (btnPlay) {
-            btnPlay.textContent = 'Play flow';
-            btnPlay.classList.remove('is-playing');
-          }
-        }
-
-        function selectStage(id) {
-          var s = stages[id];
-          if (!s) return;
-          current = id;
-          var idx = order.indexOf(id);
-
-          nodes.forEach(function (n) {
-            var st = n.getAttribute('data-stage');
-            var active = st === id;
-            var related = s.links.indexOf(st) !== -1;
-            n.setAttribute('aria-pressed', active ? 'true' : 'false');
-            n.classList.toggle('is-related', !active && related);
-            n.classList.toggle('is-dim', !active && !related);
-          });
-
-          var num = (idx + 1 < 10 ? '0' : '') + (idx + 1);
-          elStep.textContent = 'Stage ' + num + ' / ' + order.length;
-          elName.textContent = id;
-          elFile.textContent = s.file + ' ↗';
-          elFile.href = repoBase + s.file;
-          elDesc.textContent = s.desc;
-          elIn.textContent = s.input;
-          elTx.textContent = s.tx;
-          elOut.textContent = s.out;
-
-          var parts = s.note.split(': ');
-          if (parts.length > 1) {
-            elNote.innerHTML = '';
-            var strong = document.createElement('strong');
-            strong.textContent = parts[0] + ': ';
-            elNote.appendChild(strong);
-            elNote.appendChild(document.createTextNode(parts.slice(1).join(': ')));
-          } else {
-            elNote.textContent = s.note;
-          }
-        }
-
-        nodes.forEach(function (n) {
-          n.addEventListener('click', function () {
-            stopPlay();
-            selectStage(n.getAttribute('data-stage'));
-          });
-        });
-
-        if (btnPrev) {
-          btnPrev.addEventListener('click', function () {
-            stopPlay();
-            var i = (order.indexOf(current) - 1 + order.length) % order.length;
-            selectStage(order[i]);
-          });
-        }
-        if (btnNext) {
-          btnNext.addEventListener('click', function () {
-            stopPlay();
-            var i = (order.indexOf(current) + 1) % order.length;
-            selectStage(order[i]);
-          });
-        }
-        if (btnPlay) {
-          btnPlay.addEventListener('click', function () {
-            if (timer) { stopPlay(); return; }
-            btnPlay.textContent = 'Stop';
-            btnPlay.classList.add('is-playing');
-            timer = setInterval(function () {
-              var i = (order.indexOf(current) + 1) % order.length;
-              selectStage(order[i]);
-            }, 2200);
-          });
-        }
-
-        selectStage('pdf');
-      })();
 
       document.querySelectorAll('.copy-btn').forEach(function (btn) {
         btn.addEventListener('click', function () {
