@@ -7,6 +7,53 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-19
+
+### Added
+
+- **Booktabs 3-rule table recovery** (`tables::find_booktabs_tables`): detects
+  2-row and multi-row academic/financial tables framed by ≥3 matching horizontal
+  rules without vertical grid lines.
+- **Zebra-striped table recovery** (`tables::filter_zebra_strips`): releases
+  stacked, horizontally aligned 1-row ruled strips so `find_borderless_tables`
+  unifies alternating shaded and unshaded rows into one table.
+- **Spanning header sub-column splitting** in `try_build_borderless_table`:
+  re-projects multi-fragment columns over data rows when a row-0 group header
+  masks a sub-column gutter.
+- **Empty spacer compaction** (`markdown::compact_spanned_table`): strips
+  all-empty padding rows/columns from spanned tables and emits clean GFM
+  Markdown when fake padding spans collapse.
+- **`pdf::extract_chars_in_box` & `pdf::extract_chars_clipped`** (additive;
+  `extract_chars` stays unchanged for backwards compatibility) plus
+  `font_name_indicates_bold()` fallback for subset/TeX fonts reporting weight `0`
+  or `500..600` (e.g., `Lato-Bold`, `CMBX12`).
+- **Benchmark harness:** added `pdf-inspector==1.27.2`, real PDF page-count
+  detection and HTML `<table>` ground-truth parsing in
+  `benchmark/fetch_public_corpus.py`, deterministic `ground-truth/markdown/`
+  lookup, and symmetric HTML `<table>` scoring in `benchmark/scoring.py`.
+
+### Fixed
+
+- **Giant-page CLI peak RSS spike** (`page::effective_render_scale`): caps
+  full-page pre-render bitmap size to 16 MP (~64 MB RGBA), reducing peak RSS on
+  200-PDF `opendataloader-bench` from `676.9 MB` to `175.5 MB` (−74.1%) while
+  preserving full 300 DPI on normal Letter/A4 pages.
+- **Off-page neighbor text bleed**: clips glyphs outside visible `CropBox`
+  bounds (`±2 pt`) on upright pages and uses display-space `(0, 0, width, height)`
+  on rotated pages (`90°`/`180°`/`270°`), cutting real-world WER from `23.0%` to
+  `17.5%` (−23.9%).
+- **Wrapped headings & false-positive subheadings** (`src/structure.rs`):
+  rejects bare integers `>= 100` without a dot (e.g., `"2021 Edition"`) in
+  `numbering_depth()`, refines section-number levels on merged heading runs, and
+  adds caption and prose-sentence vetoes for `level >= 3` headings.
+- **Broken hairline table cells** (`tables::extract_spanned_table`): recovers
+  unmapped, uncovered `(r, c)` grid slots containing text on rows with hairline
+  gaps.
+- **Benchmark improvements (`opendataloader-bench`, 200 PDFs):** Table TEDS
+  `50.6% → 71.2%` (+20.6 pp), Heading MHS `50.3% → 58.4%` (+8.1 pp; recall tied
+  with `pdf-inspector` at `85.3%`), WER `23.0% → 17.5%` (−5.5 pp). Tier A
+  Heading MHS `94.4% → 100.0%` and Bold Run-In `0.0% → 100.0%`.
+
 ## [0.1.2] - 2026-12-19
 
 ### Security

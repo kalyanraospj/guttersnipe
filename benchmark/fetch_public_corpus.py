@@ -22,6 +22,19 @@ from typing import Any
 TIER_B_DIR = Path(__file__).resolve().parent / "datasets" / "tier_b"
 
 
+def _pdf_page_count(pdf_path: Path) -> int:
+    try:
+        import pypdfium2 as pdfium
+
+        doc = pdfium.PdfDocument(str(pdf_path))
+        try:
+            return max(1, len(doc))
+        finally:
+            doc.close()
+    except Exception:
+        return 1
+
+
 def parse_markdown_headings(md: str) -> list[dict[str, Any]]:
     headings: list[dict[str, Any]] = []
     in_fence = False
@@ -66,13 +79,41 @@ def parse_markdown_tables(md: str) -> list[dict[str, Any]]:
     return tables
 
 
+def parse_html_tables(md: str) -> list[dict[str, Any]]:
+    """Extract HTML <table> elements from ground-truth Markdown (used by opendataloader-bench)."""
+    if "<table" not in md.lower():
+        return []
+    from bs4 import BeautifulSoup
+
+    soup = BeautifulSoup(md, "html.parser")
+    tables: list[dict[str, Any]] = []
+    for tbl in soup.find_all("table"):
+        rows: list[list[str]] = []
+        for tr in tbl.find_all("tr"):
+            cells = tr.find_all(["th", "td"], recursive=False)
+            if not cells:
+                cells = tr.find_all(["th", "td"])
+            row = [" ".join(c.get_text(" ").split()) for c in cells]
+            if row:
+                rows.append(row)
+        if len(rows) >= 2:
+            tables.append({"ruled": True, "rows": rows})
+    return tables
+
+
 def strip_markdown_to_plain(md: str) -> str:
     txt = re.sub(r"<!--.*?-->", " ", md, flags=re.S)
     txt = re.sub(r"!\[[^\]]*\]\([^)]*\)", " ", txt)
     txt = re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", txt)
+    txt = re.sub(r"</?(?:table|thead|tbody|tfoot|tr|td|th|br|sup|sub|p|div|span|b|i|em|strong|u|code|pre|ul|ol|li|h[1-6])(?:\s[^>]*)?>", " ", txt, flags=re.I)
     txt = re.sub(r"^#{1,6}\s+", "", txt, flags=re.M)
     txt = re.sub(r"[*_`]+", "", txt)
-    return "\n".join(line.strip() for line in txt.splitlines() if line.strip())
+    lines: list[str] = []
+    for line in txt.splitlines():
+        cleaned = " ".join(line.split())
+        if cleaned:
+            lines.append(cleaned)
+    return "\n".join(lines)
 
 
 def fetch_opendataloader(dest_dir: Path, limit: int | None = None) -> list[dict[str, Any]]:
@@ -92,10 +133,18 @@ def fetch_opendataloader(dest_dir: Path, limit: int | None = None) -> list[dict[
         )
 
     pdfs = sorted(repo_dir.rglob("*.pdf"))
-    md_map = {p.stem: p for p in repo_dir.rglob("*.md") if "ground" in str(p).lower() or "gt" in str(p).lower() or "markdown" in str(p).lower()}
+    gt_md_dir = repo_dir / "ground-truth" / "markdown"
+    if gt_md_dir.is_dir():
+        md_map = {p.stem: p for p in sorted(gt_md_dir.glob("*.md"))}
+    else:
+        md_map = {
+            p.stem: p
+            for p in sorted(repo_dir.rglob("*.md"))
+            if "ground" in str(p).lower() or "gt" in str(p).lower() or "markdown" in str(p).lower()
+        }
     if not md_map:
         # Fallback: match any .md sharing a stem with a PDF (excluding README)
-        md_map = {p.stem: p for p in repo_dir.rglob("*.md") if p.name.lower() != "readme.md"}
+        md_map = {p.stem: p for p in sorted(repo_dir.rglob("*.md")) if p.name.lower() != "readme.md"}
 
     entries: list[dict[str, Any]] = []
     for pdf in pdfs:
@@ -106,17 +155,18 @@ def fetch_opendataloader(dest_dir: Path, limit: int | None = None) -> list[dict[
         plain = strip_markdown_to_plain(gt_md)
         chunks = [c.strip() for c in re.split(r"\n\s*\n", plain) if len(c.strip()) >= 20]
         doc_id = f"odl_{pdf.stem}"
+        page_count = _pdf_page_count(pdf)
         gt_spec = {
             "doc_id": doc_id,
             "category": "public_opendataloader",
-            "pages": 1,
+            "pages": page_count,
             "plain_text": plain,
             "ground_truth_markdown": gt_md,
             "ordered_chunks": chunks[:20],
             "headings": parse_markdown_headings(gt_md),
             "list_items": [],
             "bold_run_ins": [],
-            "tables": parse_markdown_tables(gt_md),
+            "tables": parse_markdown_tables(gt_md) + parse_html_tables(gt_md),
             "hyphen_tests": {"rejoin_expected": [], "preserve_hyphen": []},
             "headers_footers": [],
             "expected_figures": None,
@@ -130,7 +180,7 @@ def fetch_opendataloader(dest_dir: Path, limit: int | None = None) -> list[dict[
                 "category": "public_opendataloader",
                 "pdf": str(pdf.relative_to(dest_dir)),
                 "ground_truth": gt_json.name,
-                "pages": 1,
+                "pages": page_count,
             }
         )
         if limit is not None and len(entries) >= limit:
@@ -170,6 +220,7 @@ def fetch_olmocr(dest_dir: Path, limit: int | None = 25) -> list[dict[str, Any]]
             if not pdf_path.is_file():
                 continue
             doc_id = f"olm_{cat}_{pdf_path.stem}"
+            page_count = _pdf_page_count(pdf_path)
             # Collect expected text snippets from 'present' or 'order' tests if present
             text_hints: list[str] = []
             if "text" in rec and isinstance(rec["text"], str):
@@ -177,7 +228,7 @@ def fetch_olmocr(dest_dir: Path, limit: int | None = 25) -> list[dict[str, Any]]
             gt_spec = {
                 "doc_id": doc_id,
                 "category": f"public_olmocr_{cat}",
-                "pages": 1,
+                "pages": page_count,
                 "plain_text": "\n".join(text_hints),
                 "ordered_chunks": [],
                 "headings": [],
@@ -197,7 +248,7 @@ def fetch_olmocr(dest_dir: Path, limit: int | None = 25) -> list[dict[str, Any]]
                     "category": f"public_olmocr_{cat}",
                     "pdf": str(pdf_path.relative_to(dest_dir)),
                     "ground_truth": gt_json.name,
-                    "pages": 1,
+                    "pages": page_count,
                 }
             )
             if limit is not None and len(entries) >= limit:

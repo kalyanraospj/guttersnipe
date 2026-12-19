@@ -4,16 +4,16 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Why Parsing a PDF Shouldn’t Require a GPU — guttersnipe</title>
-  <meta name="description" content="Introducing guttersnipe: an offline, byte-deterministic Rust and Python PDF to Markdown, JSON, and RAG-chunk parser built on PDFium. 10,000 pages in 0.314 seconds with zero ML dependencies." />
+  <meta name="description" content="Introducing guttersnipe: an offline, byte-deterministic Rust and Python PDF to Markdown, JSON, and RAG-chunk parser built on PDFium. 10,000 pages in 0.543 seconds with zero ML dependencies." />
   <link rel="canonical" href="https://kalyanraospj.github.io/guttersnipe/blog/why-parsing-a-pdf-shouldnt-require-a-gpu.html" />
   <meta property="og:type" content="article" />
   <meta property="og:title" content="Why Parsing a PDF Shouldn’t Require a GPU" />
-  <meta property="og:description" content="How guttersnipe trades gigabytes of ML dependencies for geometric clarity — recovering multi-column layouts, rotated text, and complex tables at 31,000+ pages per second." />
+  <meta property="og:description" content="How guttersnipe trades gigabytes of ML dependencies for geometric clarity — recovering multi-column layouts, rotated text, and complex tables at 18,400+ pages per second." />
   <meta property="og:url" content="https://kalyanraospj.github.io/guttersnipe/blog/why-parsing-a-pdf-shouldnt-require-a-gpu.html" />
   <meta property="article:published_time" content="2026-12-19" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="Why Parsing a PDF Shouldn’t Require a GPU — guttersnipe" />
-  <meta name="twitter:description" content="Deterministic Rust + Python PDF parser on PDFium: 10,000 pages in 0.314s, zero ML runtime overhead." />
+  <meta name="twitter:description" content="Deterministic Rust + Python PDF parser on PDFium: 10,000 pages in 0.543s, zero ML runtime overhead." />
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -525,7 +525,7 @@
   </nav>
 
   <header class="hero">
-    <div class="eyebrow"><span class="eyebrow-dot"></span> Engineering · Release v0.1.2</div>
+    <div class="eyebrow"><span class="eyebrow-dot"></span> Engineering · Release v0.2.0</div>
     <h1>Why Parsing a PDF Shouldn’t Require a GPU.</h1>
     <p class="hero-sub">
       Introducing <strong>guttersnipe</strong> — a deterministic Rust and Python PDF parser
@@ -536,16 +536,16 @@
 
   <section class="stats-band" aria-label="Headline benchmarks">
     <div class="stat-tile">
-      <div class="stat-figure blue">0.314 s</div>
+      <div class="stat-figure blue">0.543 s</div>
       <div class="stat-caption">10,000-page PDF parsed end to end<br />(CLI <code>-w 4</code>, Apple Silicon)</div>
     </div>
     <div class="stat-tile">
-      <div class="stat-figure">150.9×</div>
-      <div class="stat-caption">Faster than <code>pdfplumber</code><br />with 32.4× lower peak memory</div>
+      <div class="stat-figure">61.3×</div>
+      <div class="stat-caption">Faster than <code>pdfplumber</code><br />with 31.3× lower peak memory</div>
     </div>
     <div class="stat-tile">
       <div class="stat-figure">100%</div>
-      <div class="stat-caption">Byte-deterministic offline output<br />on Tier A &amp; multi-domain suites</div>
+      <div class="stat-caption">Byte-deterministic offline output<br />on Tier A, Domains &amp; Tier B</div>
     </div>
     <div class="stat-tile">
       <div class="stat-figure">0</div>
@@ -708,8 +708,9 @@ guttersnipe -i paper.pdf --output-dir out/ --format json --max-chunk-tokens 384 
     <h2>Measured, Not Estimated</h2>
     <p>
       Every benchmark below is reproducible from <code>benchmark/runner.py</code> in isolated subprocesses with
-      <code>--no-llm</code> on Apple Silicon ARM64 (10 CPUs, Python <code>3.12.13</code>, 3 measured runs + 1 warmup;
-      1 measured run for the 10,000-page document).
+      <code>--no-llm</code> on Apple Silicon ARM64 (10 CPUs, Python <code>3.12.13</code>, 2 measured runs + 1 warmup;
+      1 measured run for the 10,000-page document) across 13 engines including <code>pdf-inspector==1.27.2</code>
+      and <code>pymupdf4llm==2.3</code>.
     </p>
   </article>
 
@@ -721,42 +722,47 @@ guttersnipe -i paper.pdf --output-dir out/ --format json --max-chunk-tokens 384 
       <div class="bar-row is-us">
         <span class="bar-name">guttersnipe (CLI, -w 4)</span>
         <div class="bar-track"><div class="bar-fill" style="width:100%"></div></div>
-        <span class="bar-val">31,838.8</span>
-      </div>
-      <div class="bar-row is-us">
-        <span class="bar-name">guttersnipe (PyO3, w=4)</span>
-        <div class="bar-track"><div class="bar-fill" style="width:80.9%"></div></div>
-        <span class="bar-val">25,745.3</span>
+        <span class="bar-val">18,414.8</span>
       </div>
       <div class="bar-row">
         <span class="bar-name">pypdfium2 (raw text)</span>
-        <div class="bar-track"><div class="bar-fill" style="width:50.7%"></div></div>
-        <span class="bar-val">16,145.2</span>
+        <div class="bar-track"><div class="bar-fill" style="width:91.5%"></div></div>
+        <span class="bar-val">16,849.1</span>
+      </div>
+      <div class="bar-row is-us">
+        <span class="bar-name">guttersnipe (PyO3, w=4)</span>
+        <div class="bar-track"><div class="bar-fill" style="width:82.8%"></div></div>
+        <span class="bar-val">15,240.8</span>
       </div>
       <div class="bar-row is-us">
         <span class="bar-name">guttersnipe (CLI, -w 1)</span>
-        <div class="bar-track"><div class="bar-fill" style="width:35.9%"></div></div>
-        <span class="bar-val">11,427.7</span>
+        <div class="bar-track"><div class="bar-fill" style="width:36.9%"></div></div>
+        <span class="bar-val">6,803.9</span>
       </div>
       <div class="bar-row">
         <span class="bar-name">PyMuPDF (raw text)</span>
-        <div class="bar-track"><div class="bar-fill" style="width:10.0%"></div></div>
-        <span class="bar-val">3,193.6</span>
+        <div class="bar-track"><div class="bar-fill" style="width:21.8%"></div></div>
+        <span class="bar-val">4,012.4</span>
+      </div>
+      <div class="bar-row">
+        <span class="bar-name">pdf-inspector (Rust/PyO3)</span>
+        <div class="bar-track"><div class="bar-fill" style="width:17.0%"></div></div>
+        <span class="bar-val">3,137.4</span>
       </div>
       <div class="bar-row">
         <span class="bar-name">pypdf (raw text)</span>
-        <div class="bar-track"><div class="bar-fill" style="width:7.9%"></div></div>
-        <span class="bar-val">2,524.0</span>
+        <div class="bar-track"><div class="bar-fill" style="width:14.4%"></div></div>
+        <span class="bar-val">2,648.7</span>
       </div>
       <div class="bar-row">
         <span class="bar-name">pdfminer.six (raw text)</span>
-        <div class="bar-track"><div class="bar-fill" style="width:2.2%"></div></div>
-        <span class="bar-val">706.8</span>
+        <div class="bar-track"><div class="bar-fill" style="width:4.1%"></div></div>
+        <span class="bar-val">753.7</span>
       </div>
       <div class="bar-row">
         <span class="bar-name">pdfplumber (text + lines)</span>
-        <div class="bar-track"><div class="bar-fill" style="width:0.7%"></div></div>
-        <span class="bar-val">211.0</span>
+        <div class="bar-track"><div class="bar-fill" style="width:1.6%"></div></div>
+        <span class="bar-val">300.4</span>
       </div>
     </div>
   </div>
@@ -766,7 +772,7 @@ guttersnipe -i paper.pdf --output-dir out/ --format json --max-chunk-tokens 384 
       <table>
         <thead>
           <tr>
-            <th>Tier A Engine (12 Deterministic PDFs)</th>
+            <th>Tier A Engine (12 Controlled PDFs)</th>
             <th class="num">Text Sim</th>
             <th class="num">2-Col NID</th>
             <th class="num">3-Col NID</th>
@@ -774,6 +780,7 @@ guttersnipe -i paper.pdf --output-dir out/ --format json --max-chunk-tokens 384 
             <th class="num">Borderless</th>
             <th class="num">MHS</th>
             <th class="num">List F1</th>
+            <th class="num">Bold Run-In</th>
             <th class="num">0°–315°</th>
             <th class="num">Determ.</th>
           </tr>
@@ -781,21 +788,86 @@ guttersnipe -i paper.pdf --output-dir out/ --format json --max-chunk-tokens 384 
         <tbody>
           <tr>
             <td><strong>guttersnipe (-w 4 / PyO3)</strong></td>
-            <td class="num">98.9%</td><td class="num"><strong>100.0%</strong></td><td class="num"><strong>92.2%</strong></td>
-            <td class="num"><strong>100.0%</strong></td><td class="num"><strong>100.0%</strong></td><td class="num"><strong>94.4%</strong></td>
-            <td class="num"><strong>100.0%</strong></td><td class="num"><strong>100.0%</strong></td><td class="num"><strong>100%</strong></td>
+            <td class="num"><strong>98.9%</strong></td><td class="num"><strong>100.0%</strong></td><td class="num"><strong>92.2%</strong></td>
+            <td class="num"><strong>100.0%</strong></td><td class="num"><strong>100.0%</strong></td><td class="num"><strong>100.0%</strong></td>
+            <td class="num"><strong>100.0%</strong></td><td class="num"><strong>100.0%</strong></td><td class="num"><strong>100.0%</strong></td><td class="num"><strong>100%</strong></td>
+          </tr>
+          <tr>
+            <td>pdf-inspector (Rust/PyO3)</td>
+            <td class="num">70.2%</td><td class="num">64.0%</td><td class="num">45.5%</td>
+            <td class="num">80.5%</td><td class="num"><strong>100.0%</strong></td><td class="num">55.5%</td>
+            <td class="num">60.0%</td><td class="num"><strong>100.0%</strong></td><td class="num">84.2%</td><td class="num"><strong>100%</strong></td>
           </tr>
           <tr>
             <td>PyMuPDF4LLM</td>
-            <td class="num">85.3%</td><td class="num">100.0%</td><td class="num">92.2%</td>
+            <td class="num">85.3%</td><td class="num"><strong>100.0%</strong></td><td class="num"><strong>92.2%</strong></td>
             <td class="num">89.2%</td><td class="num">94.7%</td><td class="num">67.1%</td>
-            <td class="num">100.0%</td><td class="num">65.0%</td><td class="num">75%</td>
+            <td class="num"><strong>100.0%</strong></td><td class="num"><strong>100.0%</strong></td><td class="num">65.0%</td><td class="num">75%</td>
           </tr>
           <tr>
             <td>pdfplumber</td>
             <td class="num">84.5%</td><td class="num">73.3%</td><td class="num">45.5%</td>
-            <td class="num">100.0%</td><td class="num">0.0%</td><td class="num">N/A</td>
-            <td class="num">N/A</td><td class="num">49.1%</td><td class="num">100%</td>
+            <td class="num"><strong>100.0%</strong></td><td class="num">0.0%</td><td class="num">N/A</td>
+            <td class="num">N/A</td><td class="num">N/A</td><td class="num">49.1%</td><td class="num"><strong>100%</strong></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="wide">
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Tier B: opendataloader-bench (200 Real PDFs)</th>
+            <th class="num">Wall p/s</th>
+            <th class="num">In-Proc</th>
+            <th class="num">Peak RSS</th>
+            <th class="num">Text Sim</th>
+            <th class="num">NID</th>
+            <th class="num">WER ↓</th>
+            <th class="num">Table TEDS</th>
+            <th class="num">MHS</th>
+            <th class="num">Determ.</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>guttersnipe (CLI, -w 4 --plain)</strong></td>
+            <td class="num"><strong>43.5</strong></td><td class="num">43.5</td><td class="num"><strong>44.6 MB</strong></td>
+            <td class="num">91.8%</td><td class="num">89.5%</td><td class="num">17.5%</td>
+            <td class="num">71.2%</td><td class="num">58.4%</td><td class="num"><strong>100%</strong></td>
+          </tr>
+          <tr>
+            <td><strong>guttersnipe (PyO3, w=4)</strong></td>
+            <td class="num">20.6</td><td class="num"><strong>168.6</strong></td><td class="num">58.3 MB</td>
+            <td class="num">91.8%</td><td class="num">89.5%</td><td class="num">17.5%</td>
+            <td class="num">71.2%</td><td class="num">58.4%</td><td class="num"><strong>100%</strong></td>
+          </tr>
+          <tr>
+            <td>pdf-inspector (Rust/PyO3)</td>
+            <td class="num">18.2</td><td class="num">134.1</td><td class="num">170.6 MB</td>
+            <td class="num">92.7%</td><td class="num">90.4%</td><td class="num">14.9%</td>
+            <td class="num"><strong>77.8%</strong></td><td class="num">70.7%</td><td class="num"><strong>100%</strong></td>
+          </tr>
+          <tr>
+            <td>PyMuPDF4LLM</td>
+            <td class="num">2.3</td><td class="num">3.3</td><td class="num">408.2 MB</td>
+            <td class="num"><strong>93.6%</strong></td><td class="num"><strong>91.5%</strong></td><td class="num"><strong>13.7%</strong></td>
+            <td class="num">76.8%</td><td class="num"><strong>84.5%</strong></td><td class="num">40%</td>
+          </tr>
+          <tr>
+            <td>PyMuPDF (raw text)</td>
+            <td class="num">12.0</td><td class="num">125.6</td><td class="num">57.0 MB</td>
+            <td class="num">91.4%</td><td class="num">89.4%</td><td class="num">17.0%</td>
+            <td class="num">N/A</td><td class="num">N/A</td><td class="num"><strong>100%</strong></td>
+          </tr>
+          <tr>
+            <td>pdfplumber</td>
+            <td class="num">9.3</td><td class="num">27.2</td><td class="num">229.1 MB</td>
+            <td class="num">87.7%</td><td class="num">81.6%</td><td class="num">26.8%</td>
+            <td class="num">42.5%</td><td class="num">N/A</td><td class="num"><strong>100%</strong></td>
           </tr>
         </tbody>
       </table>
@@ -807,8 +879,9 @@ guttersnipe -i paper.pdf --output-dir out/ --format json --max-chunk-tokens 384 
       Across our 8-document multi-domain suite (ML papers, biomedical studies, 10-Q filings, fund factsheets,
       clinical lab panels, trial reports, invoices, and retail summaries), <code>guttersnipe</code> reaches
       <strong>99.5% text similarity</strong>, <strong>99.5% reading-order NID</strong>,
-      <strong>100.0% ruled table TEDS</strong>, <strong>97.4% heading MHS</strong>, and
-      <strong>100.0% list F1</strong> — deterministically on every run.
+      <strong>100.0% ruled table TEDS</strong>, <strong>98.5% heading MHS</strong>, and
+      <strong>100.0% list F1</strong> — deterministically on every run (vs <code>pdf-inspector</code>
+      <code>89.4%</code> Text Sim / <code>83.8%</code> TEDS / <code>76.7%</code> MHS).
     </p>
 
     <h2>Safety by Design</h2>
@@ -832,12 +905,12 @@ guttersnipe -i paper.pdf --output-dir out/ --format json --max-chunk-tokens 384 
     </div>
 
     <h2>Honest Trade-Offs</h2>
-    <p>No benchmark is credible if it only shows the wins. Here is where <code>v0.1.2</code> falls short today:</p>
+    <p>No benchmark is credible if it only shows the wins. Here is where <code>guttersnipe</code> falls short today:</p>
     <div class="note-box">
       <strong>Known gaps we’re tracking openly:</strong>
       <ul>
+        <li><strong>Real-world <code>opendataloader-bench</code> gaps:</strong> Across 200 real PDFs, <code>pdf-inspector</code> and <code>PyMuPDF4LLM</code> still edge ahead on Table TEDS (<code>77.8%</code> / <code>76.8%</code> vs <code>71.2%</code>), WER (<code>14.9%</code> / <code>13.7%</code> vs <code>17.5%</code>), and Heading MHS (<code>70.7%</code> / <code>84.5%</code> vs <code>58.4%</code>; level-agnostic heading recall ties <code>pdf-inspector</code> at <code>168/197 = 85.3%</code>, as <code>opendataloader-bench</code> labels all 197 GT headings H1).</li>
         <li><strong>Pure-vector charts with heavy text:</strong> Our callout veto avoids cropping text boxes as images, skipping a pure-vector bar chart in Tier A’s <code>08_vector_and_raster_figures</code> (<code>Fig Acc: 50.0%</code> vs <code>100.0%</code> for <code>PyMuPDF4LLM</code>; <code>100.0%</code> on <code>tier_domains</code>).</li>
-        <li><strong>Bold run-in recall:</strong> Currently scores <code>0.0%</code> on Tier A’s synthetic <code>01_single_col_structure</code> vs <code>100.0%</code> for <code>PyMuPDF4LLM</code>.</li>
         <li><strong>Scanned PDFs offline:</strong> No built-in Tesseract OCR — image-only pages emit a placeholder unless you configure an OpenAI-compatible Vision endpoint.</li>
       </ul>
     </div>

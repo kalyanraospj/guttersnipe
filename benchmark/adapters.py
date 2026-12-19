@@ -78,6 +78,15 @@ ENGINES: dict[str, EngineSpec] = {
         supports_structure=True,
         supports_figures=True,
     ),
+    "pdf_inspector": EngineSpec(
+        name="pdf_inspector",
+        label="pdf-inspector (Rust/PyO3)",
+        kind="python",
+        is_markdown=True,
+        supports_tables=True,
+        supports_structure=True,
+        supports_figures=False,
+    ),
     "pymupdf": EngineSpec(
         name="pymupdf",
         label="PyMuPDF (raw text)",
@@ -174,6 +183,14 @@ def run_python_engine(engine: str, pdf_path: Path, out_dir: Path) -> dict[str, A
         )
         parse_secs = time.perf_counter() - t0
         images_extracted = len(list(img_dir.glob("*.*")))
+
+    elif engine == "pdf_inspector":
+        import pdf_inspector
+
+        t0 = time.perf_counter()
+        res = pdf_inspector.process_pdf(str(pdf_path))
+        parse_secs = time.perf_counter() - t0
+        text = res.markdown or ""
 
     elif engine == "pymupdf":
         import pymupdf

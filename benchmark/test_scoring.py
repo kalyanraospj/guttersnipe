@@ -165,3 +165,16 @@ def test_large_document_scoring_fast_and_accurate() -> None:
     assert d5["teds"] == 100.0
     assert d6["mhs"] == 100.0
     assert d6["list_f1"] == 100.0
+
+
+def test_score_tables_parses_html_tables() -> None:
+    gt = {
+        "tables": [{"ruled": True, "rows": [["Metric", "Val"], ["A", "1"], ["B", "2"]]}],
+    }
+    pred_html = (
+        "<table><thead><tr><th>Metric</th><th>Val</th></tr></thead>"
+        "<tbody><tr><td>A</td><td>1</td></tr><tr><td>B</td><td>2</td></tr></tbody></table>"
+    )
+    res = score_tables(pred_html, None, gt, supports_tables=True)
+    assert res["teds"] == 100.0
+    assert res["table_recall"] == 100.0

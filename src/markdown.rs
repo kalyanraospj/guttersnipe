@@ -90,15 +90,107 @@ pub fn table_to_markdown(table_data: &[Vec<Option<String>>]) -> String {
     out
 }
 
+/// Remove rows and columns whose cells contain no non-whitespace text, adjusting
+/// surviving cells' `row`, `col`, `rowspan`, and `colspan` accordingly.
+/// Returns `None` when nothing non-empty remains.
+fn compact_spanned_table(
+    table: &crate::tables::SpannedTable,
+) -> Option<crate::tables::SpannedTable> {
+    if table.cells.is_empty() || table.num_rows == 0 || table.num_cols == 0 {
+        return None;
+    }
+    let mut row_has_text = vec![false; table.num_rows];
+    let mut col_has_text = vec![false; table.num_cols];
+    for c in &table.cells {
+        if !c.text.trim().is_empty() && c.row < table.num_rows && c.col < table.num_cols {
+            let r_end = (c.row + c.rowspan.max(1)).min(table.num_rows);
+            let c_end = (c.col + c.colspan.max(1)).min(table.num_cols);
+            for flag in &mut row_has_text[c.row..r_end] {
+                *flag = true;
+            }
+            for flag in &mut col_has_text[c.col..c_end] {
+                *flag = true;
+            }
+        }
+    }
+    let keep_rows: Vec<usize> = row_has_text
+        .iter()
+        .enumerate()
+        .filter_map(|(i, &k)| k.then_some(i))
+        .collect();
+    let keep_cols: Vec<usize> = col_has_text
+        .iter()
+        .enumerate()
+        .filter_map(|(i, &k)| k.then_some(i))
+        .collect();
+    if keep_rows.is_empty() || keep_cols.is_empty() {
+        return None;
+    }
+    if keep_rows.len() == table.num_rows && keep_cols.len() == table.num_cols {
+        return Some(table.clone());
+    }
+
+    // Prefix sums map an original index range [start, end) to kept indices in O(1).
+    let mut row_pref = vec![0usize; table.num_rows + 1];
+    for (i, &k) in row_has_text.iter().enumerate() {
+        row_pref[i + 1] = row_pref[i] + usize::from(k);
+    }
+    let mut col_pref = vec![0usize; table.num_cols + 1];
+    for (i, &k) in col_has_text.iter().enumerate() {
+        col_pref[i + 1] = col_pref[i] + usize::from(k);
+    }
+
+    let mut cells = Vec::with_capacity(table.cells.len());
+    let mut has_spans = false;
+    let mut grid_text: Vec<Vec<Option<String>>> =
+        vec![vec![None; keep_cols.len()]; keep_rows.len()];
+    for c in &table.cells {
+        if c.row >= table.num_rows || c.col >= table.num_cols {
+            continue;
+        }
+        let r_end = (c.row + c.rowspan.max(1)).min(table.num_rows);
+        let c_end = (c.col + c.colspan.max(1)).min(table.num_cols);
+        let nr = row_pref[c.row];
+        let nr_end = row_pref[r_end];
+        let nc = col_pref[c.col];
+        let nc_end = col_pref[c_end];
+        if nr == nr_end || nc == nc_end {
+            continue;
+        }
+        let rowspan = nr_end - nr;
+        let colspan = nc_end - nc;
+        if rowspan > 1 || colspan > 1 {
+            has_spans = true;
+        }
+        if grid_text[nr][nc].is_none() {
+            grid_text[nr][nc] = Some(c.text.clone());
+        }
+        cells.push(crate::tables::SpannedCell {
+            row: nr,
+            col: nc,
+            rowspan,
+            colspan,
+            text: c.text.clone(),
+        });
+    }
+    if cells.is_empty() {
+        return None;
+    }
+    Some(crate::tables::SpannedTable {
+        num_rows: keep_rows.len(),
+        num_cols: keep_cols.len(),
+        cells,
+        has_spans,
+        grid_text,
+    })
+}
+
 /// Render a [`crate::tables::SpannedTable`] to semantic HTML with `colspan` and `rowspan`.
 pub fn table_to_html(table: &crate::tables::SpannedTable) -> String {
-    if table.cells.is_empty() || table.num_rows == 0 || table.num_cols == 0 {
+    let Some(table) = compact_spanned_table(table) else {
         return String::new();
-    }
-    let has_text = table.cells.iter().any(|c| !c.text.trim().is_empty());
-    if !has_text {
-        return String::new();
-    }
+    };
+    let table = &table;
 
     let mut rows: Vec<Vec<&crate::tables::SpannedCell>> = vec![Vec::new(); table.num_rows];
     for c in &table.cells {
@@ -181,11 +273,15 @@ pub fn table_to_html(table: &crate::tables::SpannedTable) -> String {
 }
 
 /// Emit GFM Markdown when flat (`!has_spans`) or HTML `<table>` when any cell spans rows/columns.
+/// Empty spacer rows and columns are stripped first so padding bands never force HTML output.
 pub fn table_to_markdown_or_html(table: &crate::tables::SpannedTable) -> String {
-    if table.has_spans {
-        table_to_html(table)
+    let Some(compacted) = compact_spanned_table(table) else {
+        return String::new();
+    };
+    if compacted.has_spans {
+        table_to_html(&compacted)
     } else {
-        table_to_markdown(&table.grid_text)
+        table_to_markdown(&compacted.grid_text)
     }
 }
 
@@ -365,5 +461,80 @@ mod tests {
             !html.contains("<tbody>"),
             "all 3 rows belong to thead:\n{html}"
         );
+    }
+
+    #[test]
+    fn compact_strips_empty_spacer_rows_and_cols_to_gfm() {
+        use crate::tables::{SpannedCell, SpannedTable};
+        let table = SpannedTable {
+            num_rows: 4,
+            num_cols: 3,
+            grid_text: vec![vec![None; 3]; 4],
+            cells: vec![
+                SpannedCell {
+                    row: 0,
+                    col: 0,
+                    rowspan: 1,
+                    colspan: 3,
+                    text: "".into(),
+                },
+                SpannedCell {
+                    row: 1,
+                    col: 0,
+                    rowspan: 1,
+                    colspan: 1,
+                    text: "".into(),
+                },
+                SpannedCell {
+                    row: 1,
+                    col: 1,
+                    rowspan: 1,
+                    colspan: 1,
+                    text: "Header".into(),
+                },
+                SpannedCell {
+                    row: 1,
+                    col: 2,
+                    rowspan: 1,
+                    colspan: 1,
+                    text: "".into(),
+                },
+                SpannedCell {
+                    row: 2,
+                    col: 0,
+                    rowspan: 1,
+                    colspan: 3,
+                    text: " ".into(),
+                },
+                SpannedCell {
+                    row: 3,
+                    col: 0,
+                    rowspan: 1,
+                    colspan: 1,
+                    text: "".into(),
+                },
+                SpannedCell {
+                    row: 3,
+                    col: 1,
+                    rowspan: 1,
+                    colspan: 1,
+                    text: "Item 1".into(),
+                },
+                SpannedCell {
+                    row: 3,
+                    col: 2,
+                    rowspan: 1,
+                    colspan: 1,
+                    text: "".into(),
+                },
+            ],
+            has_spans: true,
+        };
+        let out = table_to_markdown_or_html(&table);
+        assert!(
+            !out.contains("<table"),
+            "spacer spans should collapse to GFM:\n{out}"
+        );
+        assert!(out.contains("Header") && out.contains("Item 1"));
     }
 }

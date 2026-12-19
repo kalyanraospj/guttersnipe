@@ -4,7 +4,7 @@ build-backend = "maturin"
 
 [project]
 name = "guttersnipe"
-version = "0.1.2"
+version = "0.2.0"
 description = "Layout-aware PDF to Markdown parser with table detection and reading-order analysis"
 readme = "README.md"
 license = "MIT"

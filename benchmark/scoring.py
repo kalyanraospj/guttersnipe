@@ -80,7 +80,7 @@ def parse_markdown_lists(md: str) -> list[dict[str, Any]]:
 
 
 def parse_markdown_tables(md: str) -> list[list[list[str]]]:
-    """Extract GFM pipe tables from Markdown as list of 2D cell grids."""
+    """Extract GFM pipe tables and HTML <table> blocks as 2D cell grids."""
     tables: list[list[list[str]]] = []
     lines = md.splitlines()
     i = 0
@@ -109,6 +109,21 @@ def parse_markdown_tables(md: str) -> list[list[list[str]]]:
             i = j
             continue
         i += 1
+    if "<table" in md.lower():
+        from bs4 import BeautifulSoup
+
+        soup = BeautifulSoup(md, "html.parser")
+        for tbl in soup.find_all("table"):
+            rows = []
+            for tr in tbl.find_all("tr"):
+                cells = tr.find_all(["th", "td"], recursive=False)
+                if not cells:
+                    cells = tr.find_all(["th", "td"])
+                row = [" ".join(c.get_text(" ").split()) for c in cells]
+                if row:
+                    rows.append(row)
+            if len(rows) >= 2:
+                tables.append(rows)
     return tables
 
 

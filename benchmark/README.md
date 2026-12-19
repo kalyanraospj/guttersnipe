@@ -1,6 +1,6 @@
 # `guttersnipe` Multi-Dimensional Benchmark
 
-Compares `guttersnipe` (Rust CLI `-w 1`, `-w 4`, `--plain`, and PyO3 Python bindings `guttersnipe_py` (`w=4`) and `guttersnipe_py_w1` (`w=1`)) against core open-source Python PDF parsers (`pymupdf4llm`, `pymupdf`, `pdfplumber`, `pdfminer.six`, `pypdf`, `pdftext`, `pypdfium2`) across **7 dimensions**:
+Compares `guttersnipe` (Rust CLI `-w 1`, `-w 4`, `--plain`, and PyO3 Python bindings `guttersnipe_py` (`w=4`) and `guttersnipe_py_w1` (`w=1`)) against core open-source Python PDF parsers (`pdf-inspector`, `pymupdf4llm`, `pymupdf`, `pdfplumber`, `pdfminer.six`, `pypdf`, `pdftext`, `pypdfium2`) across **7 dimensions**:
 
 1. **D1 Speed & Throughput** (`wall_median_s`, `parse_median_s`, `pages/s`, `MB/s`, 100-page & 10,000-page scaling)
 2. **D2 Resource Footprint** (process-tree Peak RSS MB including worker subprocesses, CPU user+sys time)

@@ -35,6 +35,6 @@ test -f "$WHEEL_PATH" || { echo "[!] No built wheel found in $ROOT_DIR/target/wh
 
 echo "[*] Verifying guttersnipe CLI + Python bindings inside $VENV_DIR..."
 "$ROOT_DIR/target/release/guttersnipe" --help >/dev/null
-"$VENV_DIR/bin/python" -c "import guttersnipe, pymupdf, pymupdf4llm, pdfplumber, pdfminer, pypdf, pdftext, pypdfium2; print('All benchmark imports OK; guttersnipe:', guttersnipe.__file__)"
+"$VENV_DIR/bin/python" -c "import guttersnipe, pdf_inspector, pymupdf, pymupdf4llm, pdfplumber, pdfminer, pypdf, pdftext, pypdfium2; print('All benchmark imports OK; guttersnipe:', guttersnipe.__file__)"
 
 echo "[*] Benchmark environment ready: $VENV_DIR"

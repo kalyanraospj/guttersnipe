@@ -2,6 +2,7 @@
 # Installed by benchmark/setup_env.sh for reproducible competitor comparisons.
 pymupdf==2.3
 pymupdf4llm==2.3
+pdf-inspector==1.27.2
 pdfplumber==0.11.10
 pdfminer.six==20260107
 pypdf==7.4.1

@@ -167,6 +167,7 @@ fn numbering_depth(text: &str) -> Option<usize> {
     if !rest.trim_start().starts_with(char::is_alphabetic) {
         return None;
     }
+    let has_dot = token.contains('.');
     let token = token.strip_suffix('.').unwrap_or(token);
     let mut depth = 0usize;
     for part in token.split('.') {
@@ -175,7 +176,64 @@ fn numbering_depth(text: &str) -> Option<usize> {
         }
         depth += 1;
     }
+    // Reject bare integers >= 100 with no dot (e.g. "2021 Edition", "1984 Orwell").
+    if !has_dot && depth == 1 && token.parse::<usize>().ok().is_none_or(|n| n >= 100) {
+        return None;
+    }
     Some(depth)
+}
+
+/// True when a line looks like a figure/table/chart caption rather than a
+/// section heading (e.g. `"Figure 6.1.1: ..."`, `"Table 2. ..."`, `"Source:"`).
+fn is_caption_line(text: &str) -> bool {
+    let lower = text.trim().to_ascii_lowercase();
+    if lower.starts_with("source:") || lower.starts_with("sources:") {
+        return true;
+    }
+    for prefix in ["figure ", "fig. ", "fig ", "table ", "chart ", "listing "] {
+        if let Some(rest) = lower.strip_prefix(prefix) {
+            let rest = rest.trim_start();
+            if rest.starts_with(|c: char| c.is_ascii_digit()) {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+/// True when a heading candidate's text reads like body prose rather than a
+/// title (lowercase start, trailing comma/semicolon, long sentence ending in a
+/// period, or a lead-in split mid-sentence after `". "`).
+fn looks_like_prose_sentence(text: &str) -> bool {
+    let trimmed = text.trim();
+    if let Some(first_alpha) = trimmed.chars().find(|c| c.is_alphabetic()) {
+        if first_alpha.is_ascii_lowercase() {
+            return true;
+        }
+    }
+    if trimmed.ends_with(',') || trimmed.ends_with(';') {
+        return true;
+    }
+    let words = trimmed.split_whitespace().count();
+    if trimmed.ends_with('.') && words >= 5 {
+        return true;
+    }
+    // Lead-in sentence glued onto the start of the following sentence, e.g.
+    // "Ablation on different merge methods. From". Do not trigger on leading
+    // section numbering like "5.1. Ethics and Governance".
+    if words >= 4 && trimmed.contains(". ") {
+        if let Some((before, after)) = trimmed.split_once(". ") {
+            if before.split_whitespace().count() >= 2
+                && before.chars().any(|c| c.is_ascii_lowercase())
+                && after
+                    .trim_start()
+                    .starts_with(|c: char| c.is_ascii_uppercase())
+            {
+                return true;
+            }
+        }
+    }
+    false
 }
 
 /// Classify one line, before the run-level checks (length, merge, contrast).
@@ -210,7 +268,9 @@ fn heading_level(line: &Line, style: BodyStyle) -> Option<Heading> {
     // footer are body-size (ratio 1.00) and stay rejected.
     if style.page_height > 0.0 && ratio < H2_RATIO {
         let band = MARGIN_BAND * style.page_height;
-        if line.top <= band || line.bottom >= style.page_height - band {
+        // Skip negative `top` (non-zero CropBox origin where the glyph is already
+        // verified inside the visible CropBox by `extract_chars_in_box`).
+        if (line.top >= 0.0 && line.top <= band) || line.bottom >= style.page_height - band {
             return None;
         }
     }
@@ -219,20 +279,22 @@ fn heading_level(line: &Line, style: BodyStyle) -> Option<Heading> {
     } else if ratio >= H2_RATIO {
         (2, true)
     } else if ratio >= H3_RATIO {
+        if is_caption_line(text) {
+            return None;
+        }
         (3, true)
     } else if line.bold >= HEADING_BOLD_FRACTION && ratio >= BOLD_MIN_RATIO {
+        if is_caption_line(text) {
+            return None;
+        }
         (BOLD_HEADING_LEVEL, false)
     } else {
         return None;
     };
-    // A section number refines the level *downward* only. `5.1 Ethics Review` and
-    // `5. ETHICS` are one size in the file, so size alone puts both on `##`; the
-    // number is the only thing that says one nests inside the other. Never
-    // upward, so a numbered top-level section cannot claim the `#` that
-    // [`H1_RATIO`] reserves for the document's own title.
-    let level = numbering_depth(text)
-        .map_or(level, |depth| level.max(depth + 1))
-        .min(MAX_HEADING_DEPTH);
+    // Section numbering refinement happens once per *merged* heading block in
+    // `demote_invalid_headings`, not per line: otherwise line 2 of a wrapped
+    // heading (e.g. "2021 Edition" or "2 Overview") would get a different level
+    // and split a single heading into two.
     Some(Heading { level, by_size })
 }
 
@@ -584,6 +646,29 @@ fn demote_invalid_headings(lines: &[Line], kept: &[usize], blocks: &mut [Block])
             blocks[bi].kind = Kind::Paragraph;
             continue;
         }
+        // Refine heading level downward using a leading section number on the
+        // merged heading's first line only. Never upward, so a numbered
+        // top-level section cannot claim the `#` that `H1_RATIO` reserves for
+        // the document's own title.
+        let first_text = run[0].text.trim();
+        let merged_text = run
+            .iter()
+            .map(|l| l.text.trim())
+            .collect::<Vec<_>>()
+            .join(" ");
+        if h.level >= 3
+            && (is_caption_line(&merged_text) || looks_like_prose_sentence(&merged_text))
+        {
+            blocks[bi].kind = Kind::Paragraph;
+            continue;
+        }
+        let refined_level = numbering_depth(first_text)
+            .map_or(h.level, |depth| h.level.max(depth + 1))
+            .min(MAX_HEADING_DEPTH);
+        blocks[bi].kind = Kind::Heading(Heading {
+            level: refined_level,
+            by_size: h.by_size,
+        });
         if !h.by_size {
             continue;
         }
@@ -790,5 +875,60 @@ mod block_tests {
         assert_eq!(blocks[2].ordered, Some(false));
         assert_eq!(blocks[3].kind, ProseKind::ListItem);
         assert_eq!(blocks[3].ordered, Some(true));
+    }
+
+    #[test]
+    fn wrapped_heading_starting_with_year_stays_one_h1() {
+        let lines = vec![
+            mk_line("Author's Note to the", 134.0, 24.0, 1.0),
+            mk_line("2021 Edition", 160.0, 24.0, 1.0),
+            mk_line(
+                "Body paragraph starts here with regular text.",
+                227.0,
+                11.0,
+                0.0,
+            ),
+        ];
+        let style = BodyStyle {
+            size: 11.0,
+            page_height: 663.0,
+        };
+        let blocks = lines_to_blocks(&lines, style);
+        assert_eq!(blocks.len(), 2);
+        assert_eq!(blocks[0].kind, ProseKind::Heading);
+        assert_eq!(blocks[0].level, Some(1));
+        assert_eq!(blocks[0].markdown, "# Author's Note to the 2021 Edition");
+    }
+
+    #[test]
+    fn subheading_vetoes_prose_and_captions_but_keeps_numbered_headings() {
+        let lines = vec![
+            mk_line("5.1. Ethics and Governance", 100.0, 11.0, 1.0),
+            mk_line("Figure 6.1.1: Survey phases (%)", 140.0, 11.0, 1.0),
+            mk_line("below.", 180.0, 12.0, 0.0),
+            mk_line("had to be:", 220.0, 12.0, 0.0),
+            mk_line(
+                "Ablation on different merge methods. From",
+                260.0,
+                11.0,
+                1.0,
+            ),
+            mk_line("Plain body sentence filler line here.", 300.0, 11.0, 0.0),
+        ];
+        let style = BodyStyle {
+            size: 11.0,
+            page_height: 800.0,
+        };
+        let blocks = lines_to_blocks(&lines, style);
+        assert_eq!(blocks[0].kind, ProseKind::Heading);
+        assert_eq!(blocks[0].markdown, "### 5.1. Ethics and Governance");
+        for b in &blocks[1..] {
+            assert_eq!(
+                b.kind,
+                ProseKind::Paragraph,
+                "should not be heading: {:?}",
+                b.markdown
+            );
+        }
     }
 }

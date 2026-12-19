@@ -442,10 +442,68 @@ pub fn pdfium_bounds_to_bbox(b: &PdfQuadPoints, page_height: f64) -> BBox {
 }
 
 /// Extract all chars on the page in top-down coordinates, for the ported
-/// pdfplumber word-based `extract_text`. Each char carries its glyph, bbox and
-/// upright flag. Uses `loose_bounds` (the glyph's font-metric box) which most
-/// closely matches pdfminer's char bbox used by pdfplumber.
+/// Margin (in PDF points) outside `[0, page_width] x [0, page_height]` within
+/// which a glyph box is still considered visible on the page.
+const PAGE_CLIP_TOLERANCE_PT: f64 = 2.0;
+
+/// True when a font descriptor name clearly denotes a bold/heavy face. Used as
+/// a fallback when PDFium reports weight `0` (subset fonts without `/FontWeight`)
+/// or borderline `500..600` (e.g. TeX `CMBX12` reports `545`).
+fn font_name_indicates_bold(name: &str) -> bool {
+    let lower = name.to_ascii_lowercase();
+    lower.contains("bold")
+        || lower.contains("black")
+        || lower.contains("heavy")
+        || lower.contains("demi")
+        || lower.contains("semibold")
+        || lower.contains("extrabold")
+        || lower.contains("ultrabold")
+        || lower.contains("cmbx")
+        || lower.contains("cmb10")
+        || lower.ends_with("-bd")
+        || lower.ends_with("_bd")
+        || lower.ends_with("+bd")
+}
+
+/// Extract character boxes from a `PdfPageText` in pdfplumber's top-down
+/// coordinate space (without horizontal page clipping).
 pub fn extract_chars(text: &PdfPageText, page_height: f64) -> Vec<crate::text::Char> {
+    extract_chars_clipped(text, f64::INFINITY, page_height)
+}
+
+/// Extract character boxes from a `PdfPageText` in pdfplumber's top-down
+/// coordinate space, discarding glyphs whose boxes lie wholly outside the
+/// visible page `[0, page_width] x [0, page_height]` (plus a small tolerance).
+///
+/// Cropped/2-up PDFs (e.g. IntechOpen book chapters) often embed neighboring
+/// pages' text objects outside the visible page bounds; without clipping,
+/// PDFium returns all of that off-page text as duplicates/foreign prose.
+pub fn extract_chars_clipped(
+    text: &PdfPageText,
+    page_width: f64,
+    page_height: f64,
+) -> Vec<crate::text::Char> {
+    let vbox = if page_width.is_finite()
+        && page_width > 0.0
+        && page_height.is_finite()
+        && page_height > 0.0
+    {
+        Some((0.0, 0.0, page_width, page_height))
+    } else {
+        None
+    };
+    extract_chars_in_box(text, page_height, vbox)
+}
+
+/// Extract character boxes clipping against an explicit PDFium bottom-up
+/// `visible_box = (left, bottom, right, top)` (e.g. the page's `CropBox`).
+/// Handles PDFs whose `CropBox` has a non-zero origin without falsely clipping
+/// visible glyphs or misaligning them against `page.objects()`.
+pub fn extract_chars_in_box(
+    text: &PdfPageText,
+    page_height: f64,
+    visible_box: Option<(f64, f64, f64, f64)>,
+) -> Vec<crate::text::Char> {
     let mut chars = Vec::new();
     let mut pending_word_start = false;
     for ch in text.chars().iter() {
@@ -507,6 +565,19 @@ pub fn extract_chars(text: &PdfPageText, page_height: f64) -> Vec<crate::text::C
             .all(|v| v.is_finite())
         {
             continue;
+        }
+        let top = page_height - pdfium_top;
+        let bottom = page_height - pdfium_bottom;
+        if let Some((vx0, vy0, vx1, vy1)) = visible_box {
+            let (gx0, gx1) = (left.min(right), left.max(right));
+            let (gy0, gy1) = (pdfium_bottom.min(pdfium_top), pdfium_bottom.max(pdfium_top));
+            if gx1 < vx0 - PAGE_CLIP_TOLERANCE_PT
+                || gx0 > vx1 + PAGE_CLIP_TOLERANCE_PT
+                || gy1 < vy0 - PAGE_CLIP_TOLERANCE_PT
+                || gy0 > vy1 + PAGE_CLIP_TOLERANCE_PT
+            {
+                continue;
+            }
         }
         let mat = ch.matrix().ok();
         let (upright, angle_deg, size, rotated_bbox) = match mat {
@@ -593,15 +664,19 @@ pub fn extract_chars(text: &PdfPageText, page_height: f64) -> Vec<crate::text::C
                 | PdfFontWeight::Weight800
                 | PdfFontWeight::Weight900,
             ) => true,
-            Some(PdfFontWeight::Custom(w)) => w >= 600,
+            Some(PdfFontWeight::Custom(w)) if w >= 600 => true,
+            Some(PdfFontWeight::Custom(w)) if (500..600).contains(&w) => {
+                font_name_indicates_bold(&ch.font_name())
+            }
+            Some(PdfFontWeight::Custom(0)) | None => font_name_indicates_bold(&ch.font_name()),
             _ => false,
         };
         chars.push(crate::text::Char {
             text: glyph,
             x0: left,
             x1: right,
-            top: page_height - pdfium_top,
-            bottom: page_height - pdfium_bottom,
+            top,
+            bottom,
             upright,
             size,
             angle_deg,
@@ -734,5 +809,15 @@ mod tests {
         assert_eq!(out[1].kind, VectorKind::Line);
         assert_eq!(out[0].bbox, BBox::new(0.0, 0.0, 10.0, 0.0));
         assert_eq!(out[1].bbox, BBox::new(20.0, 20.0, 30.0, 20.0));
+    }
+
+    #[test]
+    fn test_font_name_indicates_bold() {
+        assert!(font_name_indicates_bold("Lato-Bold"));
+        assert!(font_name_indicates_bold("CMBX12"));
+        assert!(font_name_indicates_bold("ABCDEE+Calibri-BoldItalic"));
+        assert!(font_name_indicates_bold("SourceSansPro-Semibold"));
+        assert!(!font_name_indicates_bold("Calibri-Light"));
+        assert!(!font_name_indicates_bold("AGaramondPro-Regular"));
     }
 }

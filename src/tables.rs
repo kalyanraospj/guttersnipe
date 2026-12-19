@@ -536,7 +536,7 @@ pub fn find_tables(geom: &PageGeometry) -> Vec<DetectedTable> {
     let cells = intersections_to_cells(&intersections);
     let tables = cells_to_tables(&cells);
 
-    tables
+    let raw_tables: Vec<DetectedTable> = tables
         .into_iter()
         .map(|cells| {
             let bbox = cells
@@ -546,7 +546,277 @@ pub fn find_tables(geom: &PageGeometry) -> Vec<DetectedTable> {
                 .expect("cells_to_tables never yields an empty table");
             DetectedTable { cells, bbox }
         })
+        .collect();
+    filter_zebra_strips(raw_tables)
+}
+
+/// Count distinct row `top` bands inside a detected table's cell list.
+fn distinct_row_count(cells: &[BBox]) -> usize {
+    let mut tops: Vec<f64> = cells.iter().map(|c| c.top).collect();
+    tops.sort_by(f64::total_cmp);
+    let mut count = 0usize;
+    let mut last = f64::NEG_INFINITY;
+    for t in tops {
+        if count == 0 || t - last > INTERSECTION_TOLERANCE {
+            count += 1;
+            last = t;
+        }
+    }
+    count
+}
+
+/// Drop isolated 1-row ruled strips that belong to a vertical stack of >= 2
+/// horizontally aligned strips (zebra-striped tables with alternating shaded
+/// rectangles and no outer vertical borders). Releasing those strips lets
+/// [`find_borderless_tables`] recover both shaded and unshaded rows as one
+/// cohesive table instead of fragmented 1-row tables.
+fn filter_zebra_strips(tables: Vec<DetectedTable>) -> Vec<DetectedTable> {
+    let n = tables.len();
+    if n < 2 {
+        return tables;
+    }
+    let is_single_row: Vec<bool> = tables
+        .iter()
+        .map(|t| distinct_row_count(&t.cells) == 1)
+        .collect();
+    let mut drop_mask = vec![false; n];
+    for i in 0..n {
+        if !is_single_row[i] {
+            continue;
+        }
+        let a = tables[i].bbox;
+        if a.width() < 20.0 || a.height() <= 0.0 || a.width() < a.height() * 2.0 {
+            continue;
+        }
+        let mut stacked = false;
+        for j in 0..n {
+            if i == j || !is_single_row[j] {
+                continue;
+            }
+            let b = tables[j].bbox;
+            let overlap_w = (a.x1.min(b.x1) - a.x0.max(b.x0)).max(0.0);
+            let min_w = a.width().min(b.width()).max(1.0);
+            let v_gap = if b.top >= a.bottom {
+                b.top - a.bottom
+            } else if a.top >= b.bottom {
+                a.top - b.bottom
+            } else {
+                0.0
+            };
+            let max_h = a.height().max(b.height());
+            if overlap_w / min_w >= 0.6 && v_gap <= max_h * 4.5 {
+                stacked = true;
+                break;
+            }
+        }
+        if stacked {
+            drop_mask[i] = true;
+        }
+    }
+    tables
+        .into_iter()
+        .enumerate()
+        .filter_map(|(i, t)| (!drop_mask[i]).then_some(t))
         .collect()
+}
+
+/// Detect classic booktabs-style tables framed by >= 3 horizontal rules with
+/// matching `[x0, x1]` spans and no vertical grid lines. Supports 2-row tables
+/// (e.g. header + single summary row) as well as multi-row academic tables.
+pub fn find_booktabs_tables(
+    geom: &PageGeometry,
+    frags: &[&Fragment],
+    chars: &[Char],
+    claimed_boxes: &[BBox],
+) -> Vec<DetectedTable> {
+    const MIN_RULE_WIDTH: f64 = 40.0;
+    const RULE_MAX_HEIGHT: f64 = 3.0;
+    const X_MATCH_TOL: f64 = 6.0;
+
+    if frags.len() < 4 {
+        return Vec::new();
+    }
+
+    // Collect horizontal rules (both stroked lines and thin filled rects).
+    let mut rules: Vec<(f64, f64, f64)> = Vec::new(); // (y, x0, x1)
+    for l in &geom.lines {
+        let b = l.bbox;
+        if b.width() >= MIN_RULE_WIDTH && b.height() <= RULE_MAX_HEIGHT {
+            rules.push(((b.top + b.bottom) * 0.5, b.x0, b.x1));
+        }
+    }
+    for r in &geom.rects {
+        let b = r.bbox;
+        if b.width() >= MIN_RULE_WIDTH && b.height() <= RULE_MAX_HEIGHT {
+            rules.push(((b.top + b.bottom) * 0.5, b.x0, b.x1));
+        }
+    }
+    if rules.len() < 3 {
+        return Vec::new();
+    }
+
+    // Group rules with matching [x0, x1] span.
+    let mut groups: Vec<Vec<(f64, f64, f64)>> = Vec::new();
+    for rule in rules {
+        if let Some(g) = groups.iter_mut().find(|g| {
+            let (_, gx0, gx1) = g[0];
+            (rule.1 - gx0).abs() <= X_MATCH_TOL && (rule.2 - gx1).abs() <= X_MATCH_TOL
+        }) {
+            if !g.iter().any(|r| (r.0 - rule.0).abs() < 2.0) {
+                g.push(rule);
+            }
+        } else {
+            groups.push(vec![rule]);
+        }
+    }
+
+    let mut out: Vec<DetectedTable> = Vec::new();
+    let mut sizes: Vec<f64> = frags
+        .iter()
+        .map(|f| f.size)
+        .filter(|s| s.is_finite() && *s > 0.0)
+        .collect();
+    let em = median_f64(&mut sizes).unwrap_or(9.0);
+    let x_gap_min = (em * 0.45).max(3.0);
+
+    for mut g in groups {
+        if g.len() < 3 {
+            continue;
+        }
+        g.sort_by(|a, b| a.0.total_cmp(&b.0));
+
+        // Split into contiguous table rule clusters (gap <= 220pt between adjacent rules).
+        let mut start = 0usize;
+        while start < g.len() {
+            let mut end = start + 1;
+            while end < g.len() && g[end].0 - g[end - 1].0 <= 220.0 {
+                end += 1;
+            }
+            let cluster = &g[start..end];
+            start = end;
+            if cluster.len() < 3 {
+                continue;
+            }
+            // If a cluster has more than 3 rules and a wide gap between two tables
+            // of the same width, only consume if it forms one valid table below.
+            let y_top = cluster.first().unwrap().0;
+            let y_bot = cluster.last().unwrap().0;
+            let x0 = cluster.iter().map(|r| r.1).fold(f64::INFINITY, f64::min);
+            let x1 = cluster
+                .iter()
+                .map(|r| r.2)
+                .fold(f64::NEG_INFINITY, f64::max);
+            let tbl_box = BBox::new(x0, y_top, x1, y_bot);
+            if claimed_boxes.iter().any(|cb| {
+                let ix = (tbl_box.x1.min(cb.x1) - tbl_box.x0.max(cb.x0)).max(0.0);
+                let iy = (tbl_box.bottom.min(cb.bottom) - tbl_box.top.max(cb.top)).max(0.0);
+                ix * iy > tbl_box.area() * 0.25
+            }) {
+                continue;
+            }
+
+            // Gather fragments inside the framed rectangle (with tiny vertical slack).
+            let inside: Vec<&Fragment> = frags
+                .iter()
+                .copied()
+                .filter(|f| {
+                    let cy = (f.top + f.bottom) * 0.5;
+                    let cx = (f.x0 + f.x1) * 0.5;
+                    cy >= y_top - 1.0 && cy <= y_bot + 1.0 && cx >= x0 - 4.0 && cx <= x1 + 4.0
+                })
+                .collect();
+            if inside.len() < 4 {
+                continue;
+            }
+
+            // Group fragments into visual rows.
+            let mut by_row: BTreeMap<usize, Vec<&Fragment>> = BTreeMap::new();
+            for &f in &inside {
+                by_row.entry(f.row).or_default().push(f);
+            }
+            let mut rows: Vec<(f64, f64, Vec<&Fragment>)> = by_row
+                .into_values()
+                .map(|mut rfs| {
+                    rfs.sort_by(|a, b| a.x0.total_cmp(&b.x0));
+                    let rt = rfs.iter().map(|f| f.top).fold(f64::INFINITY, f64::min);
+                    let rb = rfs
+                        .iter()
+                        .map(|f| f.bottom)
+                        .fold(f64::NEG_INFINITY, f64::max);
+                    (rt, rb, rfs)
+                })
+                .collect();
+            rows.sort_by(|a, b| a.0.total_cmp(&b.0));
+            if rows.len() < 2 {
+                continue;
+            }
+
+            // Project vertical whitespace across fragments to recover column boundaries.
+            let lo = inside.iter().map(|f| f.x0).fold(f64::INFINITY, f64::min);
+            let hi = inside
+                .iter()
+                .map(|f| f.x1)
+                .fold(f64::NEG_INFINITY, f64::max);
+            if !lo.is_finite() || hi <= lo {
+                continue;
+            }
+            // Reject full-width prose bands: require >= 2 fragments on at least 2 rows.
+            if rows.iter().filter(|r| r.2.len() >= 2).count() < 2 {
+                continue;
+            }
+            let Some(coverage) = Coverage::project(lo, hi, inside.iter().map(|f| (f.x0, f.x1)))
+            else {
+                continue;
+            };
+            let gaps = coverage.interior_runs(0, x_gap_min);
+            if gaps.is_empty() {
+                continue;
+            }
+            let bounds: Vec<f64> = gaps.iter().map(|(a, b)| (a + b) / 2.0).collect();
+            let num_cols = bounds.len() + 1;
+            if num_cols < 2 {
+                continue;
+            }
+            // Verify there is real horizontal alignment (not stacked prose sentences).
+            let mut col_x0 = vec![f64::INFINITY; num_cols];
+            let mut col_x1 = vec![f64::NEG_INFINITY; num_cols];
+            let mut row_cols_hit = 0usize;
+            for r in &rows {
+                let mut hit = vec![false; num_cols];
+                for f in &r.2 {
+                    let mid = (f.x0 + f.x1) * 0.5;
+                    let ci = bounds.iter().take_while(|&&b| mid >= b).count();
+                    col_x0[ci] = col_x0[ci].min(f.x0);
+                    col_x1[ci] = col_x1[ci].max(f.x1);
+                    hit[ci] = true;
+                }
+                if hit.iter().filter(|&&h| h).count() >= 2 {
+                    row_cols_hit += 1;
+                }
+            }
+            if row_cols_hit < 2 || row_cols_hit * 2 < rows.len() {
+                continue;
+            }
+            let _ = chars; // reserved for future cell-level text veto if needed
+            let col_spans: Vec<(f64, f64)> = (0..num_cols)
+                .filter(|&c| col_x0[c].is_finite() && col_x1[c] > col_x0[c])
+                .map(|c| (col_x0[c], col_x1[c]))
+                .collect();
+            if col_spans.len() < 2 {
+                continue;
+            }
+            let mut cells = Vec::with_capacity(rows.len() * col_spans.len());
+            for &(rt, rb, _) in &rows {
+                for &(cx0, cx1) in &col_spans {
+                    cells.push(BBox::new(cx0 - 0.5, rt - 0.2, cx1 + 0.5, rb + 0.2));
+                }
+            }
+            if let Some(bbox) = cells.iter().copied().reduce(|a, b| a.union(&b)) {
+                out.push(DetectedTable { cells, bbox });
+            }
+        }
+    }
+    out
 }
 
 /// Organize a table's cells into a row-major grid of cell rects (mirrors
@@ -726,8 +996,22 @@ pub fn extract_spanned_table(table: &DetectedTable, by_mid: &[&crate::text::Char
             if covered[r][c] {
                 continue;
             }
-            let Some(cbox) = cell_opt else {
-                continue;
+            let (cbox, synthetic) = match cell_opt {
+                Some(b) => (*b, false),
+                None => {
+                    // Recover unmapped cells on rows where an intersection edge
+                    // broke (e.g. a 0.75pt hairline gap on alternating rows) and
+                    // no spanning cell covers `(r, c)`. Only emitted if the
+                    // grid slot actually contains text.
+                    let sx0 = col_starts[c];
+                    let sx1 = col_starts.get(c + 1).copied().unwrap_or(table.bbox.x1);
+                    let sy0 = rb_y0;
+                    let sy1 = row_starts.get(r + 1).copied().unwrap_or(rb_y1).min(rb_y1);
+                    if sx1 <= sx0 || sy1 <= sy0 {
+                        continue;
+                    }
+                    (BBox::new(sx0, sy0, sx1, sy1), true)
+                }
             };
             let cell_chars: Vec<&crate::text::Char> = band_chars
                 .iter()
@@ -738,20 +1022,28 @@ pub fn extract_spanned_table(table: &DetectedTable, by_mid: &[&crate::text::Char
                     h >= cbox.x0 && h < cbox.x1 && v >= cbox.top && v < cbox.bottom
                 })
                 .collect();
+            if synthetic && cell_chars.is_empty() {
+                continue;
+            }
             let text = if cell_chars.is_empty() {
                 String::new()
             } else {
                 extract_text(&cell_chars, TextTolerance::default())
             };
 
-            let mut colspan = 1usize;
-            while c + colspan < num_cols && cbox.x1 > col_starts[c + colspan] + SNAP_TOLERANCE {
-                colspan += 1;
-            }
-            let mut rowspan = 1usize;
-            while r + rowspan < num_rows && cbox.bottom > row_starts[r + rowspan] + SNAP_TOLERANCE {
-                rowspan += 1;
-            }
+            let (colspan, rowspan) = if synthetic {
+                (1usize, 1usize)
+            } else {
+                let mut cs = 1usize;
+                while c + cs < num_cols && cbox.x1 > col_starts[c + cs] + SNAP_TOLERANCE {
+                    cs += 1;
+                }
+                let mut rs = 1usize;
+                while r + rs < num_rows && cbox.bottom > row_starts[r + rs] + SNAP_TOLERANCE {
+                    rs += 1;
+                }
+                (cs, rs)
+            };
             if colspan > 1 || rowspan > 1 {
                 has_spans = true;
             }
@@ -1003,7 +1295,66 @@ fn try_build_borderless_table(
         return None;
     }
 
-    let bounds: Vec<f64> = gaps.iter().map(|(a, b)| (a + b) / 2.0).collect();
+    let mut bounds: Vec<f64> = gaps.iter().map(|(a, b)| (a + b) / 2.0).collect();
+
+    // A spanning group header in row 0 (e.g. "SHIPCALLS" centered over
+    // "Foreign | Domestic") can mask a clean sub-column gutter across every
+    // data row below. Re-project wide multi-fragment columns over `anchors[1..]`.
+    if anchors.len() >= 4 {
+        let initial_cols = bounds.len() + 1;
+        let sub_gap_min = (x_gap_min * 0.6).max(3.0);
+        let data_rows = &anchors[1..];
+        let mut extra_bounds: Vec<f64> = Vec::new();
+        for ci in 0..initial_cols {
+            let left_b = if ci == 0 {
+                f64::NEG_INFINITY
+            } else {
+                bounds[ci - 1]
+            };
+            let right_b = bounds.get(ci).copied().unwrap_or(f64::INFINITY);
+            let mut multi_rows = 0usize;
+            let mut sub_frags: Vec<&Fragment> = Vec::new();
+            for r in data_rows {
+                let in_col: Vec<&Fragment> = r
+                    .frags
+                    .iter()
+                    .copied()
+                    .filter(|f| {
+                        let mid = (f.x0 + f.x1) * 0.5;
+                        mid >= left_b && mid < right_b
+                    })
+                    .collect();
+                if in_col.len() >= 2 {
+                    multi_rows += 1;
+                }
+                sub_frags.extend(in_col);
+            }
+            if multi_rows * 5 >= data_rows.len() * 3 && sub_frags.len() >= 4 {
+                let slo = sub_frags.iter().map(|f| f.x0).fold(f64::INFINITY, f64::min);
+                let shi = sub_frags
+                    .iter()
+                    .map(|f| f.x1)
+                    .fold(f64::NEG_INFINITY, f64::max);
+                if slo.is_finite() && shi > slo {
+                    if let Some(sub_cov) =
+                        Coverage::project(slo, shi, sub_frags.iter().map(|f| (f.x0, f.x1)))
+                    {
+                        for (ga, gb) in sub_cov.interior_runs(0, sub_gap_min) {
+                            let split = (ga + gb) * 0.5;
+                            if split > left_b + 1.0 && split < right_b - 1.0 {
+                                extra_bounds.push(split);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if !extra_bounds.is_empty() {
+            bounds.extend(extra_bounds);
+            bounds.sort_by(f64::total_cmp);
+        }
+    }
+
     let num_cols = bounds.len() + 1;
     if num_cols < 2 {
         return None;
@@ -1465,5 +1816,156 @@ mod tests {
         let html = crate::markdown::table_to_html(&spanned);
         assert!(html.contains(r#"colspan="3""#), "{html}");
         assert!(html.contains(r#"rowspan="2""#), "{html}");
+    }
+
+    #[test]
+    fn test_filter_zebra_strips_releases_stacked_rows() {
+        let strip = |top: f64| DetectedTable {
+            cells: vec![
+                BBox::new(50.0, top, 150.0, top + 16.0),
+                BBox::new(150.0, top, 250.0, top + 16.0),
+            ],
+            bbox: BBox::new(50.0, top, 250.0, top + 16.0),
+        };
+        let kept = filter_zebra_strips(vec![strip(100.0), strip(132.0)]);
+        assert!(kept.is_empty(), "stacked zebra strips should be released");
+
+        let standalone = filter_zebra_strips(vec![strip(100.0)]);
+        assert_eq!(standalone.len(), 1, "standalone 1-row box stays intact");
+    }
+
+    #[test]
+    fn test_find_booktabs_tables_detects_two_row_three_rule_table() {
+        use crate::geometry::VectorKind;
+        use crate::pdf::VectorItem;
+        let geom = PageGeometry {
+            width: 600.0,
+            height: 800.0,
+            images: Vec::new(),
+            lines: vec![
+                VectorItem {
+                    bbox: BBox::new(72.0, 100.0, 288.0, 100.5),
+                    kind: VectorKind::Line,
+                    pts: Vec::new(),
+                },
+                VectorItem {
+                    bbox: BBox::new(72.0, 114.0, 288.0, 114.5),
+                    kind: VectorKind::Line,
+                    pts: Vec::new(),
+                },
+                VectorItem {
+                    bbox: BBox::new(72.0, 128.0, 288.0, 128.5),
+                    kind: VectorKind::Line,
+                    pts: Vec::new(),
+                },
+            ],
+            rects: Vec::new(),
+            curves: Vec::new(),
+        };
+        let frags = [
+            Fragment {
+                x0: 78.0,
+                x1: 110.0,
+                top: 103.0,
+                bottom: 111.0,
+                size: 8.0,
+                row: 0,
+                ink: 3,
+                digits: 0,
+                chars: vec![],
+                stream_first: 0,
+            },
+            Fragment {
+                x0: 150.0,
+                x1: 190.0,
+                top: 103.0,
+                bottom: 111.0,
+                size: 8.0,
+                row: 0,
+                ink: 4,
+                digits: 0,
+                chars: vec![],
+                stream_first: 1,
+            },
+            Fragment {
+                x0: 230.0,
+                x1: 270.0,
+                top: 103.0,
+                bottom: 111.0,
+                size: 8.0,
+                row: 0,
+                ink: 4,
+                digits: 0,
+                chars: vec![],
+                stream_first: 2,
+            },
+            Fragment {
+                x0: 78.0,
+                x1: 100.0,
+                top: 117.0,
+                bottom: 125.0,
+                size: 8.0,
+                row: 1,
+                ink: 4,
+                digits: 3,
+                chars: vec![],
+                stream_first: 3,
+            },
+            Fragment {
+                x0: 150.0,
+                x1: 175.0,
+                top: 117.0,
+                bottom: 125.0,
+                size: 8.0,
+                row: 1,
+                ink: 3,
+                digits: 0,
+                chars: vec![],
+                stream_first: 4,
+            },
+            Fragment {
+                x0: 230.0,
+                x1: 255.0,
+                top: 117.0,
+                bottom: 125.0,
+                size: 8.0,
+                row: 1,
+                ink: 4,
+                digits: 3,
+                chars: vec![],
+                stream_first: 5,
+            },
+        ];
+        let refs: Vec<&Fragment> = frags.iter().collect();
+        let found = find_booktabs_tables(&geom, &refs, &[], &[]);
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].cells.len(), 6);
+    }
+
+    #[test]
+    fn test_extract_spanned_table_recovers_missing_unspanned_slot() {
+        let mut chars = Vec::new();
+        mk_cell_chars(&mut chars, "1", 55.0, 55.0, 5.0);
+        mk_cell_chars(&mut chars, "A", 120.0, 55.0, 5.0);
+        mk_cell_chars(&mut chars, "9", 220.0, 55.0, 5.0);
+        mk_cell_chars(&mut chars, "2", 55.0, 75.0, 5.0);
+        mk_cell_chars(&mut chars, "B", 120.0, 75.0, 5.0);
+        mk_cell_chars(&mut chars, "8", 220.0, 75.0, 5.0);
+        // Row 0 intentionally omits col 0 and col 2 cell boxes (simulating a
+        // broken hairline border); row 1 supplies all three column bounds.
+        let tbl = DetectedTable {
+            cells: vec![
+                BBox::new(100.0, 48.0, 200.0, 68.0),
+                BBox::new(40.0, 68.0, 100.0, 88.0),
+                BBox::new(100.0, 68.0, 200.0, 88.0),
+                BBox::new(200.0, 68.0, 260.0, 88.0),
+            ],
+            bbox: BBox::new(40.0, 48.0, 260.0, 88.0),
+        };
+        let by_mid = sort_by_vertical_mid(&chars);
+        let spanned = extract_spanned_table(&tbl, &by_mid);
+        assert_eq!(spanned.grid_text[0][0].as_deref(), Some("1"));
+        assert_eq!(spanned.grid_text[0][1].as_deref(), Some("A"));
+        assert_eq!(spanned.grid_text[0][2].as_deref(), Some("9"));
     }
 }

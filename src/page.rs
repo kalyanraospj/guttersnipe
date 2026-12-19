@@ -26,10 +26,11 @@ use crate::geometry::{
 };
 use crate::layout::{reading_order, Item, ItemKind};
 use crate::markdown::table_to_markdown_or_html;
-use crate::pdf::{extract_chars, extract_page_geometry, PageGeometry};
+use crate::pdf::{extract_chars_in_box, extract_page_geometry, PageGeometry};
 use crate::structure::{lines_to_markdown, BodyStyle};
 use crate::tables::{
-    extract_spanned_table, find_borderless_tables, find_tables, sort_by_vertical_mid, DetectedTable,
+    extract_spanned_table, find_booktabs_tables, find_borderless_tables, find_tables,
+    sort_by_vertical_mid, DetectedTable,
 };
 use crate::text::{
     chars_in_bbox, extract_fragments, extract_lines, extract_text, split_at_global_gutters, Char,
@@ -473,10 +474,23 @@ fn page_elements(
 /// `style` is measured over the whole page rather than per region: heading ratios
 /// are relative to the page's dominant type size, which an individual column or
 /// band cannot see.
+#[cfg(test)]
 fn page_assembled(
     chars: &[Char],
     tables: &[DetectedTable],
     figures: &[BBox],
+    style: BodyStyle,
+    plain: bool,
+    include_blocks: bool,
+) -> Vec<Assembled> {
+    page_assembled_with_geom(chars, tables, figures, None, style, plain, include_blocks)
+}
+
+fn page_assembled_with_geom(
+    chars: &[Char],
+    tables: &[DetectedTable],
+    figures: &[BBox],
+    geom: Option<&PageGeometry>,
     style: BodyStyle,
     plain: bool,
     include_blocks: bool,
@@ -568,13 +582,37 @@ fn page_assembled(
     let owning_figures: &[BBox] = if figures_swallow_page { &[] } else { figures };
 
     let mut pre_rendered: Vec<(String, BBox)> = Vec::new();
-    let unowned_frags: Vec<&Fragment> = frags
-        .iter()
-        .filter(|f| !owned_by(f, &table_boxes) && !owned_by(f, owning_figures))
-        .collect();
-    let borderless_tables = find_borderless_tables(&unowned_frags, active_upright);
     let mut all_table_boxes = table_boxes.clone();
     let mut borderless_items: Vec<(BBox, usize)> = Vec::new();
+
+    if let Some(g) = geom {
+        let booktabs_frags: Vec<&Fragment> = frags
+            .iter()
+            .filter(|f| !owned_by(f, &all_table_boxes) && !owned_by(f, owning_figures))
+            .collect();
+        let booktabs_tables =
+            find_booktabs_tables(g, &booktabs_frags, active_upright, &all_table_boxes);
+        for bt in &booktabs_tables {
+            let sorted = by_mid.get_or_insert_with(|| sort_by_vertical_mid(active_upright));
+            let spanned = extract_spanned_table(bt, sorted);
+            let md = table_to_markdown_or_html(&spanned);
+            if !md.trim().is_empty() {
+                let idx = rendered.len();
+                let content_len: usize = spanned.cells.iter().map(|c| c.text.chars().count()).sum();
+                let blk = include_blocks
+                    .then(|| Box::new(make_table_block(bt.bbox, md.clone(), &spanned)));
+                rendered.push(Some((md, blk, content_len)));
+                all_table_boxes.push(bt.bbox);
+                borderless_items.push((bt.bbox, idx));
+            }
+        }
+    }
+
+    let unowned_frags: Vec<&Fragment> = frags
+        .iter()
+        .filter(|f| !owned_by(f, &all_table_boxes) && !owned_by(f, owning_figures))
+        .collect();
+    let borderless_tables = find_borderless_tables(&unowned_frags, active_upright);
     for bt in &borderless_tables {
         let sorted = by_mid.get_or_insert_with(|| sort_by_vertical_mid(active_upright));
         let spanned = extract_spanned_table(bt, sorted);
@@ -812,6 +850,31 @@ fn page_assembled(
     out
 }
 
+/// Maximum pixel count allowed when pre-rendering a full page bitmap for
+/// figure cropping (~64 MB RGBA). US Letter / A4 at 300 DPI are ~8.4–8.7 MP, so
+/// normal pages render at full requested DPI; giant posters/blueprints (e.g.
+/// 24×36 in at 300 DPI = 77.8 MP / 311 MB) scale down instead of spiking RSS.
+const MAX_PAGE_RENDER_PIXELS: f64 = 16_000_000.0;
+
+fn effective_render_scale(page_width: f64, page_height: f64, requested_scale: f32) -> f32 {
+    if !page_width.is_finite()
+        || !page_height.is_finite()
+        || page_width <= 0.0
+        || page_height <= 0.0
+        || !requested_scale.is_finite()
+        || requested_scale <= 0.0
+    {
+        return requested_scale.max(0.01);
+    }
+    let s = requested_scale as f64;
+    let pixels = page_width * s * page_height * s;
+    if pixels <= MAX_PAGE_RENDER_PIXELS {
+        requested_scale
+    } else {
+        (s * (MAX_PAGE_RENDER_PIXELS / pixels).sqrt()) as f32
+    }
+}
+
 /// Pixel clip rectangle covering every figure on the page, padded by a pixel so
 /// rounding cannot shave an edge. `None` when the figures already cover
 /// essentially the whole page, in which case clipping buys nothing and would only
@@ -863,7 +926,43 @@ pub(crate) fn parse_page_local(
     let text = page
         .text()
         .map_err(|e| anyhow::anyhow!("text page: {e:?}"))?;
-    let chars = extract_chars(&text, page_height);
+    let is_rotated = page.rotation().ok().is_some_and(|r| {
+        matches!(
+            r,
+            PdfPageRenderRotation::Degrees90
+                | PdfPageRenderRotation::Degrees180
+                | PdfPageRenderRotation::Degrees270
+        )
+    });
+    // For rotated pages, `page.boundaries().crop()` returns unrotated PDF user
+    // space while `loose_bounds()` returns rotated display coordinates matching
+    // `(page_width, page_height)`. Use the display-space box when rotated.
+    let visible_box = if is_rotated {
+        (page_width.is_finite() && page_width > 0.0 && page_height.is_finite() && page_height > 0.0)
+            .then_some((0.0, 0.0, page_width, page_height))
+    } else {
+        page.boundaries()
+            .crop()
+            .or_else(|_| page.boundaries().media())
+            .ok()
+            .map(|b| {
+                let r = b.bounds;
+                (
+                    r.left().value as f64,
+                    r.bottom().value as f64,
+                    r.right().value as f64,
+                    r.top().value as f64,
+                )
+            })
+            .or_else(|| {
+                (page_width.is_finite()
+                    && page_width > 0.0
+                    && page_height.is_finite()
+                    && page_height > 0.0)
+                    .then_some((0.0, 0.0, page_width, page_height))
+            })
+    };
+    let chars = extract_chars_in_box(&text, page_height, visible_box);
     let style = BodyStyle::from_page(&chars, page_height);
 
     let plain = opts.plain || plain_output();
@@ -875,7 +974,8 @@ pub(crate) fn parse_page_local(
     // Pre-render the full page once at DPI, so each figure is a crop of it
     // (matches pdfplumber's render-then-crop). Lazily rendered on first figure.
     let mut page_bitmap: Option<DynamicImage> = None;
-    let scale = opts.resolution as f32 / crate::pdf::PDF_POINTS_PER_INCH as f32;
+    let requested_scale = opts.resolution as f32 / crate::pdf::PDF_POINTS_PER_INCH as f32;
+    let scale = effective_render_scale(page_width, page_height, requested_scale);
 
     let mut elements: Vec<String> = Vec::new();
     let mut doc_blocks: Vec<DocumentBlock> = Vec::new();
@@ -885,7 +985,15 @@ pub(crate) fn parse_page_local(
     let mut local_text_len = 0usize;
     let mut pending: Vec<PendingSummary> = Vec::new();
 
-    for element in page_assembled(&chars, &tables, &figures, style, plain, opts.include_blocks) {
+    for element in page_assembled_with_geom(
+        &chars,
+        &tables,
+        &figures,
+        Some(&geom),
+        style,
+        plain,
+        opts.include_blocks,
+    ) {
         match element {
             Assembled::Text(text, mut sub_blocks) => {
                 local_text_len += text.chars().count();
