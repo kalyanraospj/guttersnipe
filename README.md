@@ -1,6 +1,9 @@
 # guttersnipe
 
 [![CI & Wheels](https://github.com/kalyanraospj/guttersnipe/actions/workflows/ci-wheels.yml/badge.svg)](https://github.com/kalyanraospj/guttersnipe/actions/workflows/ci-wheels.yml)
+[![PyPI](https://img.shields.io/pypi/v/guttersnipe.svg)](https://pypi.org/project/guttersnipe/)
+[![crates.io](https://img.shields.io/crates/v/guttersnipe.svg)](https://crates.io/crates/guttersnipe)
+[![docs.rs](https://img.shields.io/docsrs/guttersnipe)](https://docs.rs/guttersnipe/latest/guttersnipe/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Rust 1.88+](https://img.shields.io/badge/rust-1.88%2B-orange.svg)](Cargo.toml)
 [![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-3776ab.svg)](pyproject.toml)
@@ -9,7 +12,7 @@ A high-speed, layout-aware **PDF to Markdown, structured JSON, and RAG-chunk** p
 
 `guttersnipe` recovers document structure instead of dumping raw text: multi-column reading order, arbitrary-angle rotated text (`0°–360°`), ruled and borderless tables (including `colspan`/`rowspan` HTML & JSON output), headings, nested lists, hyphen-rejoined paragraphs, cropped PNG figures, bounding boxes, and semantic RAG chunks — all **100% offline and byte-deterministic** by default, with optional OpenAI-compatible vision LLM fallback for scanned pages and figure summaries.
 
-[Why `guttersnipe`?](#why-guttersnipe) · [Benchmarks](#benchmarks) · [Installation](#installation) · [Quick Start](#quick-start) · [CLI Reference](#cli-reference) · [Python API](#python-api) · [Vision LLM Fallback](#optional-vision-llm-fallback) · [Architecture](#architecture) · [PyPI Release](#releasing-to-pypi-pip)
+[Docs](https://kalyanraospj.github.io/guttersnipe/) · [`llms.txt`](llms.txt) · [Why `guttersnipe`?](#why-guttersnipe) · [Benchmarks](#benchmarks) · [Installation](#installation) · [Quick Start](#quick-start) · [CLI Reference](#cli-reference) · [Python API](#python-api) · [Vision LLM Fallback](#optional-vision-llm-fallback) · [Architecture](#architecture)
 
 ---
 
@@ -123,13 +126,11 @@ See [benchmark/README.md](benchmark/README.md) for Tier B public datasets (`open
 
 ### Python (`pip`)
 
-Once published to PyPI from a `v*` release tag (see [Releasing to PyPI](#releasing-to-pypi-pip)):
-
 ```bash
 pip install guttersnipe
 ```
 
-Prebuilt `abi3` wheels (`Python >= 3.9`) bundle the worker binary and cover:
+Published on [PyPI](https://pypi.org/project/guttersnipe/) with prebuilt `abi3` wheels (`Python >= 3.9`) bundling the worker binary for:
 - **Linux `x86_64`** (`manylinux_2_28`, embeds `libpdfium.so` — zero runtime dependencies)
 - **Linux `aarch64`** (`manylinux_2_28`, pulls `pypdfium2` automatically)
 - **macOS `arm64` & `x86_64`** (pulls `pypdfium2` automatically)
@@ -146,7 +147,14 @@ pip install target/wheels/guttersnipe-*.whl
 
 ### Rust CLI & Library
 
-Requires **Rust 1.88+** and a C compiler (`cc`/`gcc`):
+Install directly from [crates.io](https://crates.io/crates/guttersnipe) (API docs on [docs.rs](https://docs.rs/guttersnipe/latest/guttersnipe/)):
+
+```bash
+cargo install guttersnipe   # CLI binary
+cargo add guttersnipe       # library dependency
+```
+
+Or build from source (requires **Rust 1.88+** and a C compiler `cc`/`gcc`):
 
 ```bash
 git clone https://github.com/kalyanraospj/guttersnipe.git
@@ -392,10 +400,10 @@ Cargo features:
    - **Owner**: `kalyanraospj`
    - **Repository name**: `guttersnipe`
    - **Workflow name**: `ci-wheels.yml`
-2. **Tag and push a release matching `pyproject.toml` (`version = "0.1.0"`)**:
+2. **Tag and push a release matching `Cargo.toml` and `pyproject.toml` (e.g., `version = "0.1.2"`)**:
    ```bash
-   git tag v0.1.0
-   git push origin v0.1.0
+   git tag v0.1.2
+   git push origin v0.1.2
    ```
 
 For manual local publishing (requires a PyPI API token):
