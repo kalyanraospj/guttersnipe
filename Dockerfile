@@ -38,7 +38,7 @@ RUN cargo build --release --bin guttersnipe \
     && cp target/release/guttersnipe python/guttersnipe/bin/guttersnipe \
     && maturin build --release -i /opt/python/cp312-cp312/bin/python3 --out /wheel
 
-FROM python:3.12-slim
+FROM python:3.15-slim
 COPY --from=builder /wheel /wheel
 RUN pip install --no-cache-dir /wheel/guttersnipe-*.whl
 WORKDIR /data
