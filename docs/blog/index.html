@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Blog — guttersnipe</title>
+  <meta name="description" content="Engineering notes, benchmarks, and release announcements for guttersnipe — the fast Rust and Python PDF to Markdown and RAG parser." />
+  <link rel="canonical" href="https://kalyanraospj.github.io/guttersnipe/blog/" />
+  <style>
+    :root {
+      --bg: #f7f8fa;
+      --surface: #ffffff;
+      --border: #dfe3eb;
+      --text: #151a24;
+      --muted: #4b5565;
+      --accent: #1d4ed8;
+      --sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0d1117;
+        --surface: #151b23;
+        --border: #2a3441;
+        --text: #eef2f6;
+        --muted: #aeb8c4;
+        --accent: #60a5fa;
+      }
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: var(--sans); background: var(--bg); color: var(--text); line-height: 1.6; }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .wrap { max-width: 780px; margin: 0 auto; padding: 36px 20px 64px; }
+    .top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px; font-size: 14px; }
+    .brand { font-weight: 800; color: var(--text); }
+    h1 { margin: 0 0 8px; font-size: 2rem; letter-spacing: -0.025em; }
+    .sub { margin: 0 0 28px; color: var(--muted); }
+    .post {
+      display: block;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 22px 24px;
+      color: inherit;
+    }
+    .post:hover { border-color: var(--accent); text-decoration: none; }
+    .meta { font-size: 12.5px; color: var(--muted); margin-bottom: 6px; font-weight: 600; }
+    .post h2 { margin: 0 0 8px; font-size: 1.32rem; letter-spacing: -0.015em; }
+    .post p { margin: 0; color: var(--muted); font-size: 15px; }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <div class="top">
+      <a class="brand" href="../">← guttersnipe</a>
+      <div>
+        <a href="https://github.com/kalyanraospj/guttersnipe">GitHub</a> ·
+        <a href="https://pypi.org/project/guttersnipe/">PyPI</a> ·
+        <a href="https://crates.io/crates/guttersnipe">crates.io</a>
+      </div>
+    </div>
+    <h1>Blog</h1>
+    <p class="sub">Engineering notes, reproducible benchmarks, and release updates.</p>
+    <a class="post" href="why-parsing-a-pdf-shouldnt-require-a-gpu.html">
+      <div class="meta">December 19, 2026 · 5 min read · Release v0.1.2</div>
+      <h2>Why Parsing a PDF Shouldn’t Require a GPU</h2>
+      <p>How guttersnipe trades gigabytes of ML dependencies for geometric clarity — recovering multi-column layouts, rotated text, and complex tables at 31,000+ pages per second.</p>
+    </a>
+  </main>
+</body>
+</html>

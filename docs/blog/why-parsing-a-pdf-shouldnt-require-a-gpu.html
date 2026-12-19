@@ -1,0 +1,456 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Why Parsing a PDF Shouldn’t Require a GPU — guttersnipe</title>
+  <meta name="description" content="Introducing guttersnipe: an offline, byte-deterministic Rust and Python PDF to Markdown, JSON, and RAG-chunk parser built on PDFium. 10,000 pages in 0.314 seconds with zero ML dependencies." />
+  <link rel="canonical" href="https://kalyanraospj.github.io/guttersnipe/blog/why-parsing-a-pdf-shouldnt-require-a-gpu.html" />
+  <meta property="og:type" content="article" />
+  <meta property="og:title" content="Why Parsing a PDF Shouldn’t Require a GPU" />
+  <meta property="og:description" content="How guttersnipe trades gigabytes of ML dependencies for geometric clarity — recovering multi-column layouts, rotated text, and complex tables at 31,000+ pages per second." />
+  <meta property="og:url" content="https://kalyanraospj.github.io/guttersnipe/blog/why-parsing-a-pdf-shouldnt-require-a-gpu.html" />
+  <meta property="article:published_time" content="2026-12-19" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Why Parsing a PDF Shouldn’t Require a GPU — guttersnipe" />
+  <meta name="twitter:description" content="Deterministic Rust + Python PDF parser on PDFium: 10,000 pages in 0.314s, zero ML runtime overhead." />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "TechArticle",
+    "headline": "Why Parsing a PDF Shouldn't Require a GPU",
+    "description": "Introducing guttersnipe: an offline, byte-deterministic Rust and Python PDF to Markdown, JSON, and RAG-chunk parser built on PDFium.",
+    "datePublished": "2026-12-19",
+    "dateModified": "2026-12-19",
+    "author": {
+      "@type": "Person",
+      "name": "kalyanraospj",
+      "url": "https://github.com/kalyanraospj"
+    },
+    "mainEntityOfPage": {
+      "@type": "WebPage",
+      "@id": "https://kalyanraospj.github.io/guttersnipe/blog/why-parsing-a-pdf-shouldnt-require-a-gpu.html"
+    },
+    "about": {
+      "@type": "SoftwareSourceCode",
+      "name": "guttersnipe",
+      "codeRepository": "https://github.com/kalyanraospj/guttersnipe",
+      "programmingLanguage": ["Rust", "Python"]
+    },
+    "keywords": "pdf to markdown, pymupdf4llm alternative, pdfplumber alternative, rust pdf parser, rag chunking, pdfium"
+  }
+  </script>
+  <style>
+    :root {
+      --bg: #ffffff;
+      --surface: #f6f7f9;
+      --border: #e2e6ed;
+      --text: #161b26;
+      --muted: #4b5565;
+      --subtle: #667085;
+      --accent: #1d4ed8;
+      --code-bg: #111827;
+      --code-text: #f3f4f6;
+      --inline-bg: #f1f3f7;
+      --sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0d1117;
+        --surface: #151b23;
+        --border: #2a3441;
+        --text: #eef2f6;
+        --muted: #b0bac5;
+        --subtle: #8b949e;
+        --accent: #60a5fa;
+        --code-bg: #090d12;
+        --inline-bg: #1b2430;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 17px;
+      line-height: 1.72;
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    nav {
+      border-bottom: 1px solid var(--border);
+      background: var(--bg);
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+    .nav-inner {
+      max-width: 780px;
+      margin: 0 auto;
+      padding: 14px 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      font-size: 14px;
+    }
+    .brand { font-weight: 800; color: var(--text); letter-spacing: -0.02em; }
+    .nav-links { display: flex; gap: 16px; color: var(--muted); }
+    article {
+      max-width: 760px;
+      margin: 0 auto;
+      padding: 46px 20px 80px;
+    }
+    .eyebrow {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 10px;
+    }
+    h1 {
+      margin: 0;
+      font-size: clamp(2rem, 4.5vw, 2.75rem);
+      line-height: 1.15;
+      letter-spacing: -0.03em;
+    }
+    .subtitle {
+      font-size: 1.2rem;
+      line-height: 1.5;
+      color: var(--muted);
+      margin: 14px 0 18px;
+    }
+    .byline {
+      font-size: 13.5px;
+      color: var(--subtle);
+      padding-bottom: 24px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 30px;
+    }
+    h2 {
+      font-size: 1.55rem;
+      line-height: 1.25;
+      letter-spacing: -0.02em;
+      margin: 44px 0 12px;
+    }
+    h3 {
+      font-size: 1.12rem;
+      margin: 26px 0 8px;
+    }
+    p { margin: 0 0 18px; color: var(--text); }
+    ul, ol { margin: 0 0 20px; padding-left: 22px; }
+    li { margin-bottom: 8px; }
+    code {
+      font-family: var(--mono);
+      font-size: 0.86em;
+      background: var(--inline-bg);
+      padding: 0.14em 0.38em;
+      border-radius: 5px;
+      border: 1px solid var(--border);
+    }
+    pre {
+      background: var(--code-bg);
+      color: var(--code-text);
+      padding: 18px 20px;
+      border-radius: 10px;
+      overflow-x: auto;
+      font: 13.5px/1.55 var(--mono);
+      margin: 12px 0 22px;
+      border: 1px solid var(--border);
+    }
+    pre code {
+      background: transparent;
+      border: none;
+      padding: 0;
+      color: inherit;
+      font-size: inherit;
+    }
+    .callout {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--accent);
+      border-radius: 8px;
+      padding: 16px 20px;
+      margin: 24px 0;
+      font-size: 15.5px;
+      color: var(--muted);
+    }
+    .callout strong { color: var(--text); }
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      margin: 18px 0 24px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+      text-align: left;
+    }
+    th, td {
+      padding: 10px 13px;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    th {
+      background: var(--surface);
+      color: var(--muted);
+      font-size: 11.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    tr:last-child td { border-bottom: none; }
+    .num { text-align: right; font-variant-numeric: tabular-nums; }
+    .cta-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 22px 24px;
+      margin-top: 34px;
+    }
+    .cta-box ul { margin-bottom: 0; }
+    footer {
+      max-width: 760px;
+      margin: 0 auto;
+      padding: 22px 20px 44px;
+      border-top: 1px solid var(--border);
+      color: var(--subtle);
+      font-size: 13.5px;
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+  </style>
+</head>
+<body>
+  <nav>
+    <div class="nav-inner">
+      <a class="brand" href="../">guttersnipe</a>
+      <div class="nav-links">
+        <a href="./">Blog</a>
+        <a href="https://github.com/kalyanraospj/guttersnipe">GitHub</a>
+        <a href="https://pypi.org/project/guttersnipe/">PyPI</a>
+        <a href="https://crates.io/crates/guttersnipe">crates.io</a>
+      </div>
+    </div>
+  </nav>
+
+  <article>
+    <div class="eyebrow">Engineering · Release v0.1.2</div>
+    <h1>Why Parsing a PDF Shouldn’t Require a GPU</h1>
+    <p class="subtitle">
+      Introducing <strong>guttersnipe</strong> — an offline, byte-deterministic PDF to Markdown,
+      structured JSON, and RAG-chunk parser written in Rust on top of PDFium, with native Python bindings.
+    </p>
+    <div class="byline">By <strong>kalyanraospj</strong> · December 19, 2026 · 5 min read</div>
+
+    <p>
+      PDF was invented to solve one problem extraordinarily well: make a document look the same on every
+      screen and every printer.
+    </p>
+    <p>
+      In doing that, it quietly forgot one of the most important things a modern application needs —
+      <em>meaning</em>. Inside a PDF, there are no paragraphs, no headings, no tables, and no reliable
+      reading order. There are only instructions to draw characters and lines at exact <code>(x, y)</code> coordinates.
+    </p>
+    <p>For thirty years, developers have lived with an uncomfortable compromise when trying to recover that meaning:</p>
+    <ul>
+      <li><strong>Fast text dumpers</strong> (<code>pypdf</code>, <code>pypdfium2</code>, <code>PyMuPDF</code>, <code>pdfminer.six</code>) are quick and lightweight, but flatten documents into raw character streams — dropping headings, mangling tables, and interleaving multi-column papers.</li>
+      <li><strong>ML and vision pipelines</strong> recover layout impressively well, yet pull gigabytes of PyTorch or ONNX dependencies, burn GPU cycles, and slow batch ingestion to a crawl.</li>
+      <li><strong>Pure-Python table parsers</strong> (<code>pdfplumber</code>) handle ruled grids nicely, but struggle with borderless tables and can climb past <strong>5 GB of RAM</strong> on a single 10,000-page document.</li>
+    </ul>
+    <p>
+      We built <strong>guttersnipe</strong> to fill the quiet middle ground most engineering teams actually live in:
+      <strong>native speed, structured output, zero ML runtime overhead, and complete determinism.</strong>
+    </p>
+
+    <h2>The Core Insight: Most Digital PDFs Already Tell the Truth</h2>
+    <p>
+      When you zoom into a financial filing, a biomedical study, or an enterprise report, the structure isn’t hidden
+      inside a neural mystery — it’s encoded right in the geometry. Font sizes separate titles from body copy.
+      Line spacing reveals paragraph boundaries. Vertical gutters divide columns. Thin vector strokes form table
+      cells. Whitespace alignment implies borderless columns.
+    </p>
+    <p>
+      Instead of asking a vision model to squint at a rasterized image of text that already exists as exact coordinates,
+      <code>guttersnipe</code> starts from PDFium’s character boxes and vector paths and runs a single, deterministic Rust pipeline:
+    </p>
+    <pre><code>pdf → text → layout (XY-cut) ─┬─► structure → lists → inline ──┐
+                              └─► tables ──────────► markdown ──┴─► page → parser</code></pre>
+    <p>
+      No PyTorch. No ONNX. No network calls. Same input bytes, same output bytes — every single time.
+    </p>
+    <p>
+      And when geometry genuinely <em>cannot</em> help — scanned pages or complex embedded diagrams — <code>guttersnipe</code>
+      offers an optional, provider-neutral OpenAI-compatible Vision LLM fallback (OpenAI, Gemini, Ollama, vLLM).
+      You pay for tokens only on the pages that need them, and figure summaries are cached locally by SHA-256 content hash.
+    </p>
+
+    <h2>Designed to Feel Effortless</h2>
+    <p>
+      <code>guttersnipe</code> ships as a <strong>Python package</strong>, a <strong>Rust crate</strong>, and a
+      <strong>standalone CLI</strong> — all backed by the same native engine.
+    </p>
+
+    <h3>Python (<code>pip</code>)</h3>
+    <pre><code>pip install guttersnipe</code></pre>
+    <pre><code>import json
+import guttersnipe
+
+# Parse to Markdown, per-page dict, bounding-box blocks, and RAG chunks
+result = guttersnipe.parse("paper.pdf", output_dir="out/", workers=4)
+print(result.markdown[:500])
+
+# Semantic RAG chunks (tables stay intact; section heading_path propagates)
+chunks = result.chunks(max_tokens=384, overlap=0)
+doc_json = json.loads(result.to_json(max_tokens=384))
+
+# Zero-disk in-memory parsing for APIs and serverless workloads
+with open("paper.pdf", "rb") as f:
+    mem = guttersnipe.parse_bytes(f.read(), name="paper.pdf", write_files=False)
+
+# Batch parse multiple documents with a shared worker pool
+batch = guttersnipe.parse_batch(["a.pdf", "b.pdf"], workers=4, plain=True, write_files=False)</code></pre>
+    <p>
+      Prebuilt <code>abi3</code> wheels (<code>Python &gt;= 3.9</code>) cover <strong>Linux</strong> (<code>x86_64</code> &amp; <code>aarch64</code>),
+      <strong>macOS</strong> (<code>arm64</code> &amp; <code>x86_64</code>), and <strong>Windows</strong> (<code>x64</code>).
+      On Linux <code>x86_64</code>, <code>libpdfium.so</code> is embedded directly inside the worker binary with zero runtime dependencies.
+    </p>
+
+    <h3>Rust &amp; CLI</h3>
+    <pre><code>cargo install guttersnipe   # CLI binary
+cargo add guttersnipe       # Library crate</code></pre>
+    <pre><code># Recover Markdown and cropped PNG figures offline
+guttersnipe -i paper.pdf --output-dir out/ --no-llm
+
+# Emit structured JSON with [x0, top, x1, bottom] bounding boxes and RAG chunks
+guttersnipe -i paper.pdf --output-dir out/ --format json --max-chunk-tokens 384 --no-llm</code></pre>
+
+    <h2>Proof Over Promises: Reproducible Benchmarks</h2>
+    <p>
+      Every number below comes directly from <code>benchmark/runner.py</code> running in isolated subprocesses with
+      <code>--no-llm</code> on Apple Silicon ARM64 (10 CPUs, Python <code>3.12.13</code>, 3 measured runs + 1 warmup;
+      1 run on the 10,000-page stress PDF).
+    </p>
+
+    <h3>10,000 Pages, Measured</h3>
+    <p>
+      On a 10,000-page PDF containing <strong>10,000 headings and 3,333 tables</strong>, <code>guttersnipe -w 4</code>
+      completes in <strong>0.314 seconds</strong> — faster than single-process raw <code>pypdfium2</code>,
+      <strong>150.9× faster</strong> and <strong>32.4× lighter on memory</strong> than <code>pdfplumber</code>,
+      while <code>PyMuPDF4LLM</code> times out past 300 seconds.
+    </p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Engine</th>
+            <th class="num">10k Wall (s)</th>
+            <th class="num">Pages / s</th>
+            <th class="num">Peak RSS (MB)</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>guttersnipe (CLI, -w 4)</strong></td><td class="num"><strong>0.314</strong></td><td class="num"><strong>31,838.8</strong></td><td class="num">157.5</td><td>OK</td></tr>
+          <tr><td><strong>guttersnipe (Python PyO3, w=4)</strong></td><td class="num"><strong>0.388</strong></td><td class="num"><strong>25,745.3</strong></td><td class="num">204.9</td><td>OK</td></tr>
+          <tr><td><strong>guttersnipe (CLI, -w 1)</strong></td><td class="num">0.875</td><td class="num">11,427.7</td><td class="num"><strong>56.7</strong></td><td>OK</td></tr>
+          <tr><td>pypdfium2 (raw text only)</td><td class="num">0.619</td><td class="num">16,145.2</td><td class="num">72.2</td><td>OK</td></tr>
+          <tr><td>PyMuPDF (raw text only)</td><td class="num">3.131</td><td class="num">3,193.6</td><td class="num">79.1</td><td>OK</td></tr>
+          <tr><td>pypdf (raw text only)</td><td class="num">3.962</td><td class="num">2,524.0</td><td class="num">123.3</td><td>OK</td></tr>
+          <tr><td>pdfminer.six (raw text only)</td><td class="num">14.148</td><td class="num">706.8</td><td class="num">76.8</td><td>OK</td></tr>
+          <tr><td>pdfplumber (text + lines tables)</td><td class="num">47.391</td><td class="num">211.0</td><td class="num">5,109.8</td><td>OK</td></tr>
+          <tr><td>PyMuPDF4LLM (Markdown)</td><td class="num">&gt;300.0</td><td class="num">0.0</td><td class="num">494.7</td><td>TIMEOUT</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>Structure, Tables &amp; Rotated Text (Tier A — 12 Deterministic PDFs)</h3>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Engine</th>
+            <th class="num">Text Sim</th>
+            <th class="num">2-Col NID</th>
+            <th class="num">3-Col NID</th>
+            <th class="num">Ruled TEDS</th>
+            <th class="num">Borderless</th>
+            <th class="num">MHS</th>
+            <th class="num">List F1</th>
+            <th class="num">0°–315°</th>
+            <th class="num">Determ.</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>guttersnipe (-w 4 / PyO3)</strong></td>
+            <td class="num">98.9%</td><td class="num"><strong>100.0%</strong></td><td class="num"><strong>92.2%</strong></td>
+            <td class="num"><strong>100.0%</strong></td><td class="num"><strong>100.0%</strong></td><td class="num"><strong>94.4%</strong></td>
+            <td class="num"><strong>100.0%</strong></td><td class="num"><strong>100.0%</strong></td><td class="num"><strong>100%</strong></td>
+          </tr>
+          <tr>
+            <td>PyMuPDF4LLM</td>
+            <td class="num">85.3%</td><td class="num">100.0%</td><td class="num">92.2%</td>
+            <td class="num">89.2%</td><td class="num">94.7%</td><td class="num">67.1%</td>
+            <td class="num">100.0%</td><td class="num">65.0%</td><td class="num">75%</td>
+          </tr>
+          <tr>
+            <td>pdfplumber</td>
+            <td class="num">84.5%</td><td class="num">73.3%</td><td class="num">45.5%</td>
+            <td class="num">100.0%</td><td class="num">0.0%</td><td class="num">N/A</td>
+            <td class="num">N/A</td><td class="num">49.1%</td><td class="num">100%</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p>
+      Across our 8-document multi-domain suite (ML papers, biomedical studies, 10-Q filings, fund factsheets, clinical lab panels,
+      trial reports, invoices, and retail summaries), <code>guttersnipe</code> hits <strong>99.5% text similarity</strong>,
+      <strong>99.5% reading-order NID</strong>, <strong>100.0% ruled table TEDS</strong>, <strong>97.4% heading MHS</strong>,
+      and <strong>100.0% list F1</strong> — deterministically on every run.
+    </p>
+
+    <h2>Engineered for Safety &amp; Predictability</h2>
+    <ul>
+      <li><strong>Zero <code>unsafe</code> Rust:</strong> Enforced at the crate level via <code>unsafe_code = "deny"</code>.</li>
+      <li><strong>Safe process isolation:</strong> PDFium is not thread-safe, so parallelism runs across worker subprocesses communicating via newline-delimited JSON with atomic temp-file writes and strict acknowledgement checks.</li>
+      <li><strong>Defensive limits:</strong> Nested Form XObject recursion is capped (<code>MAX_FORM_DEPTH = 32</code>), non-finite and inverted spans are filtered safely, and <code>write_files=false</code> guarantees zero stray PNGs or directories on disk.</li>
+      <li><strong>Secret hygiene:</strong> LLM API keys live in <code>Authorization</code> headers (never URLs), cross-origin redirects are blocked, <code>LlmConfig::Debug</code> redacts keys, and error messages scrub <code>AIza…</code>, <code>sk-…</code>, <code>Bearer …</code>, and <code>key=</code> patterns.</li>
+      <li><strong>CI verified across every target:</strong> Linux, macOS, and Windows wheels, MSRV <code>1.88</code>, <code>rustsec/audit-check</code>, <code>docker build</code>, 226 Rust unit tests, and Python API integration tests.</li>
+    </ul>
+
+    <h2>Where It Falls Short Today (Honest Trade-Offs)</h2>
+    <div class="callout">
+      <strong>No benchmark is trustworthy if it hides the misses.</strong> Known gaps in <code>v0.1.2</code>:
+      <ul style="margin-top:10px;margin-bottom:0;">
+        <li><strong>Pure-vector charts with heavy text:</strong> Our callout veto avoids cropping prose boxes as images, skipping a pure-vector bar chart in Tier A’s <code>08_vector_and_raster_figures</code> (<code>Fig Acc: 50.0%</code> vs <code>100.0%</code> for <code>PyMuPDF4LLM</code>; <code>100.0%</code> on <code>tier_domains</code>).</li>
+        <li><strong>Bold run-in recall:</strong> Currently scores <code>0.0%</code> on Tier A’s synthetic <code>01_single_col_structure</code> vs <code>100.0%</code> for <code>PyMuPDF4LLM</code>.</li>
+        <li><strong>Scanned PDFs without an LLM:</strong> No bundled Tesseract OCR — image-only pages emit a clean placeholder offline until an OpenAI-compatible Vision endpoint is configured.</li>
+      </ul>
+    </div>
+
+    <div class="cta-box">
+      <h3 style="margin-top:0;">Try It, Break It, Shape What’s Next</h3>
+      <p style="margin-bottom:10px;"><code>guttersnipe</code> is MIT-licensed and available today on every major channel:</p>
+      <ul>
+        <li><strong>GitHub:</strong> <a href="https://github.com/kalyanraospj/guttersnipe">github.com/kalyanraospj/guttersnipe</a></li>
+        <li><strong>Docs &amp; <code>llms.txt</code>:</strong> <a href="https://kalyanraospj.github.io/guttersnipe/">kalyanraospj.github.io/guttersnipe</a> · <a href="../llms.txt">llms.txt</a></li>
+        <li><strong>Python (<code>pip</code>):</strong> <a href="https://pypi.org/project/guttersnipe/">pypi.org/project/guttersnipe</a></li>
+        <li><strong>Rust (<code>cargo</code>):</strong> <a href="https://crates.io/crates/guttersnipe">crates.io/crates/guttersnipe</a> · <a href="https://docs.rs/guttersnipe/latest/guttersnipe/">docs.rs</a></li>
+      </ul>
+    </div>
+  </article>
+
+  <footer>
+    <span>guttersnipe · MIT License · Zero <code>unsafe</code> Rust</span>
+    <span><a href="../">Home</a> · <a href="./">Blog</a> · <a href="../llms.txt">llms.txt</a></span>
+  </footer>
+</body>
+</html>
