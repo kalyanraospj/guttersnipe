@@ -19,7 +19,6 @@
 
 <p>
   <a href="https://kalyanraospj.github.io/guttersnipe/"><strong>Docs</strong></a> ·
-  <a href="https://kalyanraospj.github.io/guttersnipe/blog/"><strong>Engineering Blog</strong></a> ·
   <a href="#quick-start"><strong>Quick Start</strong></a> ·
   <a href="#benchmarks"><strong>Benchmarks</strong></a> ·
   <a href="#architecture"><strong>Architecture</strong></a> ·
