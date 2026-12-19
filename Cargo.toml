@@ -18,6 +18,8 @@ categories = ["text-processing", "command-line-utilities", "parser-implementatio
 #   cargo package --list && cargo publish --dry-run
 exclude = [
     "/benchmark",
+    "/docs",
+    "/llms.txt",
     "/python",
     "/.github",
     "/pyproject.toml",

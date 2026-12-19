@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>guttersnipe — Fast Rust &amp; Python PDF to Markdown, JSON &amp; RAG Parser</title>
+  <meta name="description" content="guttersnipe is a high-speed, layout-aware PDF to Markdown, structured JSON, and RAG-chunk parser written in Rust on PDFium with Python PyO3 bindings. Multi-column reading order, rotated text, ruled and borderless tables — 10,000 pages in 0.314s, 100% offline and deterministic." />
+  <link rel="canonical" href="https://kalyanraospj.github.io/guttersnipe/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="guttersnipe — Fast Rust &amp; Python PDF to Markdown &amp; RAG Parser" />
+  <meta property="og:description" content="Layout-aware PDF parsing on PDFium: multi-column XY-cut, arbitrary-angle rotated text, ruled/borderless tables, bounding-box JSON, and RAG chunks. 10,000 pages in 0.314s." />
+  <meta property="og:url" content="https://kalyanraospj.github.io/guttersnipe/" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="guttersnipe — Fast PDF to Markdown &amp; RAG Parser (Rust + Python)" />
+  <meta name="twitter:description" content="PyMuPDF4LLM &amp; pdfplumber alternative with zero ML bloat: 10,000 pages in 0.314s, byte-deterministic, pip install guttersnipe." />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareSourceCode",
+    "name": "guttersnipe",
+    "description": "High-speed, layout-aware PDF to Markdown, structured JSON, and RAG-chunk parser written in Rust on PDFium with Python PyO3 bindings.",
+    "codeRepository": "https://github.com/kalyanraospj/guttersnipe",
+    "url": "https://kalyanraospj.github.io/guttersnipe/",
+    "license": "https://opensource.org/licenses/MIT",
+    "programmingLanguage": ["Rust", "Python"],
+    "softwareVersion": "0.1.2",
+    "runtimePlatform": ["Linux", "macOS", "Windows"],
+    "keywords": "pdf, pdf to markdown, rag chunking, table extraction, pdfium, rust, python, pymupdf4llm alternative, pdfplumber alternative"
+  }
+  </script>
+  <style>
+    :root {
+      --bg: #f7f8fa;
+      --surface: #ffffff;
+      --surface-alt: #f0f2f6;
+      --border: #dfe3eb;
+      --text: #151a24;
+      --muted: #4b5565;
+      --accent: #1d4ed8;
+      --accent-dark: #1e40af;
+      --ok: #15803d;
+      --code-bg: #111827;
+      --code-text: #f3f4f6;
+      --sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0d1117;
+        --surface: #151b23;
+        --surface-alt: #1b2430;
+        --border: #2a3441;
+        --text: #eef2f6;
+        --muted: #aeb8c4;
+        --accent: #60a5fa;
+        --accent-dark: #93c5fd;
+        --ok: #86efac;
+        --code-bg: #090d12;
+      }
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: var(--sans); background: var(--bg); color: var(--text); line-height: 1.6; }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .wrap { max-width: 980px; margin: 0 auto; padding: 36px 20px 64px; }
+    .hero { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 34px 32px; }
+    .pill { display: inline-block; font: 700 12px/1 var(--sans); letter-spacing: 0.05em; text-transform: uppercase; color: var(--accent); background: var(--surface-alt); border: 1px solid var(--border); padding: 6px 11px; border-radius: 999px; margin-bottom: 14px; }
+    h1 { margin: 0; font-size: clamp(2rem, 4vw, 2.8rem); letter-spacing: -0.03em; line-height: 1.1; }
+    .lead { font-size: 1.08rem; color: var(--muted); max-width: 66ch; margin: 14px 0 22px; }
+    .cta-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    .btn { display: inline-flex; align-items: center; padding: 10px 16px; border-radius: 8px; font-weight: 600; font-size: 14px; border: 1px solid var(--border); background: var(--surface-alt); color: var(--text); }
+    .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    @media (prefers-color-scheme: dark) { .btn-primary { color: #0d1117; } }
+    .btn:hover { opacity: 0.92; text-decoration: none; }
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-top: 22px; }
+    .stat { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 16px 18px; }
+    .stat-num { font-size: 1.7rem; font-weight: 800; letter-spacing: -0.02em; color: var(--accent); }
+    .stat-label { font-size: 13px; color: var(--muted); margin-top: 2px; }
+    section { margin-top: 34px; }
+    h2 { font-size: 1.38rem; letter-spacing: -0.015em; margin: 0 0 12px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 18px 20px; }
+    .card h3 { margin: 0 0 6px; font-size: 1rem; }
+    .card p { margin: 0; font-size: 14px; color: var(--muted); }
+    pre { background: var(--code-bg); color: var(--code-text); padding: 16px 18px; border-radius: 10px; overflow-x: auto; font: 13px/1.55 var(--mono); margin: 10px 0 0; border: 1px solid var(--border); }
+    code { font-family: var(--mono); font-size: 0.9em; }
+    .table-wrap { overflow-x: auto; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; text-align: left; }
+    th, td { padding: 11px 14px; border-bottom: 1px solid var(--border); }
+    th { background: var(--surface-alt); font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+    tr:last-child td { border-bottom: none; }
+    .num { text-align: right; font-variant-numeric: tabular-nums; }
+    footer { margin-top: 44px; padding-top: 18px; border-top: 1px solid var(--border); color: var(--muted); font-size: 13px; display: flex; flex-wrap: wrap; gap: 10px 20px; justify-content: space-between; }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <header class="hero">
+      <div class="pill">v0.1.2 · MIT · Rust + Python (PyO3)</div>
+      <h1>guttersnipe</h1>
+      <p class="lead">
+        A high-speed, layout-aware <strong>PDF to Markdown, structured JSON, and RAG-chunk</strong> parser
+        written in Rust on top of PDFium. Recovers multi-column reading order, arbitrary-angle rotated text,
+        ruled and borderless tables, headings, lists, and bounding boxes — <strong>100% offline and byte-deterministic</strong>,
+        with optional OpenAI-compatible Vision LLM fallback.
+      </p>
+      <div class="cta-row">
+        <a class="btn btn-primary" href="https://github.com/kalyanraospj/guttersnipe">GitHub Repository</a>
+        <a class="btn" href="https://pypi.org/project/guttersnipe/">PyPI Package</a>
+        <a class="btn" href="https://github.com/kalyanraospj/guttersnipe/releases/tag/v0.1.2">Release v0.1.2</a>
+        <a class="btn" href="llms.txt">llms.txt</a>
+      </div>
+    </header>
+
+    <div class="stats">
+      <div class="stat"><div class="stat-num">0.314 s</div><div class="stat-label">10,000-page PDF (CLI <code>-w 4</code>)</div></div>
+      <div class="stat"><div class="stat-num">150.9×</div><div class="stat-label">Faster than <code>pdfplumber</code> at 10k pages</div></div>
+      <div class="stat"><div class="stat-num">100.0%</div><div class="stat-label">Ruled &amp; borderless TEDS (Tier A)</div></div>
+      <div class="stat"><div class="stat-num">0</div><div class="stat-label"><code>unsafe</code> Rust lines &amp; zero ML deps</div></div>
+    </div>
+
+    <section>
+      <h2>Install &amp; Quick Start</h2>
+      <div class="grid">
+        <div class="card">
+          <h3>Python (<code>pip</code>)</h3>
+          <pre><code>pip install guttersnipe
+
+python3 -c '
+import guttersnipe
+res = guttersnipe.parse("paper.pdf", workers=4)
+print(res.markdown[:400])
+chunks = res.chunks(max_tokens=384)
+'</code></pre>
+        </div>
+        <div class="card">
+          <h3>Rust CLI</h3>
+          <pre><code>git clone https://github.com/kalyanraospj/guttersnipe.git
+cd guttersnipe &amp;&amp; cargo build --release
+
+# Markdown + PNG figures
+./target/release/guttersnipe -i paper.pdf -o out/ --no-llm
+
+# Structured JSON + RAG chunks
+./target/release/guttersnipe -i paper.pdf --format json --no-llm</code></pre>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2>Why Developers Switch from PyMuPDF4LLM or pdfplumber</h2>
+      <div class="grid">
+        <div class="card">
+          <h3>Structure Recovery</h3>
+          <p>Recursive XY-cut multi-column reading order, arbitrary <code>0°–360°</code> rotated text, headings, nested lists, hyphen rejoining, and <code>colspan</code>/<code>rowspan</code> HTML &amp; JSON tables.</p>
+        </div>
+        <div class="card">
+          <h3>RAG-Ready Output</h3>
+          <p><code>--format json</code> emits <code>[x0, top, x1, bottom]</code> bounding boxes and atomic table chunks with section <code>heading_path</code> propagation — plus zero-disk <code>parse_bytes()</code>.</p>
+        </div>
+        <div class="card">
+          <h3>Reproducible &amp; Safe</h3>
+          <p>100% offline &amp; byte-deterministic by default. Optional OpenAI-compatible Vision LLM fallback for scanned pages and SHA-256-cached figure summaries.</p>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2>10,000-Page Scaling Benchmark</h2>
+      <p style="color:var(--muted);font-size:14px;margin:0 0 10px;">
+        Apple Silicon ARM64 (10 CPUs), Python 3.12, <code>--no-llm</code>. Fully reproducible via <code>benchmark/runner.py</code>.
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Engine</th>
+              <th class="num">10k Wall (s)</th>
+              <th class="num">Pages/s</th>
+              <th class="num">Peak RSS (MB)</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td><strong>guttersnipe (CLI, -w 4)</strong></td><td class="num"><strong>0.314</strong></td><td class="num"><strong>31,838.8</strong></td><td class="num">157.5</td><td>OK</td></tr>
+            <tr><td><strong>guttersnipe (Python PyO3, w=4)</strong></td><td class="num">0.388</td><td class="num">25,745.3</td><td class="num">204.9</td><td>OK</td></tr>
+            <tr><td><strong>guttersnipe (CLI, -w 1)</strong></td><td class="num">0.875</td><td class="num">11,427.7</td><td class="num">56.7</td><td>OK</td></tr>
+            <tr><td>pypdfium2 (raw text)</td><td class="num">0.619</td><td class="num">16,145.2</td><td class="num">72.2</td><td>OK</td></tr>
+            <tr><td>PyMuPDF (raw text)</td><td class="num">3.131</td><td class="num">3,193.6</td><td class="num">79.1</td><td>OK</td></tr>
+            <tr><td>pypdf (raw text)</td><td class="num">3.962</td><td class="num">2,524.0</td><td class="num">123.3</td><td>OK</td></tr>
+            <tr><td>pdfplumber (text + lines tables)</td><td class="num">47.391</td><td class="num">211.0</td><td class="num">5,109.8</td><td>OK</td></tr>
+            <tr><td>PyMuPDF4LLM (Markdown)</td><td class="num">&gt;300.0</td><td class="num">0.0</td><td class="num">494.7</td><td>TIMEOUT</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section>
+      <h2>Honest Caveats</h2>
+      <div class="card">
+        <p>
+          <strong>Pure-vector charts &amp; bold run-ins:</strong> Tier A's text-veto skips a pure-vector bar chart with dense text (<code>Fig Acc: 50.0%</code> vs <code>100.0%</code> on <code>tier_domains</code>), and synthetic bold run-in recall on <code>01_single_col_structure</code> is currently <code>0.0%</code>.
+          <strong>Scanned PDFs:</strong> Without an OpenAI-compatible Vision LLM endpoint configured, image-only pages emit a placeholder rather than running local Tesseract OCR.
+        </p>
+      </div>
+    </section>
+
+    <footer>
+      <span>guttersnipe · MIT License · Zero <code>unsafe</code> Rust</span>
+      <span>
+        <a href="https://github.com/kalyanraospj/guttersnipe">GitHub</a> ·
+        <a href="https://pypi.org/project/guttersnipe/">PyPI</a> ·
+        <a href="https://github.com/kalyanraospj/guttersnipe/blob/main/CHANGELOG.md">Changelog</a> ·
+        <a href="https://github.com/kalyanraospj/guttersnipe/blob/main/SECURITY.md">Security</a> ·
+        <a href="llms.txt">llms.txt</a>
+      </span>
+    </footer>
+  </main>
+</body>
+</html>
