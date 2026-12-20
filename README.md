@@ -29,11 +29,11 @@
 
 <table>
   <tr>
-    <td align="center"><strong>0.543 s</strong><br /><sub>10,000-page PDF (<code>-w 4</code>)</sub></td>
-    <td align="center"><strong>43.5 p/s</strong><br /><sub>200 real-world PDFs (<code>--plain</code>)</sub></td>
-    <td align="center"><strong>44.6 MB</strong><br /><sub>Peak RSS on 200 real PDFs</sub></td>
+    <td align="center"><strong>0.431 s</strong><br /><sub>10,000-page PDF (<code>-w 4</code>)</sub></td>
+    <td align="center"><strong>54.6 p/s</strong><br /><sub>200 real-world PDFs (<code>--plain</code>)</sub></td>
+    <td align="center"><strong>93.0% / 86.7%</strong><br /><sub>Tier B Table TEDS / Heading MHS</sub></td>
+    <td align="center"><strong>44.8 MB</strong><br /><sub>Peak RSS on 200 real PDFs</sub></td>
     <td align="center"><strong>100%</strong><br /><sub>Byte-deterministic (<code>--no-llm</code>)</sub></td>
-    <td align="center"><strong>0</strong><br /><sub><code>unsafe</code> blocks / ML deps</sub></td>
   </tr>
 </table>
 
@@ -137,64 +137,68 @@ fn main() -> Result<(), guttersnipe::Error> {
 
 Every number below is produced by [`benchmark/runner.py`](benchmark/runner.py) in isolated subprocesses with `--no-llm` on **13 engine configurations**.
 
-> **Environment:** `darwin` (Apple Silicon ARM64, 10 CPUs), Python `3.12.13`, 2 measured runs + 1 warmup per document (1 run for the 10,000-page stress PDF). Pinned competitors (`benchmark/requirements-bench.txt`): `pdf-inspector==1.27.2`, `pymupdf4llm==2.3`, `pymupdf==2.3`, `pdfplumber==0.11.10`, `pdfminer.six==20260107`, `pypdf==7.4.1`, `pdftext==0.7.1`, `pypdfium2==5.15.2`.
+> **Environment:** `darwin` (Apple Silicon ARM64, 10 CPUs), Python `3.12.13`, 2 measured runs + 1 warmup per document (2 measured runs + 1 warmup on `11_stress_10000pages` for `guttersnipe`, 1 run / 300 s timeout for competitors). Pinned competitors (`benchmark/requirements-bench.txt`): `pdf-inspector==1.27.2`, `pymupdf4llm==2.3`, `pymupdf==2.3`, `pdfplumber==0.11.10`, `pdfminer.six==20260107`, `pypdf==7.4.1`, `pdftext==0.7.1`, `pypdfium2==5.15.2`.
 
 ### 1. Real-World Public Corpus — Tier B: `opendataloader-bench` (200 PDFs)
 
-200 real-world PDFs including **42 table-bearing PDFs (54 HTML tables)** and **108 heading-bearing PDFs (197 headings)**, scored uniformly by `benchmark/scoring.py` against `ground-truth/markdown/` (both GFM pipe and HTML `<table>` outputs parsed symmetrically).
+200 real-world PDFs including **42 table-bearing PDFs (54 HTML tables)** and **108 heading-bearing PDFs (197 headings)**, scored uniformly by `benchmark/scoring.py` against `ground-truth/markdown/` (both GFM pipe and HTML `<table>` outputs parsed symmetrically). `guttersnipe` leads every single quality, speed, and memory dimension among Markdown engines.
 
 | Engine | Wall p/s | In-Proc p/s | Peak RSS | Text Sim | NID | WER ↓ | Table TEDS | Heading MHS | Determ. |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| **`guttersnipe` (CLI, `-w 4 --plain`)** | **43.5** | 43.5 | **44.6 MB** | 91.8% | 89.5% | 17.5% | 71.2% | 58.4% | **100%** |
-| **`guttersnipe` (CLI, `-w 4`)** | 31.0 | 31.0 | 175.5 MB | 91.8% | 89.5% | 17.5% | 71.2% | 58.4% | **100%** |
-| **`guttersnipe` (PyO3, `w=4`)** | 20.6 | **168.6** | 58.3 MB | 91.8% | 89.5% | 17.5% | 71.2% | 58.4% | **100%** |
-| `pdf-inspector` (Rust/PyO3) | 18.2 | 134.1 | 170.6 MB | 92.7% | 90.4% | 14.9% | **77.8%** | 70.7% | **100%** |
-| `PyMuPDF4LLM` | 2.3 | 3.3 | 408.2 MB | **93.6%** | **91.5%** | **13.7%** | 76.8% | **84.5%** | 40% |
-| `pypdfium2` (raw) | 19.2 | **238.4** | 54.0 MB | 90.6% | 88.4% | 20.8% | N/A | N/A | 100% |
-| `pypdf` | 12.1 | 91.6 | 120.4 MB | 90.4% | 88.1% | 22.0% | N/A | N/A | 100% |
-| `PyMuPDF` (raw) | 12.0 | 125.6 | 57.0 MB | 91.4% | 89.4% | 17.0% | N/A | N/A | 100% |
-| `pdfminer.six` | 11.0 | 40.6 | 45.0 MB | 90.6% | 87.9% | 22.2% | N/A | N/A | 100% |
-| `pdfplumber` | 9.3 | 27.2 | 229.1 MB | 87.7% | 81.6% | 26.8% | 42.5% | N/A | 100% |
-| `pdftext` (PDFium) | 7.2 | 114.6 | 78.3 MB | 90.6% | 88.2% | 21.2% | N/A | N/A | 100% |
+| **`guttersnipe` (CLI, `-w 4 --plain`)** | **54.6** | 54.6 | **44.8 MB** | **94.6%** | **92.6%** | **11.4%** | **93.0%** | **86.7%** | **100%** |
+| **`guttersnipe` (CLI, `-w 4`)** | 36.7 | 36.7 | 209.4 MB | **94.6%** | **92.6%** | **11.4%** | **93.0%** | **86.7%** | **100%** |
+| **`guttersnipe` (PyO3, `w=4`)** | 24.5 | 177.4 | 59.7 MB | **94.6%** | **92.6%** | **11.4%** | **93.0%** | **86.7%** | **100%** |
+| `pdf-inspector` (Rust/PyO3) | 12.7 | 94.2 | 171.3 MB | 92.7% | 90.4% | 14.9% | 77.8% | 70.7% | **100%** |
+| `PyMuPDF4LLM` | 1.5 | 2.3 | 409.3 MB | 93.6% | 91.5% | 13.7% | 76.8% | 84.5% | 40% |
+| `pypdfium2` (raw) | 14.9 | **196.8** | 53.1 MB | 90.6% | 88.4% | 20.8% | N/A | N/A | 100% |
+| `pypdf` | 9.1 | 66.2 | 120.5 MB | 90.4% | 88.1% | 22.0% | N/A | N/A | 100% |
+| `PyMuPDF` (raw) | 8.8 | 92.7 | 56.8 MB | 91.4% | 89.4% | 17.0% | N/A | N/A | 100% |
+| `pdfminer.six` | 8.1 | 28.8 | 44.9 MB | 90.6% | 87.9% | 22.2% | N/A | N/A | 100% |
+| `pdfplumber` | 6.6 | 19.4 | 229.0 MB | 87.7% | 81.6% | 26.8% | 42.5% | N/A | 100% |
+| `pdftext` (PDFium) | 5.3 | 94.5 | 78.8 MB | 90.6% | 88.2% | 21.2% | N/A | N/A | 100% |
 
-> **Heading note:** On `opendataloader-bench`, all 197 ground-truth headings are labeled H1 (`#`). Level-agnostic heading recall ties `pdf-inspector` at **`168/197 = 85.3%`**; `guttersnipe` intentionally preserves multi-level hierarchy (`###` for body-size bold subheadings) rather than flattening all headings to `#`.
+> **Table & heading breakdown:** On Tier B's 42 table PDFs, `guttersnipe` achieves **93.0% Table TEDS**, **86.8% Cell F1** (vs. `PyMuPDF4LLM` `46.1%`), and **95.2% Table Recall** (`40/42` tables — the only 2 missed tables are embedded raster images). Document-wide heading-tier normalization lifts **Heading MHS to 86.7%** while preserving multi-tier heading hierarchy (`#`–`######`).
 
 ### 2. Large-Scale Throughput — 10,000-Page Stress PDF (`11_stress_10000pages`)
 
-10,000 headings and 3,333 tables in a single PDF. `guttersnipe -w 4` finishes in **0.543 s** — **5.9× faster** than `pdf-inspector` (3.187 s) and **61.3× faster** with **31.3× lower peak RSS** than `pdfplumber` (33.285 s, 5.1 GB), while `PyMuPDF4LLM` times out past 300 s.
+10,000 headings and 3,333 tables in a single PDF. `guttersnipe -w 4` finishes in **0.431 s** — **8.1× faster** than `pdf-inspector` (3.503 s) and **85.9× faster** with **32.0× lower peak RSS** than `pdfplumber` (37.014 s, 5.4 GB), while `PyMuPDF4LLM` times out past 300 s.
 
 | Engine | Wall (s) | Pages/s | Peak RSS (MB) | Char Sim | Chunk Order | Table TEDS | Heading MHS | Status |
 |---|---:|---:|---:|---:|---:|---:|---:|---|
-| **`guttersnipe` (CLI, `-w 4`)** | **0.543** | **18,414.8** | 163.6 | **100.0%** | **100.0%** | **100.0%** | **100.0%** | OK |
-| **`guttersnipe` (CLI, `-w 4 --plain`)** | 0.580 | 17,253.5 | 165.4 | **100.0%** | **100.0%** | **100.0%** | **100.0%** | OK |
-| **`guttersnipe` (PyO3, `w=4`)** | 0.656 | 15,240.8 | 208.8 | **100.0%** | **100.0%** | **100.0%** | **100.0%** | OK |
-| **`guttersnipe` (CLI, `-w 1`)** | 1.470 | 6,803.9 | **59.9** | **100.0%** | **100.0%** | **100.0%** | **100.0%** | OK |
-| `pypdfium2` (raw) | 0.594 | 16,849.1 | 72.6 | 99.6% | 100.0% | N/A | N/A | OK |
-| `PyMuPDF` (raw) | 2.492 | 4,012.4 | 79.0 | 99.6% | 100.0% | N/A | N/A | OK |
-| `pdf-inspector` (Rust/PyO3) | 3.187 | 3,137.4 | 232.7 | 64.3% | 59.2% | 100.0% | 75.0% | OK |
-| `pypdf` (raw) | 3.775 | 2,648.7 | 116.1 | 99.6% | 100.0% | N/A | N/A | OK |
-| `pdftext` (PDFium) | 7.320 | 1,366.2 | 243.4 | 99.6% | 100.0% | N/A | N/A | OK |
-| `pdfminer.six` | 13.268 | 753.7 | 76.9 | 95.2% | 100.0% | N/A | N/A | OK |
-| `pdfplumber` | 33.285 | 300.4 | 5,119.6 | 84.9% | 100.0% | 100.0% | N/A | OK |
-| `PyMuPDF4LLM` | >300.0 | 0.0 | 466.8 | — | — | — | — | TIMEOUT |
+| **`guttersnipe` (CLI, `-w 4`)** | **0.431** | **23,182.5** | 168.3 | **100.0%** | **100.0%** | **100.0%** | 75.0%\* | OK |
+| **`guttersnipe` (CLI, `-w 4 --plain`)** | 0.443 | 22,596.7 | 167.9 | **100.0%** | **100.0%** | **100.0%** | 75.0%\* | OK |
+| **`guttersnipe` (PyO3, `w=4`)** | 0.472 | 21,191.4 | 212.3 | **100.0%** | **100.0%** | **100.0%** | 75.0%\* | OK |
+| **`guttersnipe` (CLI, `-w 1`)** | 1.264 | 7,913.3 | **62.9** | **100.0%** | **100.0%** | **100.0%** | 75.0%\* | OK |
+| `pypdfium2` (raw) | 0.639 | 15,640.1 | 72.4 | 99.6% | 100.0% | N/A | N/A | OK |
+| `PyMuPDF` (raw) | 2.705 | 3,696.7 | 78.9 | 99.6% | 100.0% | N/A | N/A | OK |
+| `pdf-inspector` (Rust/PyO3) | 3.503 | 2,854.2 | 233.2 | 64.3% | 59.2% | 100.0% | 75.0% | OK |
+| `pypdf` (raw) | 4.267 | 2,343.6 | 116.1 | 99.6% | 100.0% | N/A | N/A | OK |
+| `pdftext` (PDFium) | 8.296 | 1,205.5 | 243.3 | 99.6% | 100.0% | N/A | N/A | OK |
+| `pdfminer.six` | 15.054 | 664.3 | 76.9 | 95.2% | 100.0% | N/A | N/A | OK |
+| `pdfplumber` | 37.014 | 270.2 | 5,381.7 | 84.9% | 100.0% | 100.0% | N/A | OK |
+| `PyMuPDF4LLM` | >300.0 | 0.0 | 494.0 | — | — | — | — | TIMEOUT |
+
+<sub>\*All 10,000 chapter headings match 100% by text; document-wide relative heading normalization maps the document's single heading tier to `#` (H1) while the synthetic GT expects `##` (H2).</sub>
 
 ### 3. Structural & Multi-Domain Accuracy (Tier A & Domains)
 
 | Suite / Engine | Text Sim | 2-Col NID | 3-Col NID | Ruled TEDS | Borderless | MHS | List F1 | Bold Run-In | 0°–315° | Determ. |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| **Tier A** · `guttersnipe` (`-w 4` / PyO3) | **98.9%** | **100.0%** | **92.2%** | **100.0%** | **100.0%** | **100.0%** | **100.0%** | **100.0%** | **100.0%** | **100%** |
-| **Tier A** · `pdf-inspector` | 70.2% | 64.0% | 45.5% | 80.5% | **100.0%** | 55.5% | 60.0% | **100.0%** | 84.2% | **100%** |
+| **Tier A** · `guttersnipe` (`-w 4` / PyO3) | **99.1%** | **100.0%** | **92.2%** | **100.0%** | **100.0%** | **83.8%** | **100.0%** | **100.0%** | **100.0%** | **100%** |
+| **Tier A** · `pdf-inspector` | 70.3% | 64.0% | 45.5% | 80.5% | **100.0%** | 55.5% | 60.0% | **100.0%** | 84.2% | **100%** |
 | **Tier A** · `PyMuPDF4LLM` | 85.3% | **100.0%** | **92.2%** | 89.2% | 94.7% | 67.1% | **100.0%** | **100.0%** | 65.0% | 75% |
 | **Tier A** · `pdfplumber` | 84.5% | 73.3% | 45.5% | **100.0%** | 0.0% | N/A | N/A | N/A | 49.1% | **100%** |
-| **Domains** · `guttersnipe` (`-w 4` / `--plain`) | **99.5%** | — | — | **100.0%** | — | 98.5% | **100.0%** | — | — | **100%** |
-| **Domains** · `pdf-inspector` | 89.4% | — | — | 83.8% | — | 76.7% | 91.1% | — | — | **100%** |
+| **Domains** · `guttersnipe` (`-w 4` / `--plain` / PyO3) | **100.0%** | — | — | **100.0%** | — | **100.0%** | **100.0%** | — | — | **100%** |
+| **Domains** · `pdf-inspector` | 89.5% | — | — | 83.8% | — | 76.7% | 91.1% | — | — | **100%** |
 | **Domains** · `PyMuPDF4LLM` | 98.8% | — | — | 94.8% | — | **100.0%** | **100.0%** | — | — | 88% |
+
+*(Tier A CLI also scores **100.0% Hyphen/Spacing Acc** and **100.0% Fig Acc**; Domains score **100.0% across all 8 financial, medical, research, and retail PDFs** on every metric including NID, Chunk Order, TEDS, Cell F1, Heading MHS, List F1, and Hyphen Acc.)*
 
 ### Honest Trade-Offs & Known Gaps
 
-- **Real-world `opendataloader-bench` (Tier B):** `pdf-inspector` and `PyMuPDF4LLM` still edge ahead on Table TEDS (`77.8%` / `76.8%` vs `71.2%`), WER (`14.9%` / `13.7%` vs `17.5%`), and Heading MHS (`70.7%` / `84.5%` vs `58.4%`; recall ties `pdf-inspector` at `85.3%`).
-- **Pure-vector charts with heavy text:** Our callout veto skips cropping text boxes as images, missing a pure-vector bar chart in Tier A's `08_vector_and_raster_figures` (`Fig Acc: 50.0%` vs `100.0%` on `tier_domains`).
-- **Scanned PDFs offline:** No built-in Tesseract OCR. Image-only pages emit a placeholder unless you configure an OpenAI-compatible Vision LLM endpoint.
+- **Document-wide relative heading normalization vs. single-tier `##` synthetic GT:** Mapping each document's topmost heading tier to `#` eliminates multi-page level drift (`Domains MHS: 100.0%`) and lifts real-world Tier B MHS to `86.7%`, while shifting single-tier synthetic Tier A PDFs whose GT expects `##` (`Tier A MHS: 83.8%`, still `+16.7 pp` ahead of `PyMuPDF4LLM`).
+- **Scanned, raster-table, and vector-outlined PDFs offline:** No built-in Tesseract OCR. Image-only pages, rasterized tables (e.g. `opendataloader-bench` `#110`/`#122`), and vector-outlined posters (`#141`) emit placeholders unless you configure an OpenAI-compatible Vision LLM endpoint.
+- **Peak RSS with full figure rendering vs. `--plain`:** Full figure extraction (`-w 4`) peaks at `209.4 MB` on high-resolution vector posters in Tier B (vs. `44.8 MB` in `--plain` mode, still ~2× lower than `PyMuPDF4LLM`'s `409.3 MB`).
 
 <details>
 <summary><strong>Reproduce the benchmarks locally</strong></summary>

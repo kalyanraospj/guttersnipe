@@ -373,3 +373,226 @@ fn scratch_dir_is_private_unique_and_removed_on_drop() {
     drop(a);
     assert!(!kept.exists(), "removed with its contents");
 }
+
+#[test]
+fn stitch_normalizes_headings_across_pages_and_syncs_blocks() {
+    use crate::structure::HeadingStyleMeta;
+
+    let mut p1 = page(1);
+    p1.success = true;
+    p1.markdown = "# Title\n\n# Statements\n\nBody one".to_string();
+    p1.blocks = vec![
+        DocumentBlock {
+            page: 1,
+            kind: "heading".to_string(),
+            bbox: [0.0, 0.0, 100.0, 18.0],
+            text: "Title".to_string(),
+            markdown: "# Title".to_string(),
+            level: Some(1),
+            ordered: None,
+            table: None,
+            image_path: None,
+        },
+        DocumentBlock {
+            page: 1,
+            kind: "heading".to_string(),
+            bbox: [0.0, 30.0, 100.0, 44.0],
+            text: "Statements".to_string(),
+            markdown: "# Statements".to_string(),
+            level: Some(1),
+            ordered: None,
+            table: None,
+            image_path: None,
+        },
+    ];
+    p1.heading_styles = vec![
+        HeadingStyleMeta {
+            raw_level: 1,
+            size_tenths: 180,
+            is_bold: true,
+            by_size: true,
+            numbered_depth: None,
+        },
+        HeadingStyleMeta {
+            raw_level: 1,
+            size_tenths: 135,
+            is_bold: true,
+            by_size: true,
+            numbered_depth: None,
+        },
+    ];
+
+    let mut p2 = page(2);
+    p2.success = true;
+    p2.markdown = "### Risk Factors\n\nBody two".to_string();
+    p2.blocks = vec![DocumentBlock {
+        page: 2,
+        kind: "heading".to_string(),
+        bbox: [0.0, 20.0, 100.0, 34.0],
+        text: "Risk Factors".to_string(),
+        markdown: "### Risk Factors".to_string(),
+        level: Some(3),
+        ordered: None,
+        table: None,
+        image_path: None,
+    }];
+    p2.heading_styles = vec![HeadingStyleMeta {
+        raw_level: 3,
+        size_tenths: 135,
+        is_bold: true,
+        by_size: false,
+        numbered_depth: None,
+    }];
+
+    let input = HashMap::from([(1, p1), (2, p2)]);
+    let (doc_md, pages, blocks) = stitch(input, 2, "filing", true);
+    assert_eq!(pages[0].1, "# Title\n\n## Statements\n\nBody one");
+    assert_eq!(pages[1].1, "## Risk Factors\n\nBody two");
+    assert!(doc_md.contains("## Statements") && doc_md.contains("## Risk Factors"));
+    assert_eq!(blocks.len(), 3);
+    assert_eq!(blocks[0].level, Some(1));
+    assert_eq!(blocks[0].markdown, "# Title");
+    assert_eq!(blocks[1].level, Some(2));
+    assert_eq!(blocks[1].markdown, "## Statements");
+    assert_eq!(blocks[2].level, Some(2));
+    assert_eq!(blocks[2].markdown, "## Risk Factors");
+    // Ensure public DocumentBlock JSON schema does not leak internal metadata.
+    let json = serde_json::to_string(&blocks[0]).expect("serialize block");
+    assert!(!json.contains("size_tenths") && !json.contains("heading_styles"));
+}
+
+#[test]
+fn normalize_document_headings_scales_to_10000_pages_fast() {
+    use crate::structure::HeadingStyleMeta;
+    let mut results = HashMap::with_capacity(10_000);
+    for p in 1..=10_000 {
+        let mut pr = page(p);
+        pr.success = true;
+        pr.markdown = format!("### Chapter {p}");
+        pr.heading_styles = vec![HeadingStyleMeta {
+            raw_level: 3,
+            size_tenths: 140,
+            is_bold: true,
+            by_size: false,
+            numbered_depth: None,
+        }];
+        results.insert(p, pr);
+    }
+    let t0 = Instant::now();
+    normalize_document_headings(&mut results, 10_000);
+    assert!(
+        t0.elapsed().as_millis() < 250,
+        "too slow: {:?}",
+        t0.elapsed()
+    );
+    assert_eq!(results[&1].markdown, "# Chapter 1");
+    assert_eq!(results[&10_000].markdown, "# Chapter 10000");
+}
+
+#[test]
+fn normalize_document_headings_skips_llm_summary_headings() {
+    use crate::structure::HeadingStyleMeta;
+    let mut pr = page(1);
+    pr.heading_styles = vec![
+        HeadingStyleMeta {
+            raw_level: 2,
+            size_tenths: 180,
+            is_bold: true,
+            by_size: true,
+            numbered_depth: None,
+        },
+        HeadingStyleMeta {
+            raw_level: 3,
+            size_tenths: 130,
+            is_bold: true,
+            by_size: true,
+            numbered_depth: None,
+        },
+    ];
+    pr.blocks = vec![
+        DocumentBlock {
+            page: 1,
+            kind: "heading".to_string(),
+            bbox: [0.0, 0.0, 100.0, 20.0],
+            text: "Top Title".to_string(),
+            markdown: "## Top Title".to_string(),
+            level: Some(2),
+            ordered: None,
+            table: None,
+            image_path: None,
+        },
+        DocumentBlock {
+            page: 1,
+            kind: "figure".to_string(),
+            bbox: [0.0, 30.0, 200.0, 150.0],
+            text: String::new(),
+            markdown: format!("![Fig 1](extracted_assets/page_1_img_1.png)\n\n{TOKEN}"),
+            level: None,
+            ordered: None,
+            table: None,
+            image_path: Some("extracted_assets/page_1_img_1.png".to_string()),
+        },
+        DocumentBlock {
+            page: 1,
+            kind: "heading".to_string(),
+            bbox: [0.0, 160.0, 100.0, 180.0],
+            text: "Second Section".to_string(),
+            markdown: "### Second Section".to_string(),
+            level: Some(3),
+            ordered: None,
+            table: None,
+            image_path: None,
+        },
+    ];
+    let md = format!(
+        "## Top Title\n\n![Fig 1](extracted_assets/page_1_img_1.png)\n\n{TOKEN}\n\n### Second Section"
+    );
+    let mut draft = Draft::new(pr, md);
+    draft.tokens = tokens(&[(TOKEN, "### Summary Heading\n\nUpward trend.")]);
+    let finalized = finalize(draft);
+    assert!(!finalized.summary_spans.is_empty());
+
+    let input = HashMap::from([(1, finalized)]);
+    let (_doc_md, pages, blocks) = stitch(input, 1, "report", true);
+    assert_eq!(
+        pages[0].1,
+        "# Top Title\n\n![Fig 1](extracted_assets/page_1_img_1.png)\n\n### Summary Heading\n\nUpward trend.\n\n## Second Section"
+    );
+    assert_eq!(blocks[0].level, Some(1));
+    assert_eq!(blocks[0].markdown, "# Top Title");
+    assert_eq!(blocks[1].kind, "figure");
+    assert!(blocks[1].markdown.contains("### Summary Heading"));
+    assert_eq!(blocks[2].level, Some(2));
+    assert_eq!(blocks[2].markdown, "## Second Section");
+}
+
+#[test]
+fn normalize_document_headings_without_blocks() {
+    use crate::structure::HeadingStyleMeta;
+    let mut pr = page(1);
+    pr.success = true;
+    pr.markdown = "## Main Title\n\n### Subsection\n\nBody text".to_string();
+    pr.heading_styles = vec![
+        HeadingStyleMeta {
+            raw_level: 2,
+            size_tenths: 180,
+            is_bold: true,
+            by_size: true,
+            numbered_depth: None,
+        },
+        HeadingStyleMeta {
+            raw_level: 3,
+            size_tenths: 130,
+            is_bold: true,
+            by_size: true,
+            numbered_depth: None,
+        },
+    ];
+    assert!(pr.blocks.is_empty());
+
+    let input = HashMap::from([(1, pr)]);
+    let (doc_md, pages, blocks) = stitch(input, 1, "doc", true);
+    assert!(blocks.is_empty());
+    assert_eq!(pages[0].1, "# Main Title\n\n## Subsection\n\nBody text");
+    assert_eq!(doc_md, "# Main Title\n\n## Subsection\n\nBody text");
+}

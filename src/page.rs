@@ -10,7 +10,7 @@
 //!   4. split text into fragments (runs with no wide internal gap), dropping
 //!      those a table or figure owns
 //!   5. order fragments, tables and figures with [`crate::layout`]'s XY-cut
-//!   6. walk the ordered items: prose runs through [`lines_to_markdown`], tables
+//!   6. walk the ordered items: prose runs through [`crate::structure::lines_to_markdown`], tables
 //!      through [`table_to_markdown_or_html`], figures cropped to PNG + a summary token
 //!   7. scanned-page heuristic (local_text_len < 80 with visuals present)
 //!
@@ -27,10 +27,14 @@ use crate::geometry::{
 use crate::layout::{reading_order, Item, ItemKind};
 use crate::markdown::table_to_markdown_or_html;
 use crate::pdf::{extract_chars_in_box, extract_page_geometry, PageGeometry};
-use crate::structure::{lines_to_markdown, BodyStyle};
+use crate::structure::{
+    lines_to_blocks_with_styles, BodyStyle, HeadingStyleMeta, MIN_PROSE_BODY_INK,
+};
 use crate::tables::{
-    extract_spanned_table, find_booktabs_tables, find_borderless_tables, find_tables,
-    sort_by_vertical_mid, DetectedTable,
+    extend_open_frame_headers, extend_table_headers_above_selected, extract_spanned_table,
+    find_booktabs_tables, find_borderless_tables_with_headers, find_tables,
+    merge_vertical_table_bands, sort_by_vertical_mid, table_row_count, try_merge_header_strip,
+    DetectedTable,
 };
 use crate::text::{
     chars_in_bbox, extract_fragments, extract_lines, extract_text, split_at_global_gutters, Char,
@@ -49,6 +53,32 @@ pub const VECTOR_FIGURE_TEXT_VETO_CHARS: usize = 50;
 /// owns its text. Past this they are not charts with labels, they are regions
 /// drawn around the body -- and honouring them empties the page.
 const FIGURE_TEXT_MAJORITY: f64 = 0.5;
+
+/// Minimum share of a text fragment's bbox area (or non-whitespace char centers
+/// when the bbox is degenerate) that must lie inside a non-prose figure before
+/// that figure may swallow the fragment.
+const FIGURE_CONTAINMENT_RATIO: f64 = 0.60;
+
+/// Fraction of page area at or above which a figure on a page with text or
+/// tables is treated as a decorative backdrop rather than a standalone figure.
+const BACKDROP_PAGE_AREA_RATIO: f64 = 0.60;
+
+/// Fraction of page area at or above which `find_figures` drops a raster image
+/// as decorative wallpaper when the page also carries text or tables.
+const WALLPAPER_PAGE_AREA_RATIO: f64 = 0.85;
+
+/// Fraction of a table's bbox area enclosed by a figure at or above which the
+/// figure is treated as a table backdrop/shadow rather than a standalone figure.
+const TABLE_BACKDROP_OVERLAP_RATIO: f64 = 0.70;
+
+/// Minimum non-whitespace chars required to treat a page as having real text
+/// (so a full-page scanned image with zero/near-zero text is never discarded as
+/// wallpaper or a backdrop).
+const MIN_TEXT_CHARS_FOR_BACKDROP: usize = 10;
+
+/// Maximum vertical gap (in points) for pairing a figure with the horizontally
+/// overlapping block (e.g. its caption) directly below it.
+const FIGURE_CAPTION_GAP_PT: f64 = 40.0;
 
 // A table owns the text in its whole **bounding box**, not just its cells.
 //
@@ -153,6 +183,17 @@ pub struct PageResult {
     /// Structured blocks recovered from this page (reading order).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub blocks: Vec<DocumentBlock>,
+    /// Compact heading metadata in reading order for document-wide heading-tier
+    /// normalization in the orchestrator. Internal worker-IPC field; not part
+    /// of the public `DocumentBlock` or JSON document schema.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub heading_styles: Vec<HeadingStyleMeta>,
+    /// Internal byte ranges of LLM-injected figure summaries inside `markdown`
+    /// so document-wide heading normalization never rewrites `#` lines inside
+    /// summaries. Internal worker-IPC field; not part of the public
+    /// `DocumentBlock` or JSON document schema.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub summary_spans: Vec<(usize, usize)>,
 }
 
 impl PageResult {
@@ -223,6 +264,8 @@ pub struct LocalParse {
     pub page_bitmap: Option<DynamicImage>,
     /// Structured blocks extracted in reading order.
     pub blocks: Vec<DocumentBlock>,
+    /// Compact heading metadata in reading order for orchestrator normalization.
+    pub heading_styles: Vec<HeadingStyleMeta>,
 }
 
 /// Determine whether a box is a full-page decoration (border frame or separator
@@ -242,6 +285,79 @@ fn is_page_decoration(b: &BBox, page_width: f64, page_height: f64) -> bool {
     false
 }
 
+/// Euclidean gap distance between two boxes (0 when overlapping or touching).
+/// Mirrors the private `geometry::distance_between_boxes` helper.
+fn box_distance(a: &BBox, b: &BBox) -> f64 {
+    let dx = (a.x0.max(b.x0) - a.x1.min(b.x1)).max(0.0);
+    let dy = (a.top.max(b.top) - a.bottom.min(b.bottom)).max(0.0);
+    dx.hypot(dy)
+}
+
+/// Like [`geometry::merge_nearby_boxes`], except two boxes are not merged when
+/// their union would trap `>= 2` non-whitespace text chars lying outside every
+/// unmerged box (e.g. staggered charts with a prose word sitting in the empty
+/// corner).
+fn merge_nearby_images_avoiding_text(boxes: &[BBox], threshold: f64, chars: &[Char]) -> Vec<BBox> {
+    if boxes.len() < 2 {
+        return boxes.to_vec();
+    }
+    let mut uncontained_centers: Vec<(f64, f64)> = chars
+        .iter()
+        .filter(|c| !c.text.is_whitespace())
+        .map(|c| ((c.x0 + c.x1) / 2.0, (c.top + c.bottom) / 2.0))
+        .filter(|&(cx, cy)| !boxes.iter().any(|b| point_in_bbox(cx, cy, b)))
+        .collect();
+    if uncontained_centers.len() < 2 {
+        return merge_nearby_boxes(boxes, threshold);
+    }
+    uncontained_centers.sort_unstable_by(|a, b| a.0.total_cmp(&b.0));
+
+    let traps_text = |u: &BBox| -> bool {
+        let start = uncontained_centers.partition_point(|&(cx, _)| cx < u.x0);
+        let mut count = 0usize;
+        for &(cx, cy) in &uncontained_centers[start..] {
+            if cx >= u.x1 {
+                break;
+            }
+            if cy >= u.top && cy < u.bottom {
+                count += 1;
+                if count >= 2 {
+                    return true;
+                }
+            }
+        }
+        false
+    };
+    let mut merged: Vec<BBox> = boxes.to_vec();
+    let mut alive = vec![true; merged.len()];
+    let mut merged_any = true;
+    while merged_any {
+        merged_any = false;
+        for i in 0..merged.len() {
+            if !alive[i] {
+                continue;
+            }
+            for j in (i + 1)..merged.len() {
+                if !alive[j] || box_distance(&merged[i], &merged[j]) > threshold {
+                    continue;
+                }
+                let candidate = merged[i].union(&merged[j]);
+                if traps_text(&candidate) {
+                    continue;
+                }
+                merged[i] = candidate;
+                alive[j] = false;
+                merged_any = true;
+            }
+        }
+    }
+    merged
+        .into_iter()
+        .zip(alive)
+        .filter_map(|(b, keep)| keep.then_some(b))
+        .collect()
+}
+
 /// Find every figure region on the page: raster images (tiny ones dropped, tiles
 /// merged, overlaps deduped) plus vector-graphic clusters. Port of the image and
 /// figure halves of `process_page_worker`; unchanged except that it no longer
@@ -249,9 +365,28 @@ fn is_page_decoration(b: &BBox, page_width: f64, page_height: f64) -> bool {
 fn find_figures(geom: &PageGeometry, tables: &[DetectedTable], chars: &[Char]) -> Vec<BBox> {
     let page_width = geom.width;
     let page_height = geom.height;
+    let page_area = if page_width > 0.0 && page_height > 0.0 {
+        page_width * page_height
+    } else {
+        0.0
+    };
+    let non_ws_chars = chars.iter().filter(|c| !c.text.is_whitespace()).count();
+    let has_content_over_wallpaper = non_ws_chars >= MIN_TEXT_CHARS_FOR_BACKDROP
+        || tables.iter().any(|t| {
+            table_row_count(t) >= 2
+                && chars
+                    .iter()
+                    .filter(|c| {
+                        !c.text.is_whitespace()
+                            && point_in_bbox((c.x0 + c.x1) / 2.0, (c.top + c.bottom) / 2.0, &t.bbox)
+                    })
+                    .take(3)
+                    .count()
+                    >= 3
+        });
     let table_bboxes: Vec<BBox> = tables.iter().map(|t| t.bbox).collect();
 
-    // --- Images: filter tiny + inside-table, merge tiles, dedup. ---
+    // --- Images: filter tiny + inside-table + full-page wallpaper, merge tiles, dedup. ---
     let mut filtered_images: Vec<BBox> = Vec::new();
     for img in &geom.images {
         let b = img.bbox;
@@ -261,6 +396,12 @@ fn find_figures(geom: &PageGeometry, tables: &[DetectedTable], chars: &[Char]) -
         if table_bboxes.iter().any(|tb| is_inside(&b, tb)) {
             continue;
         }
+        if has_content_over_wallpaper && page_area > 0.0 {
+            let clipped = clip_bbox(&b, page_width, page_height);
+            if clipped.area() >= page_area * WALLPAPER_PAGE_AREA_RATIO {
+                continue;
+            }
+        }
         filtered_images.push(b);
     }
     let filtered_images =
@@ -268,7 +409,8 @@ fn find_figures(geom: &PageGeometry, tables: &[DetectedTable], chars: &[Char]) -
     // Then collapse near-neighbours, which is what turns a grid of image patches
     // into the one figure it depicts rather than one figure per patch. See
     // [`IMAGE_CLUSTER_TOL`].
-    let filtered_images = merge_nearby_boxes(&filtered_images, IMAGE_CLUSTER_TOL);
+    let filtered_images =
+        merge_nearby_images_avoiding_text(&filtered_images, IMAGE_CLUSTER_TOL, chars);
     let deduped_images = dedup_overlapping(&filtered_images);
     let mut figures: Vec<BBox> = deduped_images.clone();
 
@@ -290,7 +432,9 @@ fn find_figures(geom: &PageGeometry, tables: &[DetectedTable], chars: &[Char]) -
         return figures;
     }
 
-    for cluster in geometry::cluster_bboxes(&significant, 50.0) {
+    // 25pt merges multi-part vector charts (bars, axes, legends) without
+    // bridging vertical section gaps into neighbouring prose callout boxes.
+    for cluster in geometry::cluster_bboxes(&significant, 25.0) {
         let c = cluster.bbox;
         if c.width() < 50.0 || c.height() < 50.0 {
             continue;
@@ -361,10 +505,12 @@ enum Emitted {
 ///
 /// A figure only earns ownership if it holds little text -- see
 /// [`text_bearing_regions`].
+fn point_in_bbox(x: f64, y: f64, r: &BBox) -> bool {
+    x >= r.x0 && x < r.x1 && y >= r.top && y < r.bottom
+}
+
 fn owned_by_point(x: f64, y: f64, regions: &[BBox]) -> bool {
-    regions
-        .iter()
-        .any(|r| x >= r.x0 && x < r.x1 && y >= r.top && y < r.bottom)
+    regions.iter().any(|r| point_in_bbox(x, y, r))
 }
 
 fn owned_by(frag: &Fragment, regions: &[BBox]) -> bool {
@@ -373,17 +519,187 @@ fn owned_by(frag: &Fragment, regions: &[BBox]) -> bool {
     owned_by_point(cx, cy, regions)
 }
 
-fn char_owned_by(ch: &Char, regions: &[BBox]) -> bool {
-    let cx = (ch.x0 + ch.x1) / 2.0;
-    let cy = (ch.top + ch.bottom) / 2.0;
-    owned_by_point(cx, cy, regions)
+fn owned_by_bbox_majority(bbox: &BBox, regions: &[BBox]) -> bool {
+    let area = bbox.area();
+    if area <= 0.0 {
+        return false;
+    }
+    regions
+        .iter()
+        .any(|r| intersection_area(bbox, r) >= area * FIGURE_CONTAINMENT_RATIO)
+}
+
+fn owned_by_chars_majority(char_slice: &[&Char], regions: &[BBox]) -> bool {
+    let non_ws_len = char_slice
+        .iter()
+        .filter(|c| !c.text.is_whitespace())
+        .count();
+    if non_ws_len == 0 {
+        return false;
+    }
+    // Integer equivalent of `inside / non_ws_len >= 0.60` (FIGURE_CONTAINMENT_RATIO).
+    regions.iter().any(|r| {
+        let inside = char_slice
+            .iter()
+            .filter(|c| {
+                !c.text.is_whitespace()
+                    && point_in_bbox((c.x0 + c.x1) / 2.0, (c.top + c.bottom) / 2.0, r)
+            })
+            .count();
+        inside * 5 >= non_ws_len * 3
+    })
+}
+
+/// Whether a fragment's text is majority-contained (`>= 60%`) inside any figure
+/// region. Uses bbox intersection area when the fragment has positive area, and
+/// falls back to non-whitespace char-center majority for degenerate zero-size
+/// fragments.
+fn frag_owned_by_figures(frag: &Fragment, chars: &[Char], regions: &[BBox]) -> bool {
+    if regions.is_empty() {
+        return false;
+    }
+    let bbox = BBox::new(frag.x0, frag.top, frag.x1, frag.bottom);
+    if bbox.area() > 0.0 {
+        owned_by_bbox_majority(&bbox, regions)
+    } else {
+        let refs: Vec<&Char> = frag.chars.iter().map(|&i| &chars[i]).collect();
+        owned_by_chars_majority(&refs, regions)
+    }
+}
+
+/// Whether a rotated fragment's page-space bbox (or non-whitespace chars when
+/// degenerate) is majority-contained (`>= 60%`) inside any figure region.
+fn rotated_frag_owned_by_figures(page_bbox: &BBox, orig_chars: &[&Char], regions: &[BBox]) -> bool {
+    if regions.is_empty() {
+        return false;
+    }
+    if page_bbox.area() > 0.0 {
+        owned_by_bbox_majority(page_bbox, regions)
+    } else {
+        owned_by_chars_majority(orig_chars, regions)
+    }
+}
+
+/// Minimum overlap (in points) on both axes before an active figure is treated
+/// as overlapping surviving text or tables and decoupled from `reading_order`.
+/// Ignores hairline/em-box touches (`<= 1.0pt`) so clean charts directly above
+/// their captions stay in `reading_order`.
+const FIGURE_OVERLAP_MIN_PT: f64 = 1.0;
+
+fn boxes_overlap_interior(a: &BBox, b: &BBox, min_overlap: f64) -> bool {
+    let ox = a.x1.min(b.x1) - a.x0.max(b.x0);
+    let oy = a.bottom.min(b.bottom) - a.top.max(b.top);
+    ox > min_overlap && oy > min_overlap
+}
+
+/// Whether `fig` is a decorative backdrop rather than a standalone figure:
+/// either its clipped area covers `>= 60%` of the page area on a page with text
+/// or tables, or it substantially encloses (`>= 70%`) any validated table's bbox.
+fn is_backdrop_figure(
+    fig: &BBox,
+    page_size: Option<(f64, f64)>,
+    has_page_content: bool,
+    table_boxes: &[BBox],
+) -> bool {
+    if has_page_content {
+        if let Some((pw, ph)) = page_size {
+            let pa = pw * ph;
+            if pa > 0.0 {
+                let clipped = clip_bbox(fig, pw, ph);
+                if clipped.area() >= pa * BACKDROP_PAGE_AREA_RATIO {
+                    return true;
+                }
+            }
+        }
+    }
+    table_boxes.iter().any(|tb| {
+        let ta = tb.area();
+        ta > 0.0 && intersection_area(fig, tb) >= ta * TABLE_BACKDROP_OVERLAP_RATIO
+    })
+}
+
+/// Compute a rotated fragment's page-space bbox from non-whitespace chars
+/// (falling back to all chars if the fragment is whitespace-only).
+fn rotated_frag_page_bbox(frag: &Fragment, indices: &[usize], chars: &[Char]) -> Option<BBox> {
+    let mut non_ws: Option<BBox> = None;
+    let mut all: Option<BBox> = None;
+    for &k in &frag.chars {
+        let oc = &chars[indices[k]];
+        let b = BBox::new(oc.x0, oc.top, oc.x1, oc.bottom);
+        all = Some(match all {
+            Some(acc) => acc.union(&b),
+            None => b,
+        });
+        if !oc.text.is_whitespace() {
+            non_ws = Some(match non_ws {
+                Some(acc) => acc.union(&b),
+                None => b,
+            });
+        }
+    }
+    non_ws.or(all)
+}
+
+struct RotatedGroup {
+    indices: Vec<usize>,
+    rot_chars: Vec<Char>,
+    rot_frags: Vec<Fragment>,
+    frag_bboxes: Vec<Option<BBox>>,
+    rot_style: BodyStyle,
+}
+
+struct PlacedSlot {
+    assembled: Assembled,
+    bbox: BBox,
+    run_id: Option<usize>,
+}
+
+fn horizontal_overlap(a: &BBox, b: &BBox) -> f64 {
+    (a.x1.min(b.x1) - a.x0.max(b.x0)).max(0.0)
+}
+
+/// Choose where to insert `fig` into `slots` (which contains all text/table
+/// slots in reading order, plus any previously inserted figures).
+///
+/// Prefers placing a figure directly before the earliest non-figure block
+/// sitting just below it with horizontal overlap (its caption or body).
+/// Otherwise falls back to reading-order Y-anchor, using left-to-right `x0`
+/// order for vertically overlapping side-by-side items.
+fn figure_insert_index(slots: &[PlacedSlot], fig: &BBox) -> usize {
+    let caption_target = slots.iter().enumerate().find_map(|(idx, slot)| {
+        if matches!(slot.assembled, Assembled::Figure(_)) {
+            return None;
+        }
+        let b = &slot.bbox;
+        let gap = b.top - fig.bottom;
+        let below = (-5.0..=FIGURE_CAPTION_GAP_PT).contains(&gap);
+        (below && horizontal_overlap(fig, b) > 0.0).then_some(idx)
+    });
+    if let Some(target_idx) = caption_target {
+        return target_idx;
+    }
+
+    for (idx, slot) in slots.iter().enumerate() {
+        if matches!(slot.assembled, Assembled::Figure(_)) {
+            continue;
+        }
+        let b = &slot.bbox;
+        let v_overlap = fig.top < b.bottom && b.top < fig.bottom;
+        if b.top > fig.top && !(v_overlap && b.x0 < fig.x0) {
+            return idx;
+        }
+        if v_overlap && fig.x0 < b.x0 {
+            return idx;
+        }
+    }
+    slots.len()
 }
 
 type RenderedTable = (String, Option<Box<DocumentBlock>>, usize);
 
 #[derive(Debug, Clone)]
 enum Assembled {
-    Text(String, Vec<DocumentBlock>),
+    Text(String, Vec<DocumentBlock>, Vec<HeadingStyleMeta>),
     Table(String, Option<Box<DocumentBlock>>, usize),
     Figure(usize),
 }
@@ -461,7 +777,7 @@ fn page_elements(
     page_assembled(chars, tables, figures, style, plain, false)
         .into_iter()
         .map(|a| match a {
-            Assembled::Text(s, _) => Emitted::Text(s),
+            Assembled::Text(s, _, _) => Emitted::Text(s),
             Assembled::Table(s, _, _) => Emitted::Table(s),
             Assembled::Figure(i) => Emitted::Figure(i),
         })
@@ -486,6 +802,7 @@ fn page_assembled(
     page_assembled_with_geom(chars, tables, figures, None, style, plain, include_blocks)
 }
 
+#[cfg(test)]
 fn page_assembled_with_geom(
     chars: &[Char],
     tables: &[DetectedTable],
@@ -495,33 +812,68 @@ fn page_assembled_with_geom(
     plain: bool,
     include_blocks: bool,
 ) -> Vec<Assembled> {
-    let tol = TextTolerance::default();
+    page_assembled_with_active_figures(chars, tables, figures, geom, style, plain, include_blocks).0
+}
 
-    // Render each table once, here rather than in the caller's walk, which also
-    // removes the second `extract_table_cells` pass that walk used to make. A table
-    // whose grid comes out empty is dropped: it renders nothing, so it can only
-    // displace prose.
-    let mut by_mid: Option<Vec<&Char>> = None;
-    let mut rendered: Vec<Option<RenderedTable>> = Vec::with_capacity(tables.len());
-    for t in tables {
-        let sorted = by_mid.get_or_insert_with(|| sort_by_vertical_mid(chars));
-        let spanned = extract_spanned_table(t, sorted);
-        let md = table_to_markdown_or_html(&spanned);
-        if md.trim().is_empty() {
-            rendered.push(None);
-        } else {
-            let content_len: usize = spanned.cells.iter().map(|c| c.text.chars().count()).sum();
-            let blk =
-                include_blocks.then(|| Box::new(make_table_block(t.bbox, md.clone(), &spanned)));
-            rendered.push(Some((md, blk, content_len)));
+/// Compute a page's [`BodyStyle`] strictly from non-table, non-figure prose
+/// fragments so small print inside tables cannot deflate `style.size`. Falls
+/// back to `fallback` on table-only / sparse-prose pages so a lone title never
+/// becomes its own modal body size.
+fn prose_body_style(
+    prose_frags: &[Fragment],
+    active_upright: &[Char],
+    fallback: BodyStyle,
+) -> BodyStyle {
+    let prose_ink: usize = prose_frags.iter().map(|f| f.ink).sum();
+    if prose_ink < MIN_PROSE_BODY_INK {
+        return fallback;
+    }
+    let prose_chars: Vec<&Char> = prose_frags
+        .iter()
+        .flat_map(|f| f.chars.iter().map(|&ci| &active_upright[ci]))
+        .collect();
+    let candidate = BodyStyle::from_page(&prose_chars, fallback.page_height);
+    if candidate.size <= 0.0 {
+        return fallback;
+    }
+    if candidate.size > fallback.size && prose_ink < 150 {
+        let has_larger = prose_chars.iter().any(|c| c.size > candidate.size + 0.5);
+        if !has_larger {
+            return fallback;
         }
     }
-    let table_boxes: Vec<BBox> = tables
-        .iter()
-        .zip(&rendered)
-        .filter(|(_, md)| md.is_some())
-        .map(|(t, _)| t.bbox)
-        .collect();
+    candidate
+}
+
+fn page_assembled_with_active_figures(
+    chars: &[Char],
+    tables: &[DetectedTable],
+    figures: &[BBox],
+    geom: Option<&PageGeometry>,
+    style: BodyStyle,
+    plain: bool,
+    include_blocks: bool,
+) -> (Vec<Assembled>, Vec<BBox>) {
+    let tol = TextTolerance::default();
+
+    // Separate multi-row ruled tables from isolated 1-row strips (e.g. a shaded
+    // header bar above a borderless table, or a highlighted row inside a booktabs
+    // table) so 1-row strips do not carve holes out of enclosing booktabs tables
+    // and can be merged onto the top of the table directly below them.
+    let mut multi_tables: Vec<DetectedTable> = Vec::new();
+    let mut single_strips: Vec<DetectedTable> = Vec::new();
+    for t in tables {
+        if table_row_count(t) == 1 {
+            single_strips.push(t.clone());
+        } else {
+            multi_tables.push(t.clone());
+        }
+    }
+
+    let mut by_mid: Option<Vec<&Char>> = None;
+    let mut rendered: Vec<Option<RenderedTable>> = Vec::new();
+    let mut table_boxes: Vec<BBox> = Vec::new();
+    let mut extra_table_items: Vec<(BBox, usize)> = Vec::new();
 
     let has_rotated = chars.iter().any(|c| c.rotated_bbox.is_some());
     let (upright_chars, rotated_indices): (Vec<Char>, Vec<usize>) = if has_rotated {
@@ -554,98 +906,23 @@ fn page_assembled_with_geom(
             .map(|f| f.stream_first)
             .min();
         for &idx in &rotated_indices {
-            if char_owned_by(&chars[idx], std::slice::from_ref(region)) {
+            let c = &chars[idx];
+            if point_in_bbox((c.x0 + c.x1) / 2.0, (c.top + c.bottom) / 2.0, region) {
                 best = Some(best.map_or(idx, |b| b.min(idx)));
             }
         }
         best
     };
 
-    // Figure text-majority check across all ink on the page (upright + rotated).
-    let rot_page_ink = rotated_indices
-        .iter()
-        .filter(|&&i| !chars[i].text.is_whitespace())
-        .count();
-    let rot_fig_ink = rotated_indices
-        .iter()
-        .filter(|&&i| !chars[i].text.is_whitespace() && char_owned_by(&chars[i], figures))
-        .count();
-    let page_ink: usize = frags.iter().map(|f| f.ink).sum::<usize>() + rot_page_ink;
-    let figure_ink: usize = frags
-        .iter()
-        .filter(|fr| owned_by(fr, figures))
-        .map(|fr| fr.ink)
-        .sum::<usize>()
-        + rot_fig_ink;
-    let figures_swallow_page =
-        page_ink > 0 && figure_ink as f64 >= page_ink as f64 * FIGURE_TEXT_MAJORITY;
-    let owning_figures: &[BBox] = if figures_swallow_page { &[] } else { figures };
-
-    let mut pre_rendered: Vec<(String, BBox)> = Vec::new();
-    let mut all_table_boxes = table_boxes.clone();
-    let mut borderless_items: Vec<(BBox, usize)> = Vec::new();
-
-    if let Some(g) = geom {
-        let booktabs_frags: Vec<&Fragment> = frags
-            .iter()
-            .filter(|f| !owned_by(f, &all_table_boxes) && !owned_by(f, owning_figures))
-            .collect();
-        let booktabs_tables =
-            find_booktabs_tables(g, &booktabs_frags, active_upright, &all_table_boxes);
-        for bt in &booktabs_tables {
-            let sorted = by_mid.get_or_insert_with(|| sort_by_vertical_mid(active_upright));
-            let spanned = extract_spanned_table(bt, sorted);
-            let md = table_to_markdown_or_html(&spanned);
-            if !md.trim().is_empty() {
-                let idx = rendered.len();
-                let content_len: usize = spanned.cells.iter().map(|c| c.text.chars().count()).sum();
-                let blk = include_blocks
-                    .then(|| Box::new(make_table_block(bt.bbox, md.clone(), &spanned)));
-                rendered.push(Some((md, blk, content_len)));
-                all_table_boxes.push(bt.bbox);
-                borderless_items.push((bt.bbox, idx));
-            }
-        }
-    }
-
-    let unowned_frags: Vec<&Fragment> = frags
-        .iter()
-        .filter(|f| !owned_by(f, &all_table_boxes) && !owned_by(f, owning_figures))
-        .collect();
-    let borderless_tables = find_borderless_tables(&unowned_frags, active_upright);
-    for bt in &borderless_tables {
-        let sorted = by_mid.get_or_insert_with(|| sort_by_vertical_mid(active_upright));
-        let spanned = extract_spanned_table(bt, sorted);
-        let md = table_to_markdown_or_html(&spanned);
-        if !md.trim().is_empty() {
-            let idx = rendered.len();
-            let content_len: usize = spanned.cells.iter().map(|c| c.text.chars().count()).sum();
-            let blk =
-                include_blocks.then(|| Box::new(make_table_block(bt.bbox, md.clone(), &spanned)));
-            rendered.push(Some((md, blk, content_len)));
-            all_table_boxes.push(bt.bbox);
-            borderless_items.push((bt.bbox, idx));
-        }
-    }
-
-    let mut items: Vec<Item> =
-        Vec::with_capacity(frags.len() + tables.len() + borderless_items.len() + figures.len());
-    for (i, frag) in frags.iter().enumerate() {
-        if owned_by(frag, &all_table_boxes) || owned_by(frag, owning_figures) {
-            continue;
-        }
-        items.push(Item::text(i, frag));
-    }
-
+    // Group rotated characters into orientation-aligned fragments FIRST so figure
+    // ownership is decided per fragment/label rather than per character (never
+    // chopping off the last digit of a rotated axis label).
+    let mut rotated_groups: Vec<RotatedGroup> = Vec::new();
     if !rotated_indices.is_empty() {
         let mut by_angle: std::collections::BTreeMap<i32, Vec<usize>> =
             std::collections::BTreeMap::new();
         for &idx in &rotated_indices {
-            let c = &chars[idx];
-            if char_owned_by(c, &all_table_boxes) || char_owned_by(c, owning_figures) {
-                continue;
-            }
-            let bucket = crate::geometry::angle_bucket(c.angle_deg);
+            let bucket = crate::geometry::angle_bucket(chars[idx].angle_deg);
             by_angle.entry(bucket).or_default().push(idx);
         }
         let sole_content_page = upright_chars.is_empty()
@@ -698,156 +975,761 @@ fn page_assembled_with_geom(
             if rot_style.size <= 0.0 {
                 rot_style.size = style.size;
             }
-
             let rot_frags = split_at_global_gutters(extract_fragments(&rot_chars, tol), &rot_chars);
-            let rot_items: Vec<Item> = rot_frags
+            let frag_bboxes: Vec<Option<BBox>> = rot_frags
                 .iter()
-                .enumerate()
-                .map(|(i, f)| Item::text(i, f))
+                .map(|rf| rotated_frag_page_bbox(rf, &indices, chars))
                 .collect();
+            rotated_groups.push(RotatedGroup {
+                indices,
+                rot_chars,
+                rot_frags,
+                frag_bboxes,
+                rot_style,
+            });
+        }
+    }
 
-            for block in reading_order(&rot_items, &rot_frags) {
-                let mut block_char_indices: Vec<usize> = Vec::new();
-                for it in block {
-                    if let ItemKind::Text(fi) = it.kind {
-                        block_char_indices.extend_from_slice(&rot_frags[fi].chars);
+    let is_bar_chart_grid = |spanned: &crate::tables::SpannedTable| -> bool {
+        let total = spanned.num_rows.saturating_mul(spanned.num_cols);
+        if total < 4 || spanned.num_rows < 2 || spanned.num_cols < 2 {
+            return false;
+        }
+        let mut nonempty = 0usize;
+        let mut numeric = 0usize;
+        let mut has_alpha_cell = false;
+        for c in &spanned.cells {
+            let t = c.text.trim();
+            if t.is_empty() {
+                continue;
+            }
+            nonempty += 1;
+            let alphas = t.chars().filter(|ch| ch.is_alphabetic()).count();
+            if alphas >= 2 {
+                has_alpha_cell = true;
+            }
+            let is_num = t.chars().any(|ch| ch.is_ascii_digit())
+                && t.chars().all(|ch| {
+                    ch.is_ascii_digit()
+                        || ch.is_whitespace()
+                        || matches!(ch, '.' | ',' | '%' | '+' | '-' | '−')
+                });
+            if is_num {
+                numeric += 1;
+            }
+        }
+        nonempty >= 3
+            && !has_alpha_cell
+            && (nonempty as f64 / total as f64) < 0.45
+            && (numeric as f64 / nonempty as f64) >= 0.90
+    };
+
+    // Recover unbordered header rows sitting directly above open-frame or
+    // top-borderless ruled tables before caching cells and claiming regions.
+    if let Some(g) = geom {
+        let frag_refs: Vec<&Fragment> = frags.iter().collect();
+        extend_open_frame_headers(&mut multi_tables, &frag_refs, g);
+    }
+
+    // Only real multi-row ruled (or booktabs) tables may disqualify a figure as
+    // a table backdrop/shadow; empty rectangles, bar-chart grids, and 1-row
+    // strips inside a chart must never drop the chart that contains them.
+    // Cache `(SpannedTable, markdown)` parallel to `all_detected` so each table
+    // is extracted and serialized only once unless `try_merge_header_strip`
+    // mutates it.
+    let mut cached_tables: Vec<Option<Option<(crate::tables::SpannedTable, String)>>> =
+        Vec::with_capacity(multi_tables.len());
+    let mut backdrop_table_boxes: Vec<BBox> = Vec::new();
+    let mut backdrop_eligible: Vec<bool> = Vec::with_capacity(multi_tables.len());
+    for t in &multi_tables {
+        let sorted = by_mid.get_or_insert_with(|| sort_by_vertical_mid(active_upright));
+        let spanned = extract_spanned_table(t, sorted);
+        if is_bar_chart_grid(&spanned) || spanned.num_rows < 2 {
+            cached_tables.push(Some(None));
+            backdrop_eligible.push(false);
+            continue;
+        }
+        let md = table_to_markdown_or_html(&spanned);
+        if md.trim().is_empty() {
+            cached_tables.push(Some(None));
+            backdrop_eligible.push(false);
+        } else {
+            backdrop_table_boxes.push(t.bbox);
+            cached_tables.push(Some(Some((spanned, md))));
+            backdrop_eligible.push(true);
+        }
+    }
+
+    // Identify backdrop figures that cover >=60% (clipped) of a text-bearing
+    // page or enclose >=70% of a validated multi-row table.
+    let rot_page_ink: usize = rotated_indices
+        .iter()
+        .filter(|&&i| !chars[i].text.is_whitespace())
+        .count();
+    let page_ink: usize = frags.iter().map(|f| f.ink).sum::<usize>() + rot_page_ink;
+    let page_size = geom
+        .filter(|g| g.width > 0.0 && g.height > 0.0)
+        .map(|g| (g.width, g.height));
+    let has_page_content =
+        page_ink >= MIN_TEXT_CHARS_FOR_BACKDROP || !backdrop_table_boxes.is_empty();
+    let mut is_backdrop: Vec<bool> = figures
+        .iter()
+        .map(|f| is_backdrop_figure(f, page_size, has_page_content, &backdrop_table_boxes))
+        .collect();
+
+    // Per-figure ownership: never let a vector/figure region swallow substantial
+    // multi-word prose or equation commentary (e.g. a diagram or callout whose
+    // bounding box overlaps body paragraphs). Short axis/tick labels inside a
+    // figure remain owned by the figure. Use `extract_text` per fragment so
+    // gap-inferred word spaces count even when the PDF omits literal ' ' glyphs.
+    let figure_has_prose = |fig: &BBox| -> bool {
+        let single = std::slice::from_ref(fig);
+        let mut total_ink = 0usize;
+        let mut prose_frags = 0usize;
+        let mut inside: Vec<&Fragment> = Vec::new();
+        for fr in &frags {
+            if frag_owned_by_figures(fr, active_upright, single) {
+                total_ink += fr.ink;
+                inside.push(fr);
+            }
+        }
+        if total_ink < 60 {
+            return false;
+        }
+        for fr in inside {
+            // `alpha <= fr.ink`, so fragments with fewer than 20 ink chars can
+            // never reach the `alpha >= 20` multi-word prose threshold.
+            if fr.ink < 20 {
+                continue;
+            }
+            let frag_chars: Vec<Char> = fr
+                .chars
+                .iter()
+                .map(|&ci| active_upright[ci].clone())
+                .collect();
+            let txt = extract_text(&frag_chars, tol);
+            let alpha = txt.chars().filter(|c| c.is_alphabetic()).count();
+            let spaces = txt.chars().filter(|c| c.is_whitespace()).count();
+            if alpha >= 20 && spaces >= 4 && alpha * 2 >= fr.ink {
+                prose_frags += 1;
+                if prose_frags >= 2 || total_ink >= 120 {
+                    return true;
+                }
+            }
+        }
+        false
+    };
+    // Filter prose-bearing regions BEFORE computing `figures_swallow_page` so a
+    // bordered prose callout cannot push page-wide figure ink past 50% and leak
+    // axis labels from a clean chart on the same page.
+    let prose_free_indices: Vec<usize> = (0..figures.len())
+        .filter(|&i| !is_backdrop[i] && !figure_has_prose(&figures[i]))
+        .collect();
+    let prose_free_figures: Vec<BBox> = prose_free_indices.iter().map(|&i| figures[i]).collect();
+
+    let rot_fig_ink: usize = rotated_groups
+        .iter()
+        .flat_map(|g| {
+            g.rot_frags
+                .iter()
+                .zip(&g.frag_bboxes)
+                .map(move |(rf, bb)| (g, rf, bb))
+        })
+        .filter(|(g, rf, bb)| {
+            let Some(page_bbox) = bb else {
+                return false;
+            };
+            let orig_refs: Vec<&Char> = rf.chars.iter().map(|&k| &chars[g.indices[k]]).collect();
+            rotated_frag_owned_by_figures(page_bbox, &orig_refs, &prose_free_figures)
+        })
+        .map(|(_, rf, _)| rf.ink)
+        .sum();
+    let figure_ink: usize = frags
+        .iter()
+        .filter(|fr| frag_owned_by_figures(fr, active_upright, &prose_free_figures))
+        .map(|fr| fr.ink)
+        .sum::<usize>()
+        + rot_fig_ink;
+    let figures_swallow_page =
+        page_ink > 0 && figure_ink as f64 >= page_ink as f64 * FIGURE_TEXT_MAJORITY;
+    let initial_owning_indices: Vec<usize> = if figures_swallow_page {
+        Vec::new()
+    } else {
+        prose_free_indices
+    };
+    let initial_owning_figures: Vec<BBox> = if figures_swallow_page {
+        Vec::new()
+    } else {
+        prose_free_figures
+    };
+
+    let mut pre_rendered: Vec<(String, BBox, Vec<HeadingStyleMeta>, Vec<DocumentBlock>)> =
+        Vec::new();
+    let mut all_detected: Vec<DetectedTable> = multi_tables;
+    let mut claimed_for_detect: Vec<BBox> = all_detected.iter().map(|t| t.bbox).collect();
+
+    // Trade-off: `find_booktabs_tables` runs on non-figure-owned fragments so
+    // vector chart gridlines/axis ticks are never mistaken for booktabs tables.
+    // Ruled tables sitting under table-shadow figures are already captured by
+    // `find_tables` and added to `backdrop_table_boxes` before figure filtering.
+    if let Some(g) = geom {
+        let booktabs_frags: Vec<&Fragment> = frags
+            .iter()
+            .filter(|f| {
+                !owned_by(f, &claimed_for_detect)
+                    && !frag_owned_by_figures(f, active_upright, &initial_owning_figures)
+            })
+            .collect();
+        for bt in find_booktabs_tables(g, &booktabs_frags, active_upright, &claimed_for_detect) {
+            if table_row_count(&bt) >= 2 {
+                let sorted = by_mid.get_or_insert_with(|| sort_by_vertical_mid(active_upright));
+                let spanned = extract_spanned_table(&bt, sorted);
+                if !is_bar_chart_grid(&spanned) && spanned.num_rows >= 2 {
+                    let md = table_to_markdown_or_html(&spanned);
+                    if !md.trim().is_empty() {
+                        backdrop_table_boxes.push(bt.bbox);
+                        cached_tables.push(Some(Some((spanned, md))));
+                        backdrop_eligible.push(true);
+                    } else {
+                        cached_tables.push(Some(None));
+                        backdrop_eligible.push(false);
+                    }
+                } else {
+                    cached_tables.push(Some(None));
+                    backdrop_eligible.push(false);
+                }
+            } else {
+                cached_tables.push(None);
+                backdrop_eligible.push(false);
+            }
+            claimed_for_detect.push(bt.bbox);
+            all_detected.push(bt);
+        }
+    }
+
+    // Absorb any 1-row highlight strip sitting inside a booktabs table.
+    let mut remaining_strips: Vec<DetectedTable> = Vec::new();
+    for s in single_strips {
+        let inside_existing = all_detected.iter().any(|t| {
+            let ix = (s.bbox.x1.min(t.bbox.x1) - s.bbox.x0.max(t.bbox.x0)).max(0.0);
+            let iy = (s.bbox.bottom.min(t.bbox.bottom) - s.bbox.top.max(t.bbox.top)).max(0.0);
+            s.bbox.area() > 0.0 && ix * iy >= s.bbox.area() * 0.6
+        });
+        if !inside_existing {
+            remaining_strips.push(s);
+        }
+    }
+
+    // Exclude remaining standalone strips while running borderless detection so
+    // their cells don't duplicate inside borderless tables.
+    let mut borderless_claimed = claimed_for_detect.clone();
+    for s in &remaining_strips {
+        borderless_claimed.push(s.bbox);
+    }
+    let unowned_frags: Vec<&Fragment> = frags
+        .iter()
+        .filter(|f| {
+            !owned_by(f, &borderless_claimed)
+                && !frag_owned_by_figures(f, active_upright, &initial_owning_figures)
+        })
+        .collect();
+    for bt in find_borderless_tables_with_headers(&unowned_frags, active_upright, &remaining_strips)
+    {
+        claimed_for_detect.push(bt.bbox);
+        cached_tables.push(None);
+        backdrop_eligible.push(false);
+        all_detected.push(bt);
+    }
+
+    // Merge detached 1-row header strips directly above matching tables,
+    // invalidating the cached parse whenever a target table is mutated.
+    let mut unmerged_strips: Vec<DetectedTable> = Vec::new();
+    for strip in remaining_strips {
+        let mut merged = false;
+        for (ti, tbl) in all_detected.iter_mut().enumerate() {
+            let old_bbox = tbl.bbox;
+            if try_merge_header_strip(&strip, tbl) {
+                cached_tables[ti] = None;
+                if backdrop_eligible[ti] {
+                    if let Some(pos) = backdrop_table_boxes.iter().position(|&b| b == old_bbox) {
+                        backdrop_table_boxes[pos] = tbl.bbox;
                     }
                 }
-                if block_char_indices.is_empty() {
-                    continue;
+                merged = true;
+                break;
+            }
+        }
+        if !merged {
+            unmerged_strips.push(strip);
+        }
+    }
+
+    // Include remaining unmerged 1-row strips (e.g. a trailing shaded row like
+    // the last row of an alternating-stripe table) as candidates for vertical
+    // table-band merging, then veto any strip that still remains 1 row tall so
+    // boxed captions / single-token chart boxes flow back into normal prose.
+    let has_band_candidates = all_detected.len() + unmerged_strips.len() >= 2;
+    if has_band_candidates {
+        let pre_meta: Vec<(BBox, usize, bool)> = all_detected
+            .iter()
+            .zip(backdrop_eligible.iter())
+            .map(|(t, &e)| (t.bbox, t.cells.len(), e))
+            .collect();
+        for strip in unmerged_strips {
+            cached_tables.push(None);
+            backdrop_eligible.push(false);
+            all_detected.push(strip);
+        }
+        let frag_refs: Vec<&Fragment> = frags.iter().collect();
+        let merged_indices = merge_vertical_table_bands(&mut all_detected, &frag_refs);
+        if !merged_indices.is_empty() {
+            // Allow unshaded column-aligned header rows sitting directly above
+            // merged striped tables even when the top band is a filled bar
+            // without a stroked top rule, while preserving sibling visibility
+            // in `hdr_in_other` without cloning.
+            if let Some(g) = geom {
+                extend_table_headers_above_selected(
+                    &mut all_detected,
+                    &merged_indices,
+                    &frag_refs,
+                    g,
+                    false,
+                );
+            }
+            // Re-extract all tables after a band merge and preserve backdrop
+            // eligibility for any surviving table that encloses an originally
+            // backdrop-eligible ruled/booktabs table.
+            let orig_eligible_boxes: Vec<BBox> = pre_meta
+                .iter()
+                .filter_map(|&(bb, _, e)| e.then_some(bb))
+                .collect();
+            cached_tables = vec![None; all_detected.len()];
+            backdrop_eligible = all_detected
+                .iter()
+                .map(|t| {
+                    orig_eligible_boxes.iter().any(|ob| {
+                        let ix = (t.bbox.x1.min(ob.x1) - t.bbox.x0.max(ob.x0)).max(0.0);
+                        let iy = (t.bbox.bottom.min(ob.bottom) - t.bbox.top.max(ob.top)).max(0.0);
+                        ob.area() > 0.0 && ix * iy >= ob.area() * 0.90
+                    })
+                })
+                .collect();
+            backdrop_table_boxes = all_detected
+                .iter()
+                .zip(backdrop_eligible.iter())
+                .filter_map(|(t, &e)| e.then_some(t.bbox))
+                .collect();
+        }
+    }
+
+    // Veto standalone unmerged 1-row strips (e.g. `| 23 |` chart boxes or
+    // `| Diagram 5 | ... |` caption frames): semantically a Markdown/HTML table
+    // requires at least 2 rows (header + 1 data row).
+    if all_detected.iter().any(|t| table_row_count(t) < 2) {
+        let mut kept_tables = Vec::with_capacity(all_detected.len());
+        let mut kept_cache = Vec::with_capacity(cached_tables.len());
+        let mut kept_eligible = Vec::with_capacity(backdrop_eligible.len());
+        for ((t, c), e) in all_detected
+            .into_iter()
+            .zip(cached_tables)
+            .zip(backdrop_eligible)
+        {
+            if table_row_count(&t) >= 2 {
+                kept_tables.push(t);
+                kept_cache.push(c);
+                kept_eligible.push(e);
+            }
+        }
+        all_detected = kept_tables;
+        cached_tables = kept_cache;
+        backdrop_eligible = kept_eligible;
+    }
+
+    for (ti, t) in all_detected.iter().enumerate() {
+        let entry = match cached_tables[ti].take() {
+            Some(cached) => cached,
+            None => {
+                let sorted = by_mid.get_or_insert_with(|| sort_by_vertical_mid(active_upright));
+                let spanned = extract_spanned_table(t, sorted);
+                if is_bar_chart_grid(&spanned) || spanned.num_rows < 2 {
+                    None
+                } else {
+                    let md = table_to_markdown_or_html(&spanned);
+                    (!md.trim().is_empty()).then_some((spanned, md))
                 }
-                block_char_indices.sort_unstable();
-                let block_chars: Vec<&Char> =
-                    block_char_indices.iter().map(|&k| &rot_chars[k]).collect();
-                let text = lines_to_markdown(&extract_lines(&block_chars, tol), rot_style);
-                let trimmed = text.trim();
-                if trimmed.is_empty() {
-                    continue;
+            }
+        };
+        let Some((spanned, md)) = entry else {
+            if backdrop_eligible[ti] {
+                backdrop_table_boxes.retain(|&b| b != t.bbox);
+            }
+            rendered.push(None);
+            continue;
+        };
+        let idx = rendered.len();
+        let content_len: usize = spanned.cells.iter().map(|c| c.text.chars().count()).sum();
+        let blk = include_blocks.then(|| Box::new(make_table_block(t.bbox, md.clone(), &spanned)));
+        rendered.push(Some((md, blk, content_len)));
+        table_boxes.push(t.bbox);
+        extra_table_items.push((t.bbox, idx));
+    }
+    let all_table_boxes = table_boxes;
+
+    // Re-evaluate backdrop status against validated multi-row ruled and
+    // booktabs tables (never against spurious 1-row or chart-axis borderless
+    // grids).
+    let final_has_content =
+        page_ink >= MIN_TEXT_CHARS_FOR_BACKDROP || !backdrop_table_boxes.is_empty();
+    for (i, f) in figures.iter().enumerate() {
+        is_backdrop[i] = is_backdrop_figure(f, page_size, final_has_content, &backdrop_table_boxes);
+    }
+    let owning_figures: Vec<BBox> = initial_owning_indices
+        .into_iter()
+        .filter(|&i| !is_backdrop[i])
+        .map(|i| figures[i])
+        .collect();
+    let owning_figures: &[BBox] = &owning_figures;
+    let mut active_figures: Vec<usize> = (0..figures.len()).filter(|&i| !is_backdrop[i]).collect();
+    active_figures.sort_by(|&a, &b| {
+        figures[a]
+            .top
+            .total_cmp(&figures[b].top)
+            .then_with(|| figures[a].x0.total_cmp(&figures[b].x0))
+    });
+    let active_fig_bboxes: Vec<BBox> = active_figures.iter().map(|&i| figures[i]).collect();
+
+    // Post-table prose-only global-gutter pass so multi-column tables or chart
+    // labels claimed above can never pollute prose column gutters.
+    let mut prose_frags: Vec<Fragment> = frags
+        .iter()
+        .filter(|frag| {
+            !owned_by(frag, &all_table_boxes)
+                && !frag_owned_by_figures(frag, active_upright, owning_figures)
+        })
+        .cloned()
+        .collect();
+    if prose_frags.len() < frags.len() {
+        prose_frags = split_at_global_gutters(prose_frags, active_upright);
+    }
+    let style = prose_body_style(&prose_frags, active_upright, style);
+
+    let mut items: Vec<Item> = Vec::with_capacity(prose_frags.len() + extra_table_items.len());
+    let mut surviving_boxes: Vec<BBox> =
+        Vec::with_capacity(prose_frags.len() + extra_table_items.len());
+    for (i, frag) in prose_frags.iter().enumerate() {
+        surviving_boxes.push(BBox::new(frag.x0, frag.top, frag.x1, frag.bottom));
+        items.push(Item::text(i, frag));
+    }
+
+    for group in rotated_groups {
+        let mut surviving_frags: Vec<Fragment> = Vec::new();
+        for (rf, bb) in group.rot_frags.into_iter().zip(group.frag_bboxes) {
+            let Some(page_bbox) = bb else {
+                continue;
+            };
+            let cx = (page_bbox.x0 + page_bbox.x1) / 2.0;
+            let cy = (page_bbox.top + page_bbox.bottom) / 2.0;
+            if owned_by_point(cx, cy, &all_table_boxes) {
+                continue;
+            }
+            let orig_refs: Vec<&Char> =
+                rf.chars.iter().map(|&k| &chars[group.indices[k]]).collect();
+            if rotated_frag_owned_by_figures(&page_bbox, &orig_refs, owning_figures) {
+                continue;
+            }
+            surviving_frags.push(rf);
+        }
+        if surviving_frags.is_empty() {
+            continue;
+        }
+        let rot_items: Vec<Item> = surviving_frags
+            .iter()
+            .enumerate()
+            .map(|(i, f)| Item::text(i, f))
+            .collect();
+
+        for block in reading_order(&rot_items, &surviving_frags) {
+            let mut block_char_indices: Vec<usize> = Vec::new();
+            for it in block {
+                if let ItemKind::Text(fi) = it.kind {
+                    block_char_indices.extend_from_slice(&surviving_frags[fi].chars);
                 }
-                let mut page_bbox: Option<BBox> = None;
-                let mut stream_first = usize::MAX;
-                for &k in &block_char_indices {
-                    let orig_idx = indices[k];
-                    stream_first = stream_first.min(orig_idx);
-                    let oc = &chars[orig_idx];
-                    let b = BBox::new(oc.x0, oc.top, oc.x1, oc.bottom);
-                    page_bbox = Some(match page_bbox {
-                        Some(acc) => acc.union(&b),
-                        None => b,
-                    });
+            }
+            if block_char_indices.is_empty() {
+                continue;
+            }
+            block_char_indices.sort_unstable();
+            let block_chars: Vec<&Char> = block_char_indices
+                .iter()
+                .map(|&k| &group.rot_chars[k])
+                .collect();
+            let (pblocks, rot_hstyles) =
+                lines_to_blocks_with_styles(&extract_lines(&block_chars, tol), group.rot_style);
+            let mut text = String::new();
+            for (i, pb) in pblocks.iter().enumerate() {
+                if i > 0 {
+                    let tight = matches!(pb.kind, crate::structure::ProseKind::ListItem)
+                        && matches!(pblocks[i - 1].kind, crate::structure::ProseKind::ListItem);
+                    text.push_str(if tight { "\n" } else { "\n\n" });
                 }
-                if let Some(bbox) = page_bbox {
-                    let pr_idx = pre_rendered.len();
-                    pre_rendered.push((trimmed.to_string(), bbox));
-                    items.push(Item::opaque(
-                        ItemKind::PreRendered(pr_idx),
-                        bbox,
-                        Some(stream_first),
-                    ));
-                }
+                text.push_str(&pb.markdown);
+            }
+            let trimmed = text.trim();
+            if trimmed.is_empty() {
+                continue;
+            }
+            let mut page_bbox: Option<BBox> = None;
+            let mut stream_first = usize::MAX;
+            for &k in &block_char_indices {
+                let orig_idx = group.indices[k];
+                stream_first = stream_first.min(orig_idx);
+                let oc = &chars[orig_idx];
+                let b = BBox::new(oc.x0, oc.top, oc.x1, oc.bottom);
+                page_bbox = Some(match page_bbox {
+                    Some(acc) => acc.union(&b),
+                    None => b,
+                });
+            }
+            if let Some(bbox) = page_bbox {
+                let doc_blocks = if include_blocks {
+                    let mut dbs = prose_to_document_blocks(pblocks);
+                    for db in &mut dbs {
+                        db.bbox = [bbox.x0, bbox.top, bbox.x1, bbox.bottom];
+                    }
+                    dbs
+                } else {
+                    Vec::new()
+                };
+                let pr_idx = pre_rendered.len();
+                pre_rendered.push((trimmed.to_string(), bbox, rot_hstyles, doc_blocks));
+                surviving_boxes.push(bbox);
+                items.push(Item::opaque(
+                    ItemKind::PreRendered(pr_idx),
+                    bbox,
+                    Some(stream_first),
+                ));
             }
         }
     }
 
-    for (i, t) in tables.iter().enumerate() {
-        if rendered[i].is_none() {
-            continue;
-        }
-        items.push(Item::opaque(ItemKind::Table(i), t.bbox, stream_in(&t.bbox)));
-    }
-    for (bbox, idx) in borderless_items {
+    for (bbox, idx) in extra_table_items {
+        surviving_boxes.push(bbox);
         items.push(Item::opaque(ItemKind::Table(idx), bbox, stream_in(&bbox)));
     }
-    for (i, f) in figures.iter().enumerate() {
-        items.push(Item::opaque(ItemKind::Figure(i), *f, stream_in(f)));
+
+    // Keep clean non-overlapping active figures inside `reading_order` so
+    // side-by-side figure+caption pairs and stacked chart+caption bands stay
+    // properly separated. Decouple only overlapping active figures (e.g.
+    // brochure/sidebar graphics intersecting surviving text or tables) and
+    // re-insert them afterwards so `-w 4` and `--plain` stay identical.
+    let mut decoupled_figures: Vec<usize> = Vec::new();
+    for &fig_idx in &active_figures {
+        let f = figures[fig_idx];
+        let overlaps = surviving_boxes
+            .iter()
+            .any(|b| boxes_overlap_interior(&f, b, FIGURE_OVERLAP_MIN_PT));
+        if overlaps {
+            decoupled_figures.push(fig_idx);
+        } else {
+            items.push(Item::opaque(ItemKind::Figure(fig_idx), f, stream_in(&f)));
+        }
     }
-    if items.is_empty() {
-        return Vec::new();
+    if items.is_empty() && (plain || decoupled_figures.is_empty()) {
+        return (Vec::new(), active_fig_bboxes);
     }
 
-    // Prose renders one run at a time. A run's chars are re-clustered into lines
-    // *here*, once the region is known to be a single column, which is what makes
-    // `top` clustering safe again. A table or figure ends the run, and so does the
-    // end of a block: a block boundary is a column or band boundary, where the
-    // next line sits *above* the previous one, and rendering them together would
-    // read that negative gap as no paragraph break at all.
-    let mut out: Vec<Assembled> = Vec::new();
+    // Prose renders one run at a time. Both `-w 4` and `--plain` flush runs at
+    // non-overlapping `ItemKind::Figure` boundaries identically (only omitting
+    // the emitted placeholder in `--plain`), ensuring exact layout parity.
+    let split_for_figures = !plain && !decoupled_figures.is_empty();
+    let mut slots: Vec<PlacedSlot> = Vec::new();
     let mut run: Vec<usize> = Vec::new();
-    let flush = |run: &mut Vec<usize>, out: &mut Vec<Assembled>| {
+    let mut next_run_id = 0usize;
+    let flush = |run: &mut Vec<usize>, slots: &mut Vec<PlacedSlot>, next_run_id: &mut usize| {
         if run.is_empty() {
             return;
         }
         run.sort_unstable();
         let region_chars: Vec<&Char> = run.iter().map(|&i| &active_upright[i]).collect();
         run.clear();
+        let run_bbox = region_chars
+            .iter()
+            .filter(|c| !c.text.is_whitespace())
+            .map(|c| BBox::new(c.x0, c.top, c.x1, c.bottom))
+            .reduce(|a, b| a.union(&b));
         let lines = extract_lines(&region_chars, tol);
-        let text = lines_to_markdown(&lines, style);
-        if !text.trim().is_empty() {
-            let blocks = if include_blocks {
-                prose_to_document_blocks(crate::structure::lines_to_blocks(&lines, style))
-            } else {
-                Vec::new()
-            };
-            out.push(Assembled::Text(text.trim().to_string(), blocks));
+        let (pblocks, hstyles) = lines_to_blocks_with_styles(&lines, style);
+        if pblocks.is_empty() {
+            return;
         }
+        let run_id = *next_run_id;
+        *next_run_id += 1;
+
+        if split_for_figures && pblocks.len() > 1 {
+            // Group consecutive list items so tight list newline joining is
+            // preserved verbatim when no figure sits between them.
+            let mut i = 0;
+            let mut h_cursor = 0usize;
+            while i < pblocks.len() {
+                let is_list = matches!(pblocks[i].kind, crate::structure::ProseKind::ListItem);
+                let mut end = i + 1;
+                if is_list {
+                    while end < pblocks.len()
+                        && matches!(pblocks[end].kind, crate::structure::ProseKind::ListItem)
+                    {
+                        end += 1;
+                    }
+                }
+                let slice = &pblocks[i..end];
+                let h_count = slice
+                    .iter()
+                    .filter(|pb| matches!(pb.kind, crate::structure::ProseKind::Heading))
+                    .count();
+                let grp_hstyles = hstyles[h_cursor..h_cursor + h_count].to_vec();
+                h_cursor += h_count;
+                let grp_bbox = slice
+                    .iter()
+                    .map(|pb| pb.bbox)
+                    .reduce(|a, b| a.union(&b))
+                    .unwrap_or(slice[0].bbox);
+                let grp_md = slice
+                    .iter()
+                    .map(|pb| pb.markdown.as_str())
+                    .collect::<Vec<_>>()
+                    .join(if is_list { "\n" } else { "\n\n" });
+                let doc_blks = if include_blocks {
+                    prose_to_document_blocks(slice.to_vec())
+                } else {
+                    Vec::new()
+                };
+                slots.push(PlacedSlot {
+                    assembled: Assembled::Text(grp_md, doc_blks, grp_hstyles),
+                    bbox: grp_bbox,
+                    run_id: Some(run_id),
+                });
+                i = end;
+            }
+            return;
+        }
+
+        let mut text = String::new();
+        for (i, pb) in pblocks.iter().enumerate() {
+            if i > 0 {
+                let tight = matches!(pb.kind, crate::structure::ProseKind::ListItem)
+                    && matches!(pblocks[i - 1].kind, crate::structure::ProseKind::ListItem);
+                text.push_str(if tight { "\n" } else { "\n\n" });
+            }
+            text.push_str(&pb.markdown);
+        }
+        let blocks = if include_blocks {
+            prose_to_document_blocks(pblocks)
+        } else {
+            Vec::new()
+        };
+        slots.push(PlacedSlot {
+            assembled: Assembled::Text(text, blocks, hstyles),
+            bbox: run_bbox.unwrap_or_else(|| BBox::new(0.0, 0.0, 0.0, 0.0)),
+            run_id: Some(run_id),
+        });
     };
-    for block in reading_order(&items, &frags) {
+
+    for block in reading_order(&items, &prose_frags) {
         for item in block {
             match item.kind {
                 // Char indices, not the fragment's own geometry: word splitting
                 // and de-hyphenation are `extract_lines`' business, and it needs
                 // the chars.
-                ItemKind::Text(i) => run.extend_from_slice(&frags[i].chars),
+                ItemKind::Text(i) => run.extend_from_slice(&prose_frags[i].chars),
                 ItemKind::PreRendered(i) => {
-                    flush(&mut run, &mut out);
-                    let (ref text, bbox) = pre_rendered[i];
-                    let blocks = if include_blocks {
-                        vec![DocumentBlock {
-                            page: 0,
-                            kind: if text.starts_with('#') {
-                                "heading"
-                            } else {
-                                "paragraph"
-                            }
-                            .to_string(),
-                            bbox: [bbox.x0, bbox.top, bbox.x1, bbox.bottom],
-                            text: text.trim_start_matches('#').trim().to_string(),
-                            markdown: text.clone(),
-                            level: text
-                                .starts_with('#')
-                                .then(|| text.bytes().take_while(|&b| b == b'#').count()),
-                            ordered: None,
-                            table: None,
-                            image_path: None,
-                        }]
-                    } else {
-                        Vec::new()
-                    };
-                    out.push(Assembled::Text(text.clone(), blocks));
+                    flush(&mut run, &mut slots, &mut next_run_id);
+                    let (ref text, bbox, ref rot_hstyles, ref blocks) = pre_rendered[i];
+                    slots.push(PlacedSlot {
+                        assembled: Assembled::Text(
+                            text.clone(),
+                            blocks.clone(),
+                            rot_hstyles.clone(),
+                        ),
+                        bbox,
+                        run_id: None,
+                    });
                 }
                 ItemKind::Table(i) => {
-                    flush(&mut run, &mut out);
+                    flush(&mut run, &mut slots, &mut next_run_id);
                     if let Some((md, blk, content_len)) = rendered[i].clone() {
-                        out.push(Assembled::Table(md, blk, content_len));
+                        let tb = blk.as_ref().map_or(item.bbox, |b| {
+                            BBox::new(b.bbox[0], b.bbox[1], b.bbox[2], b.bbox[3])
+                        });
+                        slots.push(PlacedSlot {
+                            assembled: Assembled::Table(md, blk, content_len),
+                            bbox: tb,
+                            run_id: None,
+                        });
                     }
                 }
-                // Plain mode emits document content only, so a figure
-                // contributes nothing at all -- and because no crop is produced,
-                // `parse_page_local` never reaches the page render that crop
-                // needs. On a figure-heavy document that render *is* the per-page
-                // cost, so plain mode is markedly faster as well as quieter.
-                // It also does not break the prose run: a figure between two
-                // paragraphs stops being a block boundary.
-                ItemKind::Figure(_) if plain => {}
                 ItemKind::Figure(i) => {
-                    flush(&mut run, &mut out);
-                    out.push(Assembled::Figure(i));
+                    flush(&mut run, &mut slots, &mut next_run_id);
+                    if !plain {
+                        slots.push(PlacedSlot {
+                            assembled: Assembled::Figure(i),
+                            bbox: figures[i],
+                            run_id: None,
+                        });
+                    }
                 }
             }
         }
-        flush(&mut run, &mut out);
+        flush(&mut run, &mut slots, &mut next_run_id);
     }
-    out
+
+    if split_for_figures {
+        for fig_idx in decoupled_figures {
+            let f = figures[fig_idx];
+            let pos = figure_insert_index(&slots, &f);
+            slots.insert(
+                pos,
+                PlacedSlot {
+                    assembled: Assembled::Figure(fig_idx),
+                    bbox: f,
+                    run_id: None,
+                },
+            );
+        }
+
+        // Re-coalesce adjacent text entries that originated from the same
+        // reading_order flush run when no figure landed between them.
+        let mut coalesced: Vec<PlacedSlot> = Vec::with_capacity(slots.len());
+        for slot in slots {
+            let merge = match (coalesced.last_mut(), &slot.assembled) {
+                (Some(prev), Assembled::Text(_, _, _)) => {
+                    prev.run_id.is_some() && prev.run_id == slot.run_id
+                }
+                _ => false,
+            };
+            if merge {
+                let prev = coalesced.last_mut().expect("checked above");
+                if let (Assembled::Text(pmd, pblks, phs), Assembled::Text(cmd, cblks, chs)) =
+                    (&mut prev.assembled, slot.assembled)
+                {
+                    pmd.push_str("\n\n");
+                    pmd.push_str(&cmd);
+                    pblks.extend(cblks);
+                    phs.extend(chs);
+                }
+                prev.bbox = prev.bbox.union(&slot.bbox);
+            } else {
+                coalesced.push(slot);
+            }
+        }
+        return (
+            coalesced.into_iter().map(|s| s.assembled).collect(),
+            active_fig_bboxes,
+        );
+    }
+
+    (
+        slots.into_iter().map(|s| s.assembled).collect(),
+        active_fig_bboxes,
+    )
 }
 
 /// Maximum pixel count allowed when pre-rendering a full page bitmap for
@@ -969,7 +1851,17 @@ pub(crate) fn parse_page_local(
     let tables = find_tables(&geom);
     let figures = find_figures(&geom, &tables, &chars);
     let num_images = geom.images.len();
-    let num_figures = figures.len();
+
+    let (assembled, active_fig_bboxes) = page_assembled_with_active_figures(
+        &chars,
+        &tables,
+        &figures,
+        Some(&geom),
+        style,
+        plain,
+        opts.include_blocks,
+    );
+    let num_figures = active_fig_bboxes.len();
 
     // Pre-render the full page once at DPI, so each figure is a crop of it
     // (matches pdfplumber's render-then-crop). Lazily rendered on first figure.
@@ -979,25 +1871,19 @@ pub(crate) fn parse_page_local(
 
     let mut elements: Vec<String> = Vec::new();
     let mut doc_blocks: Vec<DocumentBlock> = Vec::new();
+    let mut heading_styles: Vec<HeadingStyleMeta> = Vec::new();
     // Built on the first table the walk reaches; a page with no table never pays.
     let mut img_counter = 1usize;
     let mut image_count = 0usize;
     let mut local_text_len = 0usize;
     let mut pending: Vec<PendingSummary> = Vec::new();
 
-    for element in page_assembled_with_geom(
-        &chars,
-        &tables,
-        &figures,
-        Some(&geom),
-        style,
-        plain,
-        opts.include_blocks,
-    ) {
+    for element in assembled {
         match element {
-            Assembled::Text(text, mut sub_blocks) => {
+            Assembled::Text(text, mut sub_blocks, sub_hstyles) => {
                 local_text_len += text.chars().count();
                 elements.push(text);
+                heading_styles.extend(sub_hstyles);
                 if opts.include_blocks {
                     for b in &mut sub_blocks {
                         b.page = page_num;
@@ -1066,7 +1952,7 @@ pub(crate) fn parse_page_local(
                         let clip = if opts.has_form_data {
                             None
                         } else {
-                            figure_clip(&figures, page_width, page_height, scale)
+                            figure_clip(&active_fig_bboxes, page_width, page_height, scale)
                         };
                         let cfg = match clip {
                             Some((l, t, r, b)) => cfg.clip(l, t, r, b),
@@ -1153,6 +2039,7 @@ pub(crate) fn parse_page_local(
         image_count,
         page_bitmap,
         blocks: doc_blocks,
+        heading_styles,
     })
 }
 

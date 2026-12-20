@@ -7,6 +7,23 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-20
+
+### Added
+
+- **Document-wide relative heading hierarchy (`structure::normalize_heading_tiers`, `parser::normalize_document_headings`)**: carries lightweight heading style metadata from worker subprocesses and normalizes heading tiers document-wide in `O(H)` across `markdown`, `pages`, and `DocumentBlock`s (preserving public `DocumentBlock` JSON/PyO3 schema and skipping LLM figure-summary headings). Lifts real-world Tier B (`opendataloader-bench`) Heading MHS from `58.4%` to **`86.7%`** (`+28.3 pp`, surpassing `PyMuPDF4LLM`'s `84.5%`) and Domains MHS to **`100.0%`**.
+- **Open-frame interior-grid & shaded-header 2-rule tables (`src/tables.rs`)**: detects interior-grid-only slide tables with virtual outer frame synthesis (`find_open_frame_tables`, `extend_table_headers_above_selected`, `extend_unclosed_footers`), filled-header + bottom-rule booktabs tables, and vertically adjacent striped table-band merging (`merge_vertical_table_bands` with column snapping). Lifts Tier B Table TEDS from `71.2%` to **`93.0%`** (`+21.8 pp`), Cell F1 to **`86.8%`**, and Table Recall to **`95.2%`** (`40/42` tables).
+- **Glyph & inline primitives (`src/pdf.rs`, `src/text.rs`, `src/inline.rs`)**: baseline-anchored vertical box normalization (`normalize_upright_vbounds`) for inflated/collapsed font descriptors, uniform-gap tracked letter-spacing de-tracking (`detrack_spaced_words`), stream-order tie-breaking for degenerate TOC dot leaders, non-alphanumeric math-symbol bold veto (`emphasized_from`), and 3-way compound-hyphen line-break joining (`non-\nprednisone` → `non-prednisone`).
+- **Path paint style metadata (`pdf::PathStyle`)**: tracks stroke/fill colors and visibility from PDFium paths to distinguish real borders from invisible clips and backgrounds.
+
+### Fixed
+
+- **Figure ownership & `-w 4` vs `--plain` layout parity (`src/page.rs`)**: moved rotated text grouping before figure ownership with `≥ 60%` majority-containment checks (fixing clipped rotated axis labels and edge-touching prose words), isolated page/table backdrop figures (`≥ 60%` clipped page area or `≥ 70%` table enclosure while preserving text-free scans), prevented staggered raster merges from trapping corner text, and achieved `0` layout/accuracy diffs between `-w 1`, `-w 4`, and `--plain` across all 220 benchmark PDFs.
+- **Multi-column XY-cut & post-table global gutters (`src/layout.rs`, `src/text.rs`, `src/page.rs`)**: split fragments across all clear crossed gutters in one pass on post-table prose-only fragments, upgraded `try_layout_transition_y_cut` for separator-bearing bands, peeled macro margin-band headers/footers before X-cuts, fixed justified-prose row-fill measurement in `looks_tabular`, and enforced text-only `line_height` + vertically disjoint sub-row ordering in `emit_leaf`.
+- **False `colspan` splits, borderless headers & 1-row strip vetoes (`src/tables.rs`, `src/page.rs`)**: splits merged header background fills along internal column gutters (`find_colspan_internal_splits`) while keeping genuine spanning headers intact, collapses shifted-header phantom columns with rebuilt continuation bounds, attaches tight-spaced headers and 2-row borderless tables, and vetoes standalone unmerged 1-row strips (`table_row_count < 2` / post-collapse `num_rows < 2`) back to prose.
+- **Prose-only `BodyStyle` & all-level heading vetoes (`src/structure.rs`, `src/page.rs`)**: computes `BodyStyle` from non-table prose fragments (eliminating multi-page heading drift), enforces caption/lowercase/prose/math-equation vetoes across all heading levels, vetoes margin-band running headers and TOC-dense blocks (while ignoring 4-digit years), prevents merging consecutive headings of materially different font sizes, and recovers standalone chapter/numbered all-caps section headings.
+- **Benchmarks & tests**: expanded Rust unit test suite to **311 tests** (`0` failures, `0` clippy warnings); `guttersnipe` now leads every Markdown competitor on Tier B (`54.6 p/s --plain`, `44.8 MB` RSS, `94.6%` Text Sim, `92.6%` NID, `11.4%` WER, `93.0%` TEDS, `86.7%` MHS, `100%` deterministic), hits **`100.0%` across all metrics on all 8 Domains**, and parses `11_stress_10000pages` in **`0.431 s` (`23,182.5 p/s`)**.
+
 ## [0.2.0] - 2026-12-19
 
 ### Added

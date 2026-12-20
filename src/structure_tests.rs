@@ -603,17 +603,11 @@ fn test_zero_size_page_falls_back_to_join_lines() {
 
 #[test]
 fn test_single_line_slice_is_marked() {
-    // The commonest heading site in the corpus: one caption line between two
+    // The commonest heading site in the corpus: one heading line between two
     // tables. No neighbours at all, so the contrast gate must not veto it.
-    let lines = vec![mkline(
-        "Table 14.1.4.1a Demographics",
-        72.0,
-        300.0,
-        14.0,
-        0.0,
-    )];
+    let lines = vec![mkline("5.2 Demographic Summary", 72.0, 300.0, 14.0, 0.0)];
     let md = lines_to_markdown(&lines, csr_style());
-    assert_eq!(md, "## Table 14.1.4.1a Demographics");
+    assert_eq!(md, "### 5.2 Demographic Summary");
 }
 
 #[test]
@@ -638,4 +632,651 @@ fn test_soft_line_breaks_survive_inside_a_paragraph() {
     let md = lines_to_markdown(&lines, csr_style());
     assert_eq!(md.matches('\n').count(), 2, "got {md:?}");
     assert!(!md.contains("\n\n"), "got {md:?}");
+}
+
+#[test]
+fn test_heading_vetoes_drop_caps_page_nums_ellipsis_and_lowercase_h2() {
+    let mut lines = vec![
+        mkline("T", 72.0, 90.0, 24.0, 1.0),
+        mkline("49", 72.0, 140.0, 18.0, 1.0),
+        mkline("6.", 72.0, 180.0, 18.0, 1.0),
+        mkline("CellularBiology…………32", 72.0, 220.0, 14.0, 1.0),
+        mkline(
+            "two meetings are related to the initial",
+            72.0,
+            260.0,
+            14.0,
+            1.0,
+        ),
+        mkline("Tycho Brahe and Johannes Kepler", 72.0, 310.0, 20.0, 1.0),
+        mkline("(1571-1630).", 72.0, 332.0, 20.0, 1.0),
+    ];
+    body_run(&mut lines, 3, 72.0, 390.0, 15.8, 12.0);
+    let md = lines_to_markdown(&lines, csr_style());
+    assert!(
+        !md.lines().any(|l| l.starts_with("# T ") || l == "# T"),
+        "drop cap should not be heading: {md:?}"
+    );
+    assert!(
+        !md.lines()
+            .any(|l| l.starts_with("# 49") || l.starts_with("## 49")),
+        "page num should not be heading: {md:?}"
+    );
+    assert!(
+        !md.lines()
+            .any(|l| l.starts_with("# 6.") || l.starts_with("## 6.")),
+        "bare num should not be heading: {md:?}"
+    );
+    assert!(
+        !md.contains("## CellularBiology"),
+        "ellipsis dot leader should not be heading: {md:?}"
+    );
+    assert!(
+        !md.contains("## two meetings"),
+        "lowercase H2 prose should not be heading: {md:?}"
+    );
+    assert!(
+        md.contains("# Tycho Brahe and Johannes Kepler (1571-1630)."),
+        "date-only continuation should stay attached to heading: {md:?}"
+    );
+}
+
+#[test]
+fn test_all_level_caption_and_lowercase_vetoes_keep_long_titles() {
+    let style = BodyStyle {
+        size: 9.0,
+        page_height: 792.0,
+    };
+    let mut lines = vec![
+        mkline("cropping.", 56.0, 100.0, 14.4, 1.0),
+        mkline(
+            "Table 16.5. Conservation practice (P) values for terraces with underground outlets or waterways.",
+            56.0,
+            150.0,
+            14.4,
+            1.0,
+        ),
+        mkline(
+            "Upstage offers 3 AI packs that process unstructured information and data, making a tangible impact on your business",
+            56.0,
+            230.0,
+            22.0,
+            0.0,
+        ),
+    ];
+    body_run(&mut lines, 3, 56.0, 300.0, 12.0, 9.0);
+    let md = lines_to_markdown(&lines, style);
+    assert!(
+        !md.contains("# cropping."),
+        "lowercase H1 must be vetoed: {md:?}"
+    );
+    assert!(
+        !md.contains("# Table 16.5"),
+        "caption H1 must be vetoed: {md:?}"
+    );
+    assert!(
+        md.contains("# Upstage offers 3 AI packs"),
+        "long unpunctuated uppercase slide title must survive: {md:?}"
+    );
+    // Textbook H1/H2 titles ending in a period (5..9 words) must survive.
+    let mut period_titles = vec![mkline(
+        "Orion Region at Different Wavelengths.",
+        56.0,
+        100.0,
+        14.4,
+        0.0,
+    )];
+    body_run(&mut period_titles, 2, 56.0, 125.0, 12.0, 9.0);
+    period_titles.push(mkline(
+        "Activity 4. Determining CEC by replacing adsorbed cations.",
+        56.0,
+        160.0,
+        14.4,
+        1.0,
+    ));
+    body_run(&mut period_titles, 2, 56.0, 185.0, 12.0, 9.0);
+    period_titles.push(mkline(
+        "This is definitely an ordinary ten word body prose sentence here.",
+        56.0,
+        220.0,
+        14.4,
+        0.0,
+    ));
+    body_run(&mut period_titles, 3, 56.0, 300.0, 12.0, 9.0);
+    let md2 = lines_to_markdown(&period_titles, style);
+    assert!(
+        md2.contains("# Orion Region at Different Wavelengths."),
+        "short period-terminated H1 title must survive: {md2:?}"
+    );
+    assert!(
+        md2.contains("Activity 4. Determining CEC by replacing adsorbed cations.")
+            && md2
+                .lines()
+                .any(|l| l.starts_with('#') && l.contains("Activity 4.")),
+        "short numbered H1/H2 title must survive: {md2:?}"
+    );
+    assert!(
+        !md2.contains("# This is definitely"),
+        "long >=10-word prose sentence ending in period must be vetoed: {md2:?}"
+    );
+}
+
+#[test]
+fn test_different_size_adjacent_headings_do_not_merge() {
+    // Mirrors odl_01030000000200: 11pt unbolded kicker directly above 17pt bold title.
+    let style = BodyStyle {
+        size: 5.0,
+        page_height: 405.0,
+    };
+    let lines = vec![
+        mkline(
+            "Introduction of product services and key features",
+            34.9,
+            26.5,
+            11.0,
+            0.0,
+        ),
+        mkline("Key Functions by Main Service Flow", 34.1, 47.1, 17.0, 1.0),
+        mkline("Body cell text here", 34.1, 100.0, 5.0, 0.0),
+    ];
+    let (blocks, styles) = lines_to_blocks_with_styles(&lines, style);
+    let headings: Vec<&ProseBlock> = blocks
+        .iter()
+        .filter(|b| b.kind == ProseKind::Heading)
+        .collect();
+    assert_eq!(
+        headings.len(),
+        2,
+        "must not merge 11pt + 17pt headings: {headings:?}"
+    );
+    assert_eq!(
+        headings[0].text,
+        "Introduction of product services and key features"
+    );
+    assert_eq!(headings[1].text, "Key Functions by Main Service Flow");
+    assert_eq!(styles.len(), 2);
+    assert!(styles[1].size_tenths > styles[0].size_tenths);
+}
+
+#[test]
+fn test_running_header_and_footer_vetoed_while_title_survives() {
+    let style = BodyStyle {
+        size: 9.5,
+        page_height: 842.0,
+    };
+    let mut lines = vec![
+        mkline("MOHAVE COMMUNITY COLLEGE BIO181", 48.0, 20.0, 12.0, 0.0),
+        mkline("ASEAN Migration Outlook 19", 85.0, 800.0, 12.0, 0.0),
+        mkline("Main Document Title", 72.0, 42.0, 20.0, 1.0),
+    ];
+    body_run(&mut lines, 4, 72.0, 120.0, 14.0, 9.5);
+    let md = lines_to_markdown(&lines, style);
+    assert!(
+        !md.contains("# MOHAVE COMMUNITY COLLEGE"),
+        "unbolded top running header must be vetoed: {md:?}"
+    );
+    assert!(
+        !md.contains("# ASEAN Migration Outlook"),
+        "bottom footer must be vetoed even when ratio >= H2_RATIO: {md:?}"
+    );
+    assert!(
+        md.contains("# Main Document Title"),
+        "bold H1 title in top margin must survive: {md:?}"
+    );
+}
+
+#[test]
+fn test_toc_entries_vetoed_while_contents_title_survives() {
+    let style = BodyStyle {
+        size: 9.0,
+        page_height: 842.0,
+    };
+    let mut lines = vec![
+        mkline("Contents", 56.0, 60.0, 24.0, 0.0),
+        mkline(
+            "Part I. Chapter One - Exploring Your Data",
+            85.0,
+            250.0,
+            10.8,
+            0.0,
+        ),
+        mkline("Section 1.1: Overview of data 1", 85.0, 270.0, 9.0, 0.0),
+        mkline("Section 1.2: Variables and types 3", 85.0, 290.0, 9.0, 0.0),
+        mkline(
+            "Section 1.3: Distributions and spread 5",
+            85.0,
+            310.0,
+            9.0,
+            0.0,
+        ),
+        mkline(
+            "Section 1.4: Visualizing summaries 7",
+            85.0,
+            330.0,
+            9.0,
+            0.0,
+        ),
+        mkline(
+            "Section 1.5: Chapter One Self-Test 10",
+            85.0,
+            350.0,
+            9.0,
+            0.0,
+        ),
+        mkline(
+            "MENDELIAN GENETICS AND CHI-SQUARE STATISTICS . 80",
+            34.0,
+            420.0,
+            12.0,
+            0.0,
+        ),
+    ];
+    lines.push(mkline("Section 2.1: Inference 12", 85.0, 370.0, 9.0, 0.0));
+    let md = lines_to_markdown(&lines, style);
+    assert!(md.contains("# Contents"), "TOC title must survive: {md:?}");
+    assert!(
+        !md.contains("# Part I."),
+        "TOC section entry must be vetoed: {md:?}"
+    );
+    assert!(
+        !md.contains("# MENDELIAN GENETICS"),
+        "spaced-dot page-number TOC entry must be vetoed: {md:?}"
+    );
+}
+
+#[test]
+fn test_standalone_section_label_and_numbered_all_caps_heading() {
+    let style = BodyStyle {
+        size: 12.0,
+        page_height: 792.0,
+    };
+    let mut lines = vec![
+        mkline("CHAPTER 1.", 56.0, 120.0, 12.0, 0.0),
+        mkline(
+            "3. RECOLLECTION OF NATIONAL INITIATIVES",
+            56.0,
+            180.0,
+            11.0,
+            0.0,
+        ),
+    ];
+    body_run(&mut lines, 4, 56.0, 220.0, 15.0, 12.0);
+    let md = lines_to_markdown(&lines, style);
+    assert!(
+        md.contains("### CHAPTER 1."),
+        "standalone CHAPTER label should be detected: {md:?}"
+    );
+    assert!(
+        md.contains("### 3. RECOLLECTION OF NATIONAL INITIATIVES"),
+        "all-caps numbered heading slightly below body size should be detected: {md:?}"
+    );
+}
+
+#[test]
+fn test_normalize_heading_tiers_single_multi_and_numbered() {
+    // Single bold tier shifts ### -> #.
+    let single = vec![
+        HeadingStyleMeta {
+            raw_level: 3,
+            size_tenths: 110,
+            is_bold: true,
+            by_size: false,
+            numbered_depth: None,
+        },
+        HeadingStyleMeta {
+            raw_level: 3,
+            size_tenths: 110,
+            is_bold: true,
+            by_size: false,
+            numbered_depth: None,
+        },
+    ];
+    assert_eq!(normalize_heading_tiers(&single), vec![1, 1]);
+
+    // Multi-tier (d01-style): 18.5pt -> 1, 13.5pt -> 2, 11.5pt (including unnumbered) -> 3.
+    let multi = vec![
+        HeadingStyleMeta {
+            raw_level: 1,
+            size_tenths: 185,
+            is_bold: true,
+            by_size: true,
+            numbered_depth: None,
+        },
+        HeadingStyleMeta {
+            raw_level: 2,
+            size_tenths: 135,
+            is_bold: true,
+            by_size: true,
+            numbered_depth: Some(1),
+        },
+        HeadingStyleMeta {
+            raw_level: 2,
+            size_tenths: 115,
+            is_bold: true,
+            by_size: true,
+            numbered_depth: None,
+        },
+        HeadingStyleMeta {
+            raw_level: 3,
+            size_tenths: 115,
+            is_bold: true,
+            by_size: true,
+            numbered_depth: Some(2),
+        },
+    ];
+    assert_eq!(normalize_heading_tiers(&multi), vec![1, 2, 3, 3]);
+
+    // Numbered headings sharing one size tier preserve relative depth.
+    let numbered = vec![
+        HeadingStyleMeta {
+            raw_level: 2,
+            size_tenths: 140,
+            is_bold: false,
+            by_size: true,
+            numbered_depth: Some(1),
+        },
+        HeadingStyleMeta {
+            raw_level: 3,
+            size_tenths: 140,
+            is_bold: false,
+            by_size: true,
+            numbered_depth: Some(2),
+        },
+    ];
+    assert_eq!(normalize_heading_tiers(&numbered), vec![1, 2]);
+}
+
+#[test]
+fn test_math_equation_heading_veto() {
+    let style = BodyStyle {
+        size: 10.0,
+        page_height: 792.0,
+    };
+    let lines = vec![
+        mkline("This means that", 72.0, 100.0, 10.0, 0.0),
+        mkline("M = + O(hp+1).", 72.0, 120.0, 10.5, 0.0),
+        mkline("Cost = Revenue - Expense", 72.0, 150.0, 12.0, 0.0),
+        mkline(
+            "Body text follows here in normal prose.",
+            72.0,
+            175.0,
+            10.0,
+            0.0,
+        ),
+    ];
+    let md = lines_to_markdown(&lines, style);
+    assert!(
+        !md.contains("# M = + O(hp+1)."),
+        "displayed math equation must stay paragraph: {md:?}"
+    );
+    assert!(
+        md.contains("## Cost = Revenue - Expense"),
+        "prose/title equation heading must remain a heading: {md:?}"
+    );
+}
+
+#[test]
+fn test_normalize_heading_tiers_monotonic_size_first_bands() {
+    let styles = vec![
+        HeadingStyleMeta {
+            raw_level: 2,
+            size_tenths: 140,
+            is_bold: true,
+            by_size: true,
+            numbered_depth: None,
+        },
+        HeadingStyleMeta {
+            raw_level: 2,
+            size_tenths: 140,
+            is_bold: false,
+            by_size: true,
+            numbered_depth: None,
+        },
+        HeadingStyleMeta {
+            raw_level: 2,
+            size_tenths: 138,
+            is_bold: true,
+            by_size: true,
+            numbered_depth: None,
+        },
+        HeadingStyleMeta {
+            raw_level: 3,
+            size_tenths: 120,
+            is_bold: true,
+            by_size: false,
+            numbered_depth: None,
+        },
+        HeadingStyleMeta {
+            raw_level: 2,
+            size_tenths: 120,
+            is_bold: false,
+            by_size: true,
+            numbered_depth: None,
+        },
+    ];
+    assert_eq!(normalize_heading_tiers(&styles), vec![1, 2, 1, 3, 4]);
+}
+
+#[test]
+fn test_very_long_sentence_exempts_paren_year_and_all_caps() {
+    let style = BodyStyle {
+        size: 10.0,
+        page_height: 792.0,
+    };
+    let lines =
+        vec![
+        mkline(
+            "Tycho Brahe Observatory Records Compiled by Johannes Kepler in Denmark (1571-1630).",
+            72.0,
+            100.0,
+            16.0,
+            1.0,
+        ),
+        mkline("First body paragraph text follows here.", 72.0, 130.0, 10.0, 0.0),
+        mkline(
+            "ANNUAL REPORT ON NATIONAL INFRASTRUCTURE INVESTMENT AND PUBLIC TRANSIT MODERNIZATION.",
+            72.0,
+            160.0,
+            16.0,
+            1.0,
+        ),
+        mkline("Second body paragraph text follows here.", 72.0, 190.0, 10.0, 0.0),
+        mkline(
+            "This ordinary long mixed case sentence definitely ends with a period.",
+            72.0,
+            220.0,
+            16.0,
+            0.0,
+        ),
+        mkline("Third body paragraph text follows here.", 72.0, 250.0, 10.0, 0.0),
+    ];
+    let md = lines_to_markdown(&lines, style);
+    assert!(
+        md.contains(
+            "# Tycho Brahe Observatory Records Compiled by Johannes Kepler in Denmark (1571-1630)."
+        ),
+        "paren-year title must survive: {md:?}"
+    );
+    assert!(
+        md.contains("# ANNUAL REPORT ON NATIONAL INFRASTRUCTURE INVESTMENT AND PUBLIC TRANSIT MODERNIZATION."),
+        "all-caps long title must survive: {md:?}"
+    );
+    assert!(
+        !md.contains("# This ordinary long mixed case sentence definitely ends with a period."),
+        "mixed-case long prose sentence must be demoted: {md:?}"
+    );
+}
+
+#[test]
+fn test_toc_dense_ignores_four_digit_years_as_page_numbers() {
+    let style = BodyStyle {
+        size: 10.0,
+        page_height: 792.0,
+    };
+    let bib_lines = vec![
+        mkline("Key Milestones", 72.0, 100.0, 12.0, 1.0),
+        mkline(
+            "Smith et al. published baseline study 2020",
+            72.0,
+            120.0,
+            10.0,
+            0.0,
+        ),
+        mkline(
+            "Jones et al. released revised benchmark 2021",
+            72.0,
+            134.0,
+            10.0,
+            0.0,
+        ),
+        mkline(
+            "Lee et al. expanded clinical cohort 2022",
+            72.0,
+            148.0,
+            10.0,
+            0.0,
+        ),
+        mkline(
+            "Patel et al. replicated multi-site trial 2023",
+            72.0,
+            162.0,
+            10.0,
+            0.0,
+        ),
+        mkline(
+            "Garcia et al. issued final guidance 2024",
+            72.0,
+            176.0,
+            10.0,
+            0.0,
+        ),
+        mkline(
+            "Chen et al. published addendum report 2025",
+            72.0,
+            190.0,
+            10.0,
+            0.0,
+        ),
+    ];
+    let bib_md = lines_to_markdown(&bib_lines, style);
+    assert!(
+        bib_md.contains("## Key Milestones"),
+        "year-ending timeline/bibliography must not trigger toc_dense: {bib_md:?}"
+    );
+
+    let toc_lines = vec![
+        mkline("Contents", 72.0, 100.0, 16.0, 1.0),
+        mkline("Part I Overview", 72.0, 124.0, 12.0, 1.0),
+        mkline(
+            "Chapter One Introduction to Methods 12",
+            72.0,
+            140.0,
+            10.0,
+            0.0,
+        ),
+        mkline(
+            "Chapter Two Data Collection Process 24",
+            72.0,
+            154.0,
+            10.0,
+            0.0,
+        ),
+        mkline(
+            "Chapter Three Statistical Modeling 48",
+            72.0,
+            168.0,
+            10.0,
+            0.0,
+        ),
+        mkline("Chapter Four Empirical Findings 64", 72.0, 182.0, 10.0, 0.0),
+        mkline(
+            "Chapter Five Summary Conclusions 80",
+            72.0,
+            196.0,
+            10.0,
+            0.0,
+        ),
+    ];
+    let toc_md = lines_to_markdown(&toc_lines, style);
+    assert!(
+        toc_md.contains("# Contents"),
+        "TOC title must remain a heading: {toc_md:?}"
+    );
+    assert!(
+        !toc_md.contains("# Part I Overview"),
+        "sub-entry inside real TOC-dense block must be demoted: {toc_md:?}"
+    );
+}
+
+#[test]
+fn test_ends_with_paren_year_en_dash_and_numeric_citation_veto() {
+    let style = BodyStyle {
+        size: 10.0,
+        page_height: 792.0,
+    };
+    let lines = vec![
+        mkline(
+            "Tycho Brahe (1546–1601) and Johannes Kepler (1571–1630).",
+            72.0,
+            100.0,
+            12.0,
+            1.0,
+        ),
+        mkline("Body line one.", 72.0, 120.0, 10.0, 0.0),
+        mkline(
+            "Early Astronomical Tables (c. 1600).",
+            72.0,
+            140.0,
+            12.0,
+            1.0,
+        ),
+        mkline("Body line two.", 72.0, 160.0, 10.0, 0.0),
+        mkline(
+            "Results matched earlier cohorts (12).",
+            72.0,
+            180.0,
+            10.0,
+            1.0,
+        ),
+        mkline("Body line three.", 72.0, 200.0, 10.0, 0.0),
+    ];
+    let md = lines_to_markdown(&lines, style);
+    assert!(
+        md.contains("## Tycho Brahe (1546–1601) and Johannes Kepler (1571–1630)."),
+        "en-dash paren-year heading must stay exempt: {md:?}"
+    );
+    assert!(
+        md.contains("## Early Astronomical Tables (c. 1600)."),
+        "circa paren-year heading must stay exempt: {md:?}"
+    );
+    assert!(
+        !md.contains("# Results matched earlier cohorts (12)."),
+        "numeric citation ending (12). must be demoted: {md:?}"
+    );
+}
+
+#[test]
+fn test_normalize_heading_tiers_edge_cases() {
+    assert_eq!(normalize_heading_tiers(&[]), Vec::<u8>::new());
+
+    let single = vec![HeadingStyleMeta {
+        raw_level: 3,
+        size_tenths: 100,
+        is_bold: true,
+        by_size: false,
+        numbered_depth: None,
+    }];
+    assert_eq!(normalize_heading_tiers(&single), vec![1]);
+
+    // Eight distinct descending sizes must clamp tiers at Markdown's H6 ceiling.
+    let deep: Vec<HeadingStyleMeta> = (0..8)
+        .map(|i| HeadingStyleMeta {
+            raw_level: 2,
+            size_tenths: 280 - i * 25,
+            is_bold: true,
+            by_size: true,
+            numbered_depth: None,
+        })
+        .collect();
+    assert_eq!(normalize_heading_tiers(&deep), vec![1, 2, 3, 4, 5, 6, 6, 6]);
 }

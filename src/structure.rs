@@ -77,10 +77,18 @@ const MAX_HEADING_CHARS: usize = 120;
 /// "line ends full width" test -- the measured wrapped line stops 64pt short of
 /// the right margin, which such a test would have read as "not wrapped".
 const MAX_MERGE_PITCH_RATIO: f64 = 1.6;
+/// Two heading lines merge into one heading only if their font sizes stay
+/// within this ratio. Prevents merging a smaller unbolded breadcrumb/kicker
+/// line into a larger title immediately below it (e.g. 11pt vs 17pt).
+const MAX_MERGE_SIZE_RATIO: f64 = 1.15;
 /// Top and bottom fraction of the page where running heads and footers live; no
 /// heading is marked there. 0.07 of a 792pt page is 55pt, which clears the
 /// measured running heads at 36.7 and 48.3 and the footer at 746.
 const MARGIN_BAND: f64 = 0.07;
+/// Minimum ink chars required outside tables/figures before switching a page's
+/// [`BodyStyle`] from whole-page chars to prose-only chars. Avoids letting a
+/// single short title on a table-only page become its own modal size.
+pub const MIN_PROSE_BODY_INK: usize = 60;
 
 // -------------------------------------------------------------- paragraphs
 /// Vertical gap that starts a new paragraph, as a multiple of the slice's median
@@ -145,7 +153,25 @@ fn structure_enabled() -> bool {
     *ON.get_or_init(|| !crate::env_flag("PDF_NO_STRUCTURE"))
 }
 
-/// A heading candidate: its level, and which signal found it.
+/// Compact typographic metadata emitted per heading block for document-wide
+/// `O(H)` heading-tier normalization in the orchestrator. Passed in worker IPC
+/// alongside [`crate::page::PageResult`] without altering the public
+/// [`crate::page::DocumentBlock`] JSON/PyO3 schema.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct HeadingStyleMeta {
+    /// Heading level emitted by the per-page pass (`1..=6`).
+    pub raw_level: u8,
+    /// Dominant font size rounded to tenths of a point (`(size * 10.0).round()`).
+    pub size_tenths: u32,
+    /// True when the heading's ink is predominantly bold.
+    pub is_bold: bool,
+    /// True when classified by font size rather than bold-at-body-size.
+    pub by_size: bool,
+    /// Leading section-number depth (`"2."` -> `Some(1)`, `"2.1"` -> `Some(2)`).
+    pub numbered_depth: Option<u8>,
+}
+
+/// A heading candidate: its level, signal, and style metadata.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct Heading {
     level: usize,
@@ -153,6 +179,16 @@ struct Heading {
     /// contrast gate; a bold heading is body-size by definition, so contrast
     /// against its neighbours says nothing about it.
     by_size: bool,
+    size_tenths: u32,
+    is_bold: bool,
+    numbered_depth: Option<u8>,
+}
+
+fn size_to_tenths(size: f64) -> u32 {
+    if !size.is_finite() || size <= 0.0 {
+        return 0;
+    }
+    (size * 10.0).round().clamp(0.0, u32::MAX as f64) as u32
 }
 
 /// Depth of a leading section number: `5` -> 1, `5.1` -> 2, `5.1.2` -> 3, with an
@@ -215,7 +251,7 @@ fn looks_like_prose_sentence(text: &str) -> bool {
         return true;
     }
     let words = trimmed.split_whitespace().count();
-    if trimmed.ends_with('.') && words >= 5 {
+    if trimmed.ends_with('.') && words >= 5 && !ends_with_paren_year(trimmed) {
         return true;
     }
     // Lead-in sentence glued onto the start of the following sentence, e.g.
@@ -236,6 +272,177 @@ fn looks_like_prose_sentence(text: &str) -> bool {
     false
 }
 
+/// True when a heading ends with a parenthesized year or year span followed
+/// by a period (e.g. `"... Johannes Kepler (1571–1630)."` or `"(c. 1600)."`).
+/// Rejects bare numeric citations like `(1).` or `(12).` by requiring at least
+/// one contiguous 4-digit year run.
+fn ends_with_paren_year(trimmed: &str) -> bool {
+    trimmed.ends_with(").")
+        && trimmed.rfind('(').is_some_and(|open| {
+            let inner = &trimmed[open + 1..trimmed.len() - 2];
+            if inner.is_empty() {
+                return false;
+            }
+            let mut digit_run = 0usize;
+            let mut has_year = false;
+            for c in inner.chars() {
+                if c.is_ascii_digit() {
+                    digit_run += 1;
+                    if digit_run >= 4 {
+                        has_year = true;
+                    }
+                } else if matches!(c, '-' | '–' | ' ' | 'c' | '.') {
+                    digit_run = 0;
+                } else {
+                    return false;
+                }
+            }
+            has_year
+        })
+}
+
+/// True for displayed math equations promoted by slightly taller math symbol
+/// fonts (e.g. `"M = + O(hp+1)."` where math punctuation sits slightly above
+/// body size).
+fn is_math_equation_line(text: &str) -> bool {
+    let t = text.trim();
+    if !t.contains(" = ") {
+        return false;
+    }
+    let has_math_op = t.contains(" + ")
+        || t.contains(" − ")
+        || t.contains(" - ")
+        || t.contains(" / ")
+        || t.contains(" × ")
+        || t.contains('∗');
+    if !has_math_op {
+        return false;
+    }
+    // Keep prose/title equations like "Cost = Revenue - Expense" that carry
+    // multiple longer alphabetic words.
+    let long_words = t
+        .split_whitespace()
+        .filter(|w| w.chars().filter(char::is_ascii_alphabetic).count() >= 4)
+        .count();
+    long_words <= 1
+}
+
+/// True when a line ends with a dot/ellipsis leader (or spaced dot + trailing
+/// page number, e.g. `"SECTION NAME . 80"`).
+fn has_toc_dot_leader(text: &str) -> bool {
+    if text.contains("....") || text.contains("……") || text.matches('…').count() >= 3 {
+        return true;
+    }
+    // Spaced dot + trailing 1..=4 digit page number (e.g. `"STATISTICS . 80"`).
+    if let Some((before_num, num)) = text.trim_end().rsplit_once(char::is_whitespace) {
+        if (1..=4).contains(&num.len()) && num.bytes().all(|b| b.is_ascii_digit()) {
+            let trimmed_before = before_num.trim_end();
+            if trimmed_before.ends_with(" .")
+                || trimmed_before.ends_with("..")
+                || trimmed_before.ends_with('…')
+            {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+/// True when a line resembles a Table of Contents entry (dot leader, or >= 3
+/// words ending in a trailing 1..=4 digit page number).
+fn is_toc_like_line(text: &str) -> bool {
+    let t = text.trim();
+    if has_toc_dot_leader(t) {
+        return true;
+    }
+    let mut parts = t.split_whitespace().rev();
+    let Some(last) = parts.next() else {
+        return false;
+    };
+    let word_count = 1 + parts.count();
+    let is_page_num = (1..=4).contains(&last.len())
+        && last.bytes().all(|b| b.is_ascii_digit())
+        && !matches!(last.parse::<u16>(), Ok(1900..=2099));
+    word_count >= 3 && is_page_num
+}
+
+/// True when a slice has enough TOC entries to be a Table of Contents block.
+fn is_toc_dense_slice(lines: &[Line], kept: &[usize]) -> bool {
+    if kept.len() < 6 {
+        return false;
+    }
+    let toc_lines = kept
+        .iter()
+        .filter(|&&i| is_toc_like_line(&lines[i].text))
+        .count();
+    toc_lines >= 5 && (toc_lines as f64 / kept.len() as f64) >= 0.30
+}
+
+/// True when a heading text is itself a TOC/index title that should be kept
+/// even inside a TOC-dense slice.
+fn is_toc_title(text: &str) -> bool {
+    let lower = text.trim().trim_end_matches(':').to_ascii_lowercase();
+    matches!(
+        lower.as_str(),
+        "contents" | "table of contents" | "index" | "list of tables" | "list of figures"
+    )
+}
+
+/// True for standalone all-caps section divider labels at body size, such as
+/// `"CHAPTER 1."`, `"PART II."`, `"SECTION 3."`, or `"APPENDIX A."`.
+fn is_standalone_section_label(text: &str) -> bool {
+    let mut it = text.split_whitespace();
+    let (Some(kw), Some(num), None) = (it.next(), it.next(), it.next()) else {
+        return false;
+    };
+    if !matches!(kw, "CHAPTER" | "PART" | "SECTION" | "APPENDIX") {
+        return false;
+    }
+    let num = num
+        .strip_suffix('.')
+        .or_else(|| num.strip_suffix(':'))
+        .unwrap_or(num);
+    if num.is_empty() || num.len() > 8 {
+        return false;
+    }
+    let all_digits = num.bytes().all(|b| b.is_ascii_digit());
+    let all_roman = num
+        .bytes()
+        .all(|b| matches!(b, b'I' | b'V' | b'X' | b'L' | b'C' | b'D' | b'M'));
+    let single_letter = num.len() == 1 && num.bytes().all(|b| b.is_ascii_uppercase());
+    all_digits || all_roman || single_letter
+}
+
+/// True for an all-caps numbered section heading whose body text sits slightly
+/// below body size (e.g. `"3. RECOLLECTION OF NATIONAL INITIATIVES"` where
+/// only the leading `"3."` is larger).
+fn is_numbered_all_caps_heading(text: &str) -> bool {
+    let t = text.trim();
+    if t.chars().count() > 80 {
+        return false;
+    }
+    if t.ends_with(',') || t.ends_with(';') || t.ends_with('.') {
+        return false;
+    }
+    let Some((token, rest)) = t.split_once(char::is_whitespace) else {
+        return false;
+    };
+    if !token.ends_with('.') || !matches!(numbering_depth(t), Some(1..=3)) {
+        return false;
+    }
+    let rest = rest.trim();
+    let mut alpha = 0usize;
+    for c in rest.chars() {
+        if c.is_alphabetic() {
+            if !c.is_uppercase() {
+                return false;
+            }
+            alpha += 1;
+        }
+    }
+    alpha >= 4
+}
+
 /// Classify one line, before the run-level checks (length, merge, contrast).
 ///
 /// ponytail: no `font_name()` fallback for the weight-0 subset-font documents;
@@ -249,8 +456,9 @@ fn heading_level(line: &Line, style: BodyStyle) -> Option<Heading> {
     if !text.chars().any(char::is_alphanumeric) {
         return None;
     }
-    // Dot leaders: a table-of-contents entry, not a heading, however it is set.
-    if text.contains("....") {
+    // Dot leaders (ASCII, spaced already collapsed by `text::chars_to_words`,
+    // Unicode ellipsis, or spaced dot + page number): a TOC entry, not a heading.
+    if has_toc_dot_leader(text) {
         return None;
     }
     // A bulleted item is a list item even when it is short and wholly bold, which
@@ -260,17 +468,20 @@ fn heading_level(line: &Line, style: BodyStyle) -> Option<Heading> {
         return None;
     }
     let ratio = line.size / style.size;
+    let is_bold = line.bold >= HEADING_BOLD_FRACTION;
     // Running heads and footers repeat the document title in the margins; they
-    // are structurally noise even when they are set in bold. The band applies
-    // only at or near body size, because a page-top *title* also lives there:
-    // measured, "sample_doc.pdf"'s 20pt title sits at top 46 on a 792pt page,
-    // inside the 55.4pt band, while the clinical study report's running head and
-    // footer are body-size (ratio 1.00) and stay rejected.
-    if style.page_height > 0.0 && ratio < H2_RATIO {
+    // are structurally noise even when they are set in bold or slightly larger
+    // than small table/chart text.
+    if style.page_height > 0.0 {
         let band = MARGIN_BAND * style.page_height;
         // Skip negative `top` (non-zero CropBox origin where the glyph is already
         // verified inside the visible CropBox by `extract_chars_in_box`).
-        if (line.top >= 0.0 && line.top <= band) || line.bottom >= style.page_height - band {
+        let in_top_band = line.top >= 0.0 && line.top <= band;
+        let in_bottom_band = line.bottom >= style.page_height - band;
+        if in_bottom_band && (ratio < H1_RATIO || line.top >= style.page_height - band) {
+            return None;
+        }
+        if in_top_band && (ratio < H2_RATIO || (!is_bold && ratio < H1_RATIO)) {
             return None;
         }
     }
@@ -283,10 +494,14 @@ fn heading_level(line: &Line, style: BodyStyle) -> Option<Heading> {
             return None;
         }
         (3, true)
-    } else if line.bold >= HEADING_BOLD_FRACTION && ratio >= BOLD_MIN_RATIO {
+    } else if is_bold && ratio >= BOLD_MIN_RATIO {
         if is_caption_line(text) {
             return None;
         }
+        (BOLD_HEADING_LEVEL, false)
+    } else if (ratio >= BOLD_MIN_RATIO && is_standalone_section_label(text))
+        || (ratio >= 0.90 && is_numbered_all_caps_heading(text))
+    {
         (BOLD_HEADING_LEVEL, false)
     } else {
         return None;
@@ -295,7 +510,13 @@ fn heading_level(line: &Line, style: BodyStyle) -> Option<Heading> {
     // `demote_invalid_headings`, not per line: otherwise line 2 of a wrapped
     // heading (e.g. "2021 Edition" or "2 Overview") would get a different level
     // and split a single heading into two.
-    Some(Heading { level, by_size })
+    Some(Heading {
+        level,
+        by_size,
+        size_tenths: size_to_tenths(line.size),
+        is_bold,
+        numbered_depth: None,
+    })
 }
 
 /// Slice-wide measurements the paragraph rules are judged against. Per slice
@@ -458,9 +679,10 @@ fn build_blocks(lines: &[Line], kept: &[usize], style: BodyStyle) -> Vec<Block> 
         .iter()
         .map(|&i| heading_level(&lines[i], style))
         .collect();
+    let toc_dense = is_toc_dense_slice(lines, kept);
 
     let mut blocks = split_runs(lines, kept, &cand);
-    demote_invalid_headings(lines, kept, &mut blocks);
+    demote_invalid_headings(lines, kept, &mut blocks, style, toc_dense);
     let blocks = split_list_items(lines, kept, blocks);
     split_paragraphs(lines, kept, blocks, &stats)
 }
@@ -490,30 +712,43 @@ fn lines_bbox(lines: &[Line]) -> BBox {
 /// Extract structured prose blocks (kind, bounding box, plain text, and
 /// Markdown) for the given lines.
 pub fn lines_to_blocks(lines: &[Line], style: BodyStyle) -> Vec<ProseBlock> {
+    lines_to_blocks_with_styles(lines, style).0
+}
+
+/// Extract structured prose blocks alongside compact [`HeadingStyleMeta`] for
+/// every emitted heading (in reading order).
+pub(crate) fn lines_to_blocks_with_styles(
+    lines: &[Line],
+    style: BodyStyle,
+) -> (Vec<ProseBlock>, Vec<HeadingStyleMeta>) {
     if !structure_enabled() || !usable_size(style.size) {
         let joined = join_lines(lines);
         let trimmed = joined.trim();
         if trimmed.is_empty() {
-            return Vec::new();
+            return (Vec::new(), Vec::new());
         }
-        return vec![ProseBlock {
-            kind: ProseKind::Paragraph,
-            bbox: lines_bbox(lines),
-            level: None,
-            ordered: None,
-            text: trimmed.to_string(),
-            markdown: trimmed.to_string(),
-        }];
+        return (
+            vec![ProseBlock {
+                kind: ProseKind::Paragraph,
+                bbox: lines_bbox(lines),
+                level: None,
+                ordered: None,
+                text: trimmed.to_string(),
+                markdown: trimmed.to_string(),
+            }],
+            Vec::new(),
+        );
     }
     let kept: Vec<usize> = (0..lines.len())
         .filter(|&i| !lines[i].text.trim().is_empty())
         .collect();
     if kept.is_empty() {
-        return Vec::new();
+        return (Vec::new(), Vec::new());
     }
 
     let blocks = build_blocks(lines, &kept, style);
     let mut out = Vec::with_capacity(blocks.len());
+    let mut heading_styles = Vec::new();
     for b in &blocks {
         let Some(markdown) = render(lines, b) else {
             continue;
@@ -521,12 +756,21 @@ pub fn lines_to_blocks(lines: &[Line], style: BodyStyle) -> Vec<ProseBlock> {
         let range = &lines[b.start..=b.end];
         let raw_text = join_lines(range);
         let (kind, level, ordered, text) = match &b.kind {
-            Kind::Heading(h) => (
-                ProseKind::Heading,
-                Some(h.level),
-                None,
-                raw_text.replace('\n', " ").trim().to_string(),
-            ),
+            Kind::Heading(h) => {
+                heading_styles.push(HeadingStyleMeta {
+                    raw_level: h.level.min(MAX_HEADING_DEPTH) as u8,
+                    size_tenths: h.size_tenths,
+                    is_bold: h.is_bold,
+                    by_size: h.by_size,
+                    numbered_depth: h.numbered_depth,
+                });
+                (
+                    ProseKind::Heading,
+                    Some(h.level),
+                    None,
+                    raw_text.replace('\n', " ").trim().to_string(),
+                )
+            }
             Kind::Paragraph => (
                 ProseKind::Paragraph,
                 None,
@@ -549,7 +793,7 @@ pub fn lines_to_blocks(lines: &[Line], style: BodyStyle) -> Vec<ProseBlock> {
             markdown,
         });
     }
-    out
+    (out, heading_styles)
 }
 
 /// Render prose lines as Markdown: `#`..`######` headings, `-` / `1.` list
@@ -594,19 +838,38 @@ pub fn lines_to_markdown(lines: &[Line], style: BodyStyle) -> String {
 }
 
 /// Group adjacent lines that share a heading candidacy, breaking also at a
-/// dropped blank line and at a gap too wide for a wrapped heading.
+/// dropped blank line, at a gap too wide for a wrapped heading, and when
+/// adjacent heading lines differ materially in font size.
 fn split_runs(lines: &[Line], kept: &[usize], cand: &[Option<Heading>]) -> Vec<Block> {
     let mut out: Vec<Block> = Vec::new();
     for (p, &i) in kept.iter().enumerate() {
         let same_run = out.last().is_some_and(|b| {
             let prev_p = p - 1; // `out` is nonempty, so p > 0
-            cand[prev_p] == cand[p]
-                // A dropped blank line between them ends the run, which is also
-                // what keeps every block a contiguous range.
-                && b.end + 1 == i
-                && !(cand[p].is_some()
-                    && lines[i].top - lines[kept[prev_p]].top
-                        > MAX_MERGE_PITCH_RATIO * lines[i].size)
+            let same_class = match (cand[prev_p], cand[p]) {
+                (None, None) => true,
+                (Some(a), Some(c)) => a.level == c.level && a.by_size == c.by_size,
+                _ => false,
+            };
+            if !same_class || b.end + 1 != i {
+                return false;
+            }
+            if cand[p].is_some() {
+                let prev = &lines[kept[prev_p]];
+                let curr = &lines[i];
+                if curr.top - prev.top > MAX_MERGE_PITCH_RATIO * curr.size {
+                    return false;
+                }
+                let (min_sz, max_sz) = (prev.size.min(curr.size), prev.size.max(curr.size));
+                if min_sz > 0.0 && max_sz / min_sz > MAX_MERGE_SIZE_RATIO {
+                    return false;
+                }
+                let bold_mismatch =
+                    (prev.bold >= HEADING_BOLD_FRACTION) != (curr.bold >= HEADING_BOLD_FRACTION);
+                if bold_mismatch && min_sz > 0.0 && max_sz / min_sz > 1.05 {
+                    return false;
+                }
+            }
+            true
         });
         if same_run {
             if let Some(b) = out.last_mut() {
@@ -626,9 +889,15 @@ fn split_runs(lines: &[Line], kept: &[usize], cand: &[Option<Heading>]) -> Vec<B
     out
 }
 
-/// Apply the run-level heading checks: length caps, and local contrast for the
-/// size-based path.
-fn demote_invalid_headings(lines: &[Line], kept: &[usize], blocks: &mut [Block]) {
+/// Apply the run-level heading checks: length caps, caption/prose/TOC vetoes
+/// across all levels, and local contrast for the size-based path.
+fn demote_invalid_headings(
+    lines: &[Line],
+    kept: &[usize],
+    blocks: &mut [Block],
+    style: BodyStyle,
+    toc_dense: bool,
+) {
     // Position of each kept line within `kept`, for neighbour lookup.
     for bi in 0..blocks.len() {
         let Some(h) = blocks[bi].heading() else {
@@ -656,18 +925,67 @@ fn demote_invalid_headings(lines: &[Line], kept: &[usize], blocks: &mut [Block])
             .map(|l| l.text.trim())
             .collect::<Vec<_>>()
             .join(" ");
-        if h.level >= 3
-            && (is_caption_line(&merged_text) || looks_like_prose_sentence(&merged_text))
+        // Single-letter drop caps ("T", "I") and bare page numbers ("4", "49", "6.")
+        // are vetoed per merged heading block (not per line) so a wrapped heading
+        // continuation like "(1571-1630)." stays attached to its title.
+        if merged_text.chars().filter(|c| c.is_alphabetic()).count() < 2 {
+            blocks[bi].kind = Kind::Paragraph;
+            continue;
+        }
+        // Apply caption, lowercase-start, and trailing comma/semicolon vetoes
+        // across ALL heading levels so table captions (`Table 16.5...`) and
+        // lowercase prose fragments (`cropping.`) cannot inflate to `#` on
+        // table-heavy pages. Reserve the stricter `looks_like_prose_sentence`
+        // veto (trailing period at >= 5 words, mid-sentence `. `) for `h.level >= 3`
+        // so textbook H1/H2 titles ending in a period (e.g. "Orion Region at
+        // Different Wavelengths.") survive.
+        let trimmed_merged = merged_text.trim();
+        let starts_lower = trimmed_merged
+            .chars()
+            .find(|c| c.is_alphabetic())
+            .is_some_and(|c| c.is_ascii_lowercase());
+        let trailing_clause = trimmed_merged.ends_with(',') || trimmed_merged.ends_with(';');
+        let is_all_caps = !trimmed_merged.chars().any(char::is_lowercase);
+        let very_long_sentence = trimmed_merged.ends_with('.')
+            && trimmed_merged.split_whitespace().count() >= 10
+            && !ends_with_paren_year(trimmed_merged)
+            && !is_all_caps;
+        if is_caption_line(&merged_text)
+            || starts_lower
+            || trailing_clause
+            || very_long_sentence
+            || (h.level >= 3 && looks_like_prose_sentence(&merged_text))
         {
             blocks[bi].kind = Kind::Paragraph;
             continue;
         }
-        let refined_level = numbering_depth(first_text)
+        let run_size = run.iter().map(|l| l.size).fold(0.0f64, f64::max);
+        let run_bold = run.iter().map(|l| l.bold).fold(0.0f64, f64::max) >= HEADING_BOLD_FRACTION;
+        if h.by_size && !run_bold && is_math_equation_line(&merged_text) {
+            blocks[bi].kind = Kind::Paragraph;
+            continue;
+        }
+        // Inside a TOC-dense slice, demote sub-title entries (`Part I. Chapter
+        // One...`) while keeping genuine TOC titles (`Contents`, `Table of
+        // Contents`) and large `H1_RATIO` headings.
+        if toc_dense
+            && !is_toc_title(&merged_text)
+            && usable_size(style.size)
+            && run_size / style.size < H1_RATIO
+        {
+            blocks[bi].kind = Kind::Paragraph;
+            continue;
+        }
+        let num_depth = numbering_depth(first_text);
+        let refined_level = num_depth
             .map_or(h.level, |depth| h.level.max(depth + 1))
             .min(MAX_HEADING_DEPTH);
         blocks[bi].kind = Kind::Heading(Heading {
             level: refined_level,
             by_size: h.by_size,
+            size_tenths: size_to_tenths(run_size),
+            is_bold: run_bold,
+            numbered_depth: num_depth.map(|d| d.min(u8::MAX as usize) as u8),
         });
         if !h.by_size {
             continue;
@@ -678,7 +996,6 @@ fn demote_invalid_headings(lines: &[Line], kept: &[usize], blocks: &mut [Block])
         // an ordinary one-line paragraph on such a page becomes a heading.
         // Neighbours are the adjacent *blocks*, so an interior line of a
         // multi-line heading is never compared against its own siblings.
-        let run_size = run.iter().map(|l| l.size).fold(0.0f64, f64::max);
         let before = bi
             .checked_sub(1)
             .and_then(|j| kept.iter().rev().find(|&&i| i <= blocks[j].end))
@@ -699,6 +1016,100 @@ fn demote_invalid_headings(lines: &[Line], kept: &[usize], blocks: &mut [Block])
             blocks[bi].kind = Kind::Paragraph;
         }
     }
+}
+
+/// Normalize heading levels document-wide in `O(H)` time (plus `O(K log K)` over
+/// the tiny set of distinct heading sizes).
+///
+/// First clusters distinct `size_tenths` values descending into size bands
+/// (merging consecutive sizes within `max(0.8pt, 8%)` of the band anchor).
+/// Within each size band, assigns strictly monotonic sub-tiers with bold
+/// before regular so a slightly smaller bold heading (e.g. 13.8pt bold) always
+/// shares the bold tier with 14.0pt bold above 14.0pt regular. When numbered
+/// headings share a visual tier, deeper section numbers (`2.1` vs `2.`) are
+/// indented relative to the shallowest depth in that tier. All output levels
+/// are clamped to `1..=6`.
+pub fn normalize_heading_tiers(styles: &[HeadingStyleMeta]) -> Vec<u8> {
+    use std::collections::{BTreeMap, BTreeSet};
+    if styles.is_empty() {
+        return Vec::new();
+    }
+    // 1. Cluster distinct font sizes descending into size bands.
+    let distinct_sizes: BTreeSet<u32> = styles.iter().map(|s| s.size_tenths).collect();
+    let mut size_to_band: BTreeMap<u32, usize> = BTreeMap::new();
+    let mut band_anchor = 0u32;
+    let mut band_count = 0usize;
+    for sz in distinct_sizes.into_iter().rev() {
+        if band_count == 0 {
+            band_anchor = sz;
+            band_count = 1;
+        } else {
+            let tol = (band_anchor.saturating_mul(8) / 100).max(8);
+            if band_anchor.saturating_sub(sz) > tol {
+                band_anchor = sz;
+                band_count += 1;
+            }
+        }
+        size_to_band.insert(sz, band_count - 1);
+    }
+
+    // 2. Within each band, check which weights appear and assign bold -> regular.
+    let mut band_has_bold = vec![false; band_count];
+    let mut band_has_reg = vec![false; band_count];
+    for s in styles {
+        let b = size_to_band[&s.size_tenths];
+        if s.is_bold {
+            band_has_bold[b] = true;
+        } else {
+            band_has_reg[b] = true;
+        }
+    }
+    let mut band_bold_tier = vec![0usize; band_count];
+    let mut band_reg_tier = vec![0usize; band_count];
+    let mut next_tier = 1usize;
+    for b in 0..band_count {
+        if band_has_bold[b] {
+            band_bold_tier[b] = next_tier;
+            next_tier += 1;
+        }
+        if band_has_reg[b] {
+            band_reg_tier[b] = next_tier;
+            next_tier += 1;
+        }
+    }
+    let tier_of = |s: &HeadingStyleMeta| -> usize {
+        let b = size_to_band[&s.size_tenths];
+        if s.is_bold {
+            band_bold_tier[b]
+        } else {
+            band_reg_tier[b]
+        }
+    };
+
+    // 3. Track the shallowest numbered depth within each visual tier so `2.` (1)
+    // and `2.1` (2) sharing one visual tier preserve their relative nesting.
+    let mut tier_min_depth: BTreeMap<usize, u8> = BTreeMap::new();
+    for s in styles {
+        if let Some(d) = s.numbered_depth {
+            let t = tier_of(s);
+            tier_min_depth
+                .entry(t)
+                .and_modify(|cur| *cur = (*cur).min(d))
+                .or_insert(d);
+        }
+    }
+
+    styles
+        .iter()
+        .map(|s| {
+            let t = tier_of(s);
+            let depth_offset = match (s.numbered_depth, tier_min_depth.get(&t)) {
+                (Some(d), Some(&min_d)) => d.saturating_sub(min_d) as usize,
+                _ => 0,
+            };
+            (t + depth_offset).clamp(1, MAX_HEADING_DEPTH) as u8
+        })
+        .collect()
 }
 
 /// Pull list items out of the paragraph blocks, before paragraph splitting: an

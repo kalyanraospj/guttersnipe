@@ -193,3 +193,72 @@ fn test_emphasis_survives_escaping() {
     let line = mkline("BOLD a*b tail", &[true, false, false]);
     assert_eq!(emphasized_from(&line, 0), "**BOLD** a\\*b tail");
 }
+
+#[test]
+fn test_join_keeps_compound_hyphen_without_newline() {
+    let mut first = mkline("using severe non-", &[false, false, false]);
+    first.hyphenated = true;
+    let second = mkline("prednisone therapy", &[false, false]);
+    assert_eq!(
+        join_lines(&[first, second]),
+        "using severe non-prednisone therapy"
+    );
+
+    let mut self_line = mkline("a self-", &[false, false]);
+    self_line.hyphenated = true;
+    let cont = mkline("contained module", &[false, false]);
+    assert_eq!(join_lines(&[self_line, cont]), "a self-contained module");
+}
+
+#[test]
+fn test_join_compound_hyphen_before_uppercase_keeps_newline() {
+    let mut first = mkline("severe non-", &[false, false]);
+    first.hyphenated = true;
+    let second = mkline("Prednisone", &[false]);
+    assert_eq!(join_lines(&[first, second]), "severe non-\nPrednisone");
+}
+
+#[test]
+fn test_join_non_etheless_vs_non_ethical() {
+    let mut non1 = mkline("non-", &[false]);
+    non1.hyphenated = true;
+    let etheless = mkline("etheless important", &[false, false]);
+    assert_eq!(join_lines(&[non1, etheless]), "nonetheless important");
+
+    let mut non2 = mkline("non-", &[false]);
+    non2.hyphenated = true;
+    let ethical = mkline("ethical behavior", &[false, false]);
+    assert_eq!(join_lines(&[non2, ethical]), "non-ethical behavior");
+}
+
+#[test]
+fn test_bold_symbol_only_runs_are_not_wrapped() {
+    // Simulates TeX CMSY10 minus sign reported bold on odl_01030000000144.
+    let line = mkline(
+        "M \u{2212} Q(h) = e \u{2212} 2.7525",
+        &[false, true, false, false, false, true, false],
+    );
+    assert_eq!(
+        emphasized_from(&line, 0),
+        "M \u{2212} Q(h) = e \u{2212} 2.7525"
+    );
+
+    // Standalone punctuation/bullet runs are also skipped.
+    let punct = mkline("Item + = \u{2022} value", &[false, true, true, true, false]);
+    assert_eq!(emphasized_from(&punct, 0), "Item + = \u{2022} value");
+}
+
+#[test]
+fn test_bold_alphanumeric_runs_keep_trailing_punctuation() {
+    let note = mkline("Note: see details", &[true, false, false]);
+    assert_eq!(emphasized_from(&note, 0), "**Note:** see details");
+
+    let lead = mkline(
+        "Filtered task names. Continue here.",
+        &[true, true, true, false, false],
+    );
+    assert_eq!(
+        emphasized_from(&lead, 0),
+        "**Filtered task names.** Continue here."
+    );
+}

@@ -27,11 +27,12 @@ use std::borrow::Cow;
 /// [`crate::text::Char::line_break_hyphen`]), drop it and concatenate the two
 /// halves with no separator.
 ///
-/// The flag is load-bearing: "severe non-" / "prednisone" has the same shape but
-/// its hyphen is real punctuation that must survive. We rely on PDFium's own
-/// soft-hyphen judgement rather than guessing from the `'-'` glyph, and require
-/// the continuation to start with a lowercase letter -- a following capital or
-/// digit signals a new sentence or item, not the tail of a broken word.
+/// PDFium flags *every* trailing line-end hyphen (including literal ASCII `'-'`
+/// in compounds like `"non-\nprednisone"` or `"self-\ncontained"`) as
+/// `line_break_hyphen`. For unambiguously hyphenated standalone prefixes we keep
+/// the hyphen and join without inserting a newline; otherwise we drop the soft
+/// hyphen and concatenate the two halves into one word. A following capital or
+/// digit signals a new sentence or item, so the line break is preserved.
 ///
 /// Takes a slice so [`crate::structure`] can join a sub-range of a slice's lines
 /// (one paragraph, one heading) through this same logic rather than
@@ -56,11 +57,26 @@ where
     let mut prev_hyphenated = false;
     for (i, line) in lines.iter().enumerate() {
         let text = text_of(i, line);
-        let joinable = prev_hyphenated
-            && out.ends_with('-')
-            && text.chars().next().is_some_and(char::is_lowercase);
-        if joinable {
-            out.pop(); // drop the hyphen; the two halves become one word
+        let next_is_lowercase = text.chars().next().is_some_and(char::is_lowercase);
+        if prev_hyphenated && out.ends_with('-') && next_is_lowercase {
+            // PDFium flags *every* trailing line-end hyphen (including literal ASCII
+            // '-' in compounds like "non-\nprednisone" or "self-\ncontained") as
+            // `line_break_hyphen`. Keep the hyphen for unambiguously hyphenated
+            // standalone prefixes so compounds survive line wraps without a newline.
+            // Narrow exclusion for "non-\netheless" (one word) so "non-\nethical"
+            // and "non-\nethyl" retain their compound hyphen.
+            let prev_word = out
+                .strip_suffix('-')
+                .and_then(|s| s.rsplit(|c: char| !c.is_alphabetic()).next())
+                .unwrap_or("");
+            let keep_compound_hyphen = (prev_word.eq_ignore_ascii_case("self")
+                && text.chars().take_while(|c| c.is_lowercase()).count() >= 2)
+                || (prev_word.eq_ignore_ascii_case("non")
+                    && text.chars().take_while(|c| c.is_lowercase()).count() >= 4
+                    && !text.starts_with("etheless"));
+            if !keep_compound_hyphen {
+                out.pop(); // drop the soft hyphen; the two halves become one word
+            }
         } else if !out.is_empty() {
             out.push('\n');
         }
@@ -213,26 +229,36 @@ pub(crate) fn emphasized_from(line: &Line, skip_words: usize) -> Cow<'_, str> {
     }
 
     let mut out = String::with_capacity(escaped.len() + 8);
-    let mut open = false;
-    for (i, word) in words.iter().enumerate().skip(skip_words) {
-        let first = i == skip_words;
-        if line.bold_words[i] && !open {
-            if !first {
-                out.push(' ');
-            }
-            out.push_str("**");
-            open = true;
-        } else if !line.bold_words[i] && open {
-            out.push_str("**");
-            out.push(' ');
-            open = false;
-        } else if !first {
+    let mut i = skip_words;
+    while i < words.len() {
+        let is_bold = line.bold_words[i];
+        let mut j = i + 1;
+        while j < words.len() && line.bold_words[j] == is_bold {
+            j += 1;
+        }
+        if i > skip_words {
             out.push(' ');
         }
-        out.push_str(word);
-    }
-    if open {
-        out.push_str("**");
+        // Never wrap standalone math/symbol/punctuation runs (e.g., TeX CMSY10
+        // minus signs) in `**...**`. Runs containing at least one alphanumeric
+        // character keep their punctuation inside the emphasis span.
+        let wrap = is_bold
+            && words[i..j]
+                .iter()
+                .any(|w| w.chars().any(char::is_alphanumeric));
+        if wrap {
+            out.push_str("**");
+        }
+        for (k, word) in words[i..j].iter().enumerate() {
+            if k > 0 {
+                out.push(' ');
+            }
+            out.push_str(word);
+        }
+        if wrap {
+            out.push_str("**");
+        }
+        i = j;
     }
     Cow::Owned(out)
 }

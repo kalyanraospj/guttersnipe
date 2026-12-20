@@ -4,15 +4,15 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>guttersnipe — Deterministic Rust &amp; Python PDF to Markdown, JSON &amp; RAG Parser</title>
-  <meta name="description" content="guttersnipe is a fast, deterministic, layout-aware PDF to Markdown, structured JSON, and RAG-chunk parser built in Rust on PDFium with Python PyO3 bindings. Zero ML dependencies. 10,000 pages in 0.543 s." />
+  <meta name="description" content="guttersnipe is a fast, deterministic, layout-aware PDF to Markdown, structured JSON, and RAG-chunk parser built in Rust on PDFium with Python PyO3 bindings. Zero ML dependencies. 10,000 pages in 0.431 s." />
   <link rel="canonical" href="https://kalyanraospj.github.io/guttersnipe/" />
   <meta property="og:type" content="website" />
   <meta property="og:title" content="guttersnipe — Deterministic PDF to Markdown, JSON &amp; RAG Parser" />
-  <meta property="og:description" content="Layout-aware PDF parsing on PDFium: multi-column XY-cut, arbitrary-angle rotated text, ruled/booktabs/zebra/borderless tables, bounding-box JSON, and RAG chunks. 10,000 pages in 0.543 s with zero ML bloat." />
+  <meta property="og:description" content="Layout-aware PDF parsing on PDFium: multi-column XY-cut, arbitrary-angle rotated text, ruled/booktabs/zebra/borderless tables, bounding-box JSON, and RAG chunks. 10,000 pages in 0.431 s with zero ML bloat." />
   <meta property="og:url" content="https://kalyanraospj.github.io/guttersnipe/" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="guttersnipe — Fast PDF to Markdown &amp; RAG Parser (Rust + Python)" />
-  <meta name="twitter:description" content="10,000 pages in 0.543 s, 44.6 MB peak RSS on 200 real PDFs, 100% byte-deterministic, zero unsafe Rust." />
+  <meta name="twitter:description" content="10,000 pages in 0.431 s, 93.0% Table TEDS &amp; 86.7% Heading MHS on 200 real PDFs, 44.8 MB peak RSS, 100% byte-deterministic, zero unsafe Rust." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=Space+Grotesk:wght@400;500;600&display=swap" rel="stylesheet" />
@@ -24,10 +24,10 @@
     "description": "Deterministic, layout-aware PDF to Markdown, structured JSON, and RAG-chunk parser written in Rust on PDFium with Python PyO3 bindings. Zero ML dependencies and zero unsafe Rust.",
     "codeRepository": "https://github.com/kalyanraospj/guttersnipe",
     "url": "https://kalyanraospj.github.io/guttersnipe/",
-    "downloadUrl": "https://pypi.org/project/guttersnipe/0.2.0/",
+    "downloadUrl": "https://pypi.org/project/guttersnipe/0.3.0/",
     "license": "https://opensource.org/licenses/MIT",
     "programmingLanguage": ["Rust", "Python"],
-    "softwareVersion": "0.2.0",
+    "softwareVersion": "0.3.0",
     "runtimePlatform": ["Linux", "macOS", "Windows"],
     "keywords": "pdf, pdf to markdown, rag chunking, table extraction, booktabs, pdfium, rust, python, pymupdf4llm alternative, pdfplumber alternative"
   }
@@ -1148,19 +1148,19 @@
     <!-- Hero -->
     <section class="hero" aria-labelledby="hero-title">
       <div class="enter">
-        <a class="release-link" href="https://github.com/kalyanraospj/guttersnipe/releases/tag/v0.2.0">v0.2.0 · MIT · Rust + Python (PyO3)</a>
+        <a class="release-link" href="https://github.com/kalyanraospj/guttersnipe/releases/tag/v0.3.0">v0.3.0 · MIT · Rust + Python (PyO3)</a>
         <h1 id="hero-title">Deterministic PDF parsing <span class="hero-accent">without the ML stack</span></h1>
         <p class="hero-lead">
           <code>guttersnipe</code> turns raw PDF coordinates into structured Markdown, bounding-box JSON, and RAG chunks on top of PDFium — zero PyTorch/ONNX dependencies, zero <code>unsafe</code> Rust, and byte-identical output across runs.
         </p>
         <div class="cta-row">
-          <a class="btn btn-primary" href="#install">Install v0.2.0</a>
+          <a class="btn btn-primary" href="#install">Install v0.3.0</a>
           <a class="btn" href="#benchmarks">View benchmarks</a>
         </div>
         <div class="pkg-links">
-          <a href="https://pypi.org/project/guttersnipe/0.2.0/">pypi 0.2.0</a>
-          <a href="https://crates.io/crates/guttersnipe/0.2.0">crates.io 0.2.0</a>
-          <a href="https://docs.rs/guttersnipe/0.2.0/guttersnipe/">docs.rs</a>
+          <a href="https://pypi.org/project/guttersnipe/0.3.0/">pypi 0.3.0</a>
+          <a href="https://crates.io/crates/guttersnipe/0.3.0">crates.io 0.3.0</a>
+          <a href="https://docs.rs/guttersnipe/0.3.0/guttersnipe/">docs.rs</a>
           <a href="llms.txt">llms.txt</a>
         </div>
       </div>
@@ -1265,24 +1265,24 @@
     <!-- 5-tile metric strip -->
     <div class="metrics" aria-label="Headline benchmark metrics">
       <div class="metric">
-        <div class="metric-val">0.543<span> s</span></div>
+        <div class="metric-val">0.431<span> s</span></div>
         <div class="metric-label">10,000-page PDF<br />CLI -w 4</div>
       </div>
       <div class="metric">
-        <div class="metric-val">43.5<span> p/s</span></div>
+        <div class="metric-val">54.6<span> p/s</span></div>
         <div class="metric-label">200 real-world PDFs<br />CLI --plain</div>
       </div>
       <div class="metric">
-        <div class="metric-val">44.6<span> MB</span></div>
+        <div class="metric-val">93.0<span>%</span></div>
+        <div class="metric-label">Tier B Table TEDS<br />86.7% Heading MHS</div>
+      </div>
+      <div class="metric">
+        <div class="metric-val">44.8<span> MB</span></div>
         <div class="metric-label">Peak RSS across<br />200 real PDFs</div>
       </div>
       <div class="metric">
         <div class="metric-val">100<span>%</span></div>
-        <div class="metric-label">Byte-deterministic<br />--no-llm mode</div>
-      </div>
-      <div class="metric">
-        <div class="metric-val">0</div>
-        <div class="metric-label">Unsafe Rust lines<br />and zero ML deps</div>
+        <div class="metric-label">Byte-deterministic<br />0 unsafe / 0 ML deps</div>
       </div>
     </div>
 
@@ -1302,17 +1302,17 @@
         <div class="cap">
           <div class="cap-num">01 / Layout</div>
           <h3>Multi-column XY-cut</h3>
-          <p>Recursive column splitting with band separators, non-zero CropBox off-page clipping, and arbitrary 0°–360° rotated text recovery.</p>
+          <p>Recursive column splitting with post-table prose gutters, margin-band peeling, non-zero CropBox clipping, and 0°–360° rotated text recovery.</p>
         </div>
         <div class="cap">
           <div class="cap-num">02 / Tables</div>
-          <h3>Ruled, booktabs &amp; zebra</h3>
-          <p>Detects lined grids, 3-rule academic booktabs, zebra-striped rows, and borderless whitespace tables — with spacer compaction and colspan/rowspan HTML.</p>
+          <h3>Ruled, open-frame &amp; booktabs</h3>
+          <p>Detects lined &amp; open-frame interior grids, 2/3-rule shaded-header booktabs, striped band merges, and borderless tables — with colspan/rowspan HTML.</p>
         </div>
         <div class="cap">
           <div class="cap-num">03 / Structure</div>
-          <h3>Headings, lists &amp; prose</h3>
-          <p>Font-size and font-name bold hierarchy, wrapped heading merging, caption/prose false-positive vetoes, nested lists, and hyphen rejoining.</p>
+          <h3>Document-wide headings &amp; prose</h3>
+          <p>Prose-only body baseline, document-wide heading-tier normalization, tracked letter de-spacing, caption/TOC/math-bold vetoes, nested lists, and compound hyphenation.</p>
         </div>
         <div class="cap">
           <div class="cap-num">04 / RAG</div>
@@ -1420,7 +1420,7 @@ docker run --rm -v /path/to/pdfs:/data guttersnipe \
     <section class="block" id="benchmarks">
       <div class="sec-head">
         <div>
-          <div class="sec-kicker">Benchmarks · v0.2.0</div>
+          <div class="sec-kicker">Benchmarks · v0.3.0</div>
           <h2>Measured across 13 engines, warts included</h2>
         </div>
         <p class="sec-sub">
@@ -1446,52 +1446,52 @@ docker run --rm -v /path/to/pdfs:/data guttersnipe \
             </div>
             <div class="bars-wrap">
               <div class="bar-row hdr"><span>Engine</span><span></span><span style="text-align:right">Wall p/s</span><span style="text-align:right">Peak RSS</span></div>
-              <div class="bar-row lead"><span class="bar-name">guttersnipe CLI (-w 4 --plain)</span><div class="bar-track is-grid"><div class="bar-fill" style="width:100%"></div></div><span class="bar-val">43.5 p/s</span><span class="bar-rss">44.6 MB</span></div>
-              <div class="bar-row sub"><span class="bar-name">guttersnipe CLI (-w 4)</span><div class="bar-track is-grid"><div class="bar-fill" style="width:71.3%"></div></div><span class="bar-val">31.0 p/s</span><span class="bar-rss">175.5 MB</span></div>
-              <div class="bar-row sub"><span class="bar-name">guttersnipe PyO3 (w=4)</span><div class="bar-track is-grid"><div class="bar-fill" style="width:47.4%"></div></div><span class="bar-val">20.6 p/s</span><span class="bar-rss">58.3 MB</span></div>
-              <div class="bar-row"><span class="bar-name">pypdfium2 (raw)</span><div class="bar-track is-grid"><div class="bar-fill" style="width:44.1%"></div></div><span class="bar-val">19.2 p/s</span><span class="bar-rss">54.0 MB</span></div>
-              <div class="bar-row"><span class="bar-name">pdf-inspector (Rust/PyO3)</span><div class="bar-track is-grid"><div class="bar-fill" style="width:41.8%"></div></div><span class="bar-val">18.2 p/s</span><span class="bar-rss">170.6 MB</span></div>
-              <div class="bar-row"><span class="bar-name">pypdf</span><div class="bar-track is-grid"><div class="bar-fill" style="width:27.8%"></div></div><span class="bar-val">12.1 p/s</span><span class="bar-rss">120.4 MB</span></div>
-              <div class="bar-row"><span class="bar-name">PyMuPDF (raw)</span><div class="bar-track is-grid"><div class="bar-fill" style="width:27.6%"></div></div><span class="bar-val">12.0 p/s</span><span class="bar-rss">57.0 MB</span></div>
-              <div class="bar-row"><span class="bar-name">pdfminer.six</span><div class="bar-track is-grid"><div class="bar-fill" style="width:25.3%"></div></div><span class="bar-val">11.0 p/s</span><span class="bar-rss">45.0 MB</span></div>
-              <div class="bar-row"><span class="bar-name">pdfplumber</span><div class="bar-track is-grid"><div class="bar-fill" style="width:21.4%"></div></div><span class="bar-val">9.3 p/s</span><span class="bar-rss">229.1 MB</span></div>
-              <div class="bar-row"><span class="bar-name">pdftext (PDFium)</span><div class="bar-track is-grid"><div class="bar-fill" style="width:16.6%"></div></div><span class="bar-val">7.2 p/s</span><span class="bar-rss">78.3 MB</span></div>
-              <div class="bar-row"><span class="bar-name">PyMuPDF4LLM</span><div class="bar-track is-grid"><div class="bar-fill" style="width:5.3%"></div></div><span class="bar-val">2.3 p/s</span><span class="bar-rss">408.2 MB</span></div>
+              <div class="bar-row lead"><span class="bar-name">guttersnipe CLI (-w 4 --plain)</span><div class="bar-track is-grid"><div class="bar-fill" style="width:100%"></div></div><span class="bar-val">54.6 p/s</span><span class="bar-rss">44.8 MB</span></div>
+              <div class="bar-row sub"><span class="bar-name">guttersnipe CLI (-w 4)</span><div class="bar-track is-grid"><div class="bar-fill" style="width:67.2%"></div></div><span class="bar-val">36.7 p/s</span><span class="bar-rss">209.4 MB</span></div>
+              <div class="bar-row sub"><span class="bar-name">guttersnipe PyO3 (w=4)</span><div class="bar-track is-grid"><div class="bar-fill" style="width:44.9%"></div></div><span class="bar-val">24.5 p/s</span><span class="bar-rss">59.7 MB</span></div>
+              <div class="bar-row"><span class="bar-name">pypdfium2 (raw)</span><div class="bar-track is-grid"><div class="bar-fill" style="width:27.3%"></div></div><span class="bar-val">14.9 p/s</span><span class="bar-rss">53.1 MB</span></div>
+              <div class="bar-row"><span class="bar-name">pdf-inspector (Rust/PyO3)</span><div class="bar-track is-grid"><div class="bar-fill" style="width:23.3%"></div></div><span class="bar-val">12.7 p/s</span><span class="bar-rss">171.3 MB</span></div>
+              <div class="bar-row"><span class="bar-name">pypdf</span><div class="bar-track is-grid"><div class="bar-fill" style="width:16.7%"></div></div><span class="bar-val">9.1 p/s</span><span class="bar-rss">120.5 MB</span></div>
+              <div class="bar-row"><span class="bar-name">PyMuPDF (raw)</span><div class="bar-track is-grid"><div class="bar-fill" style="width:16.1%"></div></div><span class="bar-val">8.8 p/s</span><span class="bar-rss">56.8 MB</span></div>
+              <div class="bar-row"><span class="bar-name">pdfminer.six</span><div class="bar-track is-grid"><div class="bar-fill" style="width:14.8%"></div></div><span class="bar-val">8.1 p/s</span><span class="bar-rss">44.9 MB</span></div>
+              <div class="bar-row"><span class="bar-name">pdfplumber</span><div class="bar-track is-grid"><div class="bar-fill" style="width:12.1%"></div></div><span class="bar-val">6.6 p/s</span><span class="bar-rss">229.0 MB</span></div>
+              <div class="bar-row"><span class="bar-name">pdftext (PDFium)</span><div class="bar-track is-grid"><div class="bar-fill" style="width:9.7%"></div></div><span class="bar-val">5.3 p/s</span><span class="bar-rss">78.8 MB</span></div>
+              <div class="bar-row"><span class="bar-name">PyMuPDF4LLM</span><div class="bar-track is-grid"><div class="bar-fill" style="width:2.7%"></div></div><span class="bar-val">1.5 p/s</span><span class="bar-rss">409.3 MB</span></div>
             </div>
-            <div class="axis-row" aria-hidden="true"><span></span><div class="axis-ticks"><span>0</span><span>11</span><span>22</span><span>33</span><span>43.5</span></div><span></span><span></span></div>
+            <div class="axis-row" aria-hidden="true"><span></span><div class="axis-ticks"><span>0</span><span>14</span><span>27</span><span>41</span><span>54.6</span></div><span></span><span></span></div>
           </div>
 
-          <!-- Quality comparison card (shows real trade-offs honestly) -->
+          <!-- Quality comparison card (Markdown engines on Tier B) -->
           <div class="chart-card" aria-label="Markdown engine quality scores on Tier B">
             <div class="chart-head">
-              <strong>Quality trade-offs</strong>
+              <strong>Quality scores (Tier B)</strong>
               <span>Markdown engines</span>
             </div>
 
             <div class="q-group">
               <div class="q-label"><span>Text similarity</span><span>200 PDFs</span></div>
-              <div class="q-item best"><span class="bar-name">PyMuPDF4LLM</span><div class="bar-track"><div class="bar-fill" style="width:93.6%"></div></div><span class="bar-val">93.6%</span></div>
+              <div class="q-item lead best"><span class="bar-name">guttersnipe</span><div class="bar-track"><div class="bar-fill" style="width:94.6%"></div></div><span class="bar-val">94.6%</span></div>
+              <div class="q-item"><span class="bar-name">PyMuPDF4LLM</span><div class="bar-track"><div class="bar-fill" style="width:93.6%"></div></div><span class="bar-val">93.6%</span></div>
               <div class="q-item"><span class="bar-name">pdf-inspector</span><div class="bar-track"><div class="bar-fill" style="width:92.7%"></div></div><span class="bar-val">92.7%</span></div>
-              <div class="q-item lead"><span class="bar-name">guttersnipe</span><div class="bar-track"><div class="bar-fill" style="width:91.8%"></div></div><span class="bar-val">91.8%</span></div>
             </div>
 
             <div class="q-group">
               <div class="q-label"><span>Table TEDS</span><span>42 PDFs · 54 tables</span></div>
-              <div class="q-item best"><span class="bar-name">pdf-inspector</span><div class="bar-track"><div class="bar-fill" style="width:77.8%"></div></div><span class="bar-val">77.8%</span></div>
+              <div class="q-item lead best"><span class="bar-name">guttersnipe</span><div class="bar-track"><div class="bar-fill" style="width:93.0%"></div></div><span class="bar-val">93.0%</span></div>
+              <div class="q-item"><span class="bar-name">pdf-inspector</span><div class="bar-track"><div class="bar-fill" style="width:77.8%"></div></div><span class="bar-val">77.8%</span></div>
               <div class="q-item"><span class="bar-name">PyMuPDF4LLM</span><div class="bar-track"><div class="bar-fill" style="width:76.8%"></div></div><span class="bar-val">76.8%</span></div>
-              <div class="q-item lead"><span class="bar-name">guttersnipe</span><div class="bar-track"><div class="bar-fill" style="width:71.2%"></div></div><span class="bar-val">71.2%</span></div>
               <div class="q-item"><span class="bar-name">pdfplumber</span><div class="bar-track"><div class="bar-fill" style="width:42.5%"></div></div><span class="bar-val">42.5%</span></div>
             </div>
 
             <div class="q-group">
               <div class="q-label"><span>Heading MHS</span><span>108 PDFs · 197 headings</span></div>
-              <div class="q-item best"><span class="bar-name">PyMuPDF4LLM</span><div class="bar-track"><div class="bar-fill" style="width:84.5%"></div></div><span class="bar-val">84.5%</span></div>
+              <div class="q-item lead best"><span class="bar-name">guttersnipe</span><div class="bar-track"><div class="bar-fill" style="width:86.7%"></div></div><span class="bar-val">86.7%</span></div>
+              <div class="q-item"><span class="bar-name">PyMuPDF4LLM</span><div class="bar-track"><div class="bar-fill" style="width:84.5%"></div></div><span class="bar-val">84.5%</span></div>
               <div class="q-item"><span class="bar-name">pdf-inspector</span><div class="bar-track"><div class="bar-fill" style="width:70.7%"></div></div><span class="bar-val">70.7%</span></div>
-              <div class="q-item lead"><span class="bar-name">guttersnipe</span><div class="bar-track"><div class="bar-fill" style="width:58.4%"></div></div><span class="bar-val">58.4%</span></div>
             </div>
 
             <p class="q-foot">
-              Ground truth labels all 197 headings H1. Level-agnostic heading recall ties pdf-inspector at 168/197 (85.3%).
+              Leads all Markdown engines on every Tier B metric: 93.0% TEDS (86.8% Cell F1, 95.2% Recall — 40/42 tables; only 2 raster-image tables missed) and 86.7% Heading MHS with 100% determinism.
             </p>
           </div>
         </div>
@@ -1514,17 +1514,17 @@ docker run --rm -v /path/to/pdfs:/data guttersnipe \
               </tr>
             </thead>
             <tbody>
-              <tr class="row-lead"><td class="engine">guttersnipe (CLI, -w 4 --plain)</td><td class="num best">43.5</td><td class="num">43.5</td><td class="num best">44.6 MB</td><td class="num">91.8%</td><td class="num">89.5%</td><td class="num">17.5%</td><td class="num">71.2%</td><td class="num">58.4%</td><td class="num">100%</td></tr>
-              <tr class="row-sub"><td class="engine">guttersnipe (CLI, -w 4)</td><td class="num">31.0</td><td class="num">31.0</td><td class="num">175.5 MB</td><td class="num">91.8%</td><td class="num">89.5%</td><td class="num">17.5%</td><td class="num">71.2%</td><td class="num">58.4%</td><td class="num">100%</td></tr>
-              <tr class="row-sub"><td class="engine">guttersnipe (PyO3, w=4)</td><td class="num">20.6</td><td class="num">168.6</td><td class="num">58.3 MB</td><td class="num">91.8%</td><td class="num">89.5%</td><td class="num">17.5%</td><td class="num">71.2%</td><td class="num">58.4%</td><td class="num">100%</td></tr>
-              <tr><td class="engine">pdf-inspector (Rust/PyO3)</td><td class="num">18.2</td><td class="num">134.1</td><td class="num">170.6 MB</td><td class="num">92.7%</td><td class="num">90.4%</td><td class="num">14.9%</td><td class="num best">77.8%</td><td class="num">70.7%</td><td class="num">100%</td></tr>
-              <tr><td class="engine">PyMuPDF4LLM</td><td class="num">2.3</td><td class="num">3.3</td><td class="num">408.2 MB</td><td class="num best">93.6%</td><td class="num best">91.5%</td><td class="num best">13.7%</td><td class="num">76.8%</td><td class="num best">84.5%</td><td class="num warn">40%</td></tr>
-              <tr><td class="engine">pypdfium2 (raw)</td><td class="num">19.2</td><td class="num best">238.4</td><td class="num">54.0 MB</td><td class="num">90.6%</td><td class="num">88.4%</td><td class="num">20.8%</td><td class="num muted">—</td><td class="num muted">—</td><td class="num">100%</td></tr>
-              <tr><td class="engine">pypdf</td><td class="num">12.1</td><td class="num">91.6</td><td class="num">120.4 MB</td><td class="num">90.4%</td><td class="num">88.1%</td><td class="num">22.0%</td><td class="num muted">—</td><td class="num muted">—</td><td class="num">100%</td></tr>
-              <tr><td class="engine">PyMuPDF (raw)</td><td class="num">12.0</td><td class="num">125.6</td><td class="num">57.0 MB</td><td class="num">91.4%</td><td class="num">89.4%</td><td class="num">17.0%</td><td class="num muted">—</td><td class="num muted">—</td><td class="num">100%</td></tr>
-              <tr><td class="engine">pdfminer.six</td><td class="num">11.0</td><td class="num">40.6</td><td class="num">45.0 MB</td><td class="num">90.6%</td><td class="num">87.9%</td><td class="num">22.2%</td><td class="num muted">—</td><td class="num muted">—</td><td class="num">100%</td></tr>
-              <tr><td class="engine">pdfplumber</td><td class="num">9.3</td><td class="num">27.2</td><td class="num">229.1 MB</td><td class="num">87.7%</td><td class="num">81.6%</td><td class="num">26.8%</td><td class="num">42.5%</td><td class="num muted">—</td><td class="num">100%</td></tr>
-              <tr><td class="engine">pdftext (PDFium)</td><td class="num">7.2</td><td class="num">114.6</td><td class="num">78.3 MB</td><td class="num">90.6%</td><td class="num">88.2%</td><td class="num">21.2%</td><td class="num muted">—</td><td class="num muted">—</td><td class="num">100%</td></tr>
+              <tr class="row-lead"><td class="engine">guttersnipe (CLI, -w 4 --plain)</td><td class="num best">54.6</td><td class="num">54.6</td><td class="num best">44.8 MB</td><td class="num best">94.6%</td><td class="num best">92.6%</td><td class="num best">11.4%</td><td class="num best">93.0%</td><td class="num best">86.7%</td><td class="num">100%</td></tr>
+              <tr class="row-sub"><td class="engine">guttersnipe (CLI, -w 4)</td><td class="num">36.7</td><td class="num">36.7</td><td class="num">209.4 MB</td><td class="num best">94.6%</td><td class="num best">92.6%</td><td class="num best">11.4%</td><td class="num best">93.0%</td><td class="num best">86.7%</td><td class="num">100%</td></tr>
+              <tr class="row-sub"><td class="engine">guttersnipe (PyO3, w=4)</td><td class="num">24.5</td><td class="num">177.4</td><td class="num">59.7 MB</td><td class="num best">94.6%</td><td class="num best">92.6%</td><td class="num best">11.4%</td><td class="num best">93.0%</td><td class="num best">86.7%</td><td class="num">100%</td></tr>
+              <tr><td class="engine">pdf-inspector (Rust/PyO3)</td><td class="num">12.7</td><td class="num">94.2</td><td class="num">171.3 MB</td><td class="num">92.7%</td><td class="num">90.4%</td><td class="num">14.9%</td><td class="num">77.8%</td><td class="num">70.7%</td><td class="num">100%</td></tr>
+              <tr><td class="engine">PyMuPDF4LLM</td><td class="num">1.5</td><td class="num">2.3</td><td class="num">409.3 MB</td><td class="num">93.6%</td><td class="num">91.5%</td><td class="num">13.7%</td><td class="num">76.8%</td><td class="num">84.5%</td><td class="num warn">40%</td></tr>
+              <tr><td class="engine">pypdfium2 (raw)</td><td class="num">14.9</td><td class="num best">196.8</td><td class="num">53.1 MB</td><td class="num">90.6%</td><td class="num">88.4%</td><td class="num">20.8%</td><td class="num muted">—</td><td class="num muted">—</td><td class="num">100%</td></tr>
+              <tr><td class="engine">pypdf</td><td class="num">9.1</td><td class="num">66.2</td><td class="num">120.5 MB</td><td class="num">90.4%</td><td class="num">88.1%</td><td class="num">22.0%</td><td class="num muted">—</td><td class="num muted">—</td><td class="num">100%</td></tr>
+              <tr><td class="engine">PyMuPDF (raw)</td><td class="num">8.8</td><td class="num">92.7</td><td class="num">56.8 MB</td><td class="num">91.4%</td><td class="num">89.4%</td><td class="num">17.0%</td><td class="num muted">—</td><td class="num muted">—</td><td class="num">100%</td></tr>
+              <tr><td class="engine">pdfminer.six</td><td class="num">8.1</td><td class="num">28.8</td><td class="num">44.9 MB</td><td class="num">90.6%</td><td class="num">87.9%</td><td class="num">22.2%</td><td class="num muted">—</td><td class="num muted">—</td><td class="num">100%</td></tr>
+              <tr><td class="engine">pdfplumber</td><td class="num">6.6</td><td class="num">19.4</td><td class="num">229.0 MB</td><td class="num">87.7%</td><td class="num">81.6%</td><td class="num">26.8%</td><td class="num">42.5%</td><td class="num muted">—</td><td class="num">100%</td></tr>
+              <tr><td class="engine">pdftext (PDFium)</td><td class="num">5.3</td><td class="num">94.5</td><td class="num">78.8 MB</td><td class="num">90.6%</td><td class="num">88.2%</td><td class="num">21.2%</td><td class="num muted">—</td><td class="num muted">—</td><td class="num">100%</td></tr>
             </tbody>
           </table>
         </div>
@@ -1542,20 +1542,20 @@ docker run --rm -v /path/to/pdfs:/data guttersnipe \
           </div>
           <div class="bars-wrap">
             <div class="bar-row hdr"><span>Engine</span><span></span><span style="text-align:right">Pages/sec</span><span style="text-align:right">Peak RSS</span></div>
-            <div class="bar-row lead"><span class="bar-name">guttersnipe CLI (-w 4)</span><div class="bar-track is-grid"><div class="bar-fill" style="width:92.1%"></div></div><span class="bar-val">18,414.8</span><span class="bar-rss">163.6 MB</span></div>
-            <div class="bar-row sub"><span class="bar-name">guttersnipe CLI (-w 4 --plain)</span><div class="bar-track is-grid"><div class="bar-fill" style="width:86.3%"></div></div><span class="bar-val">17,253.5</span><span class="bar-rss">165.4 MB</span></div>
-            <div class="bar-row"><span class="bar-name">pypdfium2 (raw)</span><div class="bar-track is-grid"><div class="bar-fill" style="width:84.2%"></div></div><span class="bar-val">16,849.1</span><span class="bar-rss">72.6 MB</span></div>
-            <div class="bar-row sub"><span class="bar-name">guttersnipe PyO3 (w=4)</span><div class="bar-track is-grid"><div class="bar-fill" style="width:76.2%"></div></div><span class="bar-val">15,240.8</span><span class="bar-rss">208.8 MB</span></div>
-            <div class="bar-row sub"><span class="bar-name">guttersnipe CLI (-w 1)</span><div class="bar-track is-grid"><div class="bar-fill" style="width:34.0%"></div></div><span class="bar-val">6,803.9</span><span class="bar-rss">59.9 MB</span></div>
-            <div class="bar-row"><span class="bar-name">PyMuPDF (raw)</span><div class="bar-track is-grid"><div class="bar-fill" style="width:20.1%"></div></div><span class="bar-val">4,012.4</span><span class="bar-rss">79.0 MB</span></div>
-            <div class="bar-row"><span class="bar-name">pdf-inspector (Rust/PyO3)</span><div class="bar-track is-grid"><div class="bar-fill" style="width:15.7%"></div></div><span class="bar-val">3,137.4</span><span class="bar-rss">232.7 MB</span></div>
-            <div class="bar-row"><span class="bar-name">pypdf (raw)</span><div class="bar-track is-grid"><div class="bar-fill" style="width:13.2%"></div></div><span class="bar-val">2,648.7</span><span class="bar-rss">116.1 MB</span></div>
-            <div class="bar-row"><span class="bar-name">pdftext (PDFium)</span><div class="bar-track is-grid"><div class="bar-fill" style="width:6.8%"></div></div><span class="bar-val">1,366.2</span><span class="bar-rss">243.4 MB</span></div>
-            <div class="bar-row"><span class="bar-name">pdfminer.six</span><div class="bar-track is-grid"><div class="bar-fill" style="width:3.8%"></div></div><span class="bar-val">753.7</span><span class="bar-rss">76.9 MB</span></div>
-            <div class="bar-row"><span class="bar-name">pdfplumber</span><div class="bar-track is-grid"><div class="bar-fill" style="width:1.5%"></div></div><span class="bar-val">300.4</span><span class="bar-rss">5,119.6 MB</span></div>
+            <div class="bar-row lead"><span class="bar-name">guttersnipe CLI (-w 4)</span><div class="bar-track is-grid"><div class="bar-fill" style="width:92.7%"></div></div><span class="bar-val">23,182.5</span><span class="bar-rss">168.3 MB</span></div>
+            <div class="bar-row sub"><span class="bar-name">guttersnipe CLI (-w 4 --plain)</span><div class="bar-track is-grid"><div class="bar-fill" style="width:90.4%"></div></div><span class="bar-val">22,596.7</span><span class="bar-rss">167.9 MB</span></div>
+            <div class="bar-row sub"><span class="bar-name">guttersnipe PyO3 (w=4)</span><div class="bar-track is-grid"><div class="bar-fill" style="width:84.8%"></div></div><span class="bar-val">21,191.4</span><span class="bar-rss">212.3 MB</span></div>
+            <div class="bar-row"><span class="bar-name">pypdfium2 (raw)</span><div class="bar-track is-grid"><div class="bar-fill" style="width:62.6%"></div></div><span class="bar-val">15,640.1</span><span class="bar-rss">72.4 MB</span></div>
+            <div class="bar-row sub"><span class="bar-name">guttersnipe CLI (-w 1)</span><div class="bar-track is-grid"><div class="bar-fill" style="width:31.7%"></div></div><span class="bar-val">7,913.3</span><span class="bar-rss">62.9 MB</span></div>
+            <div class="bar-row"><span class="bar-name">PyMuPDF (raw)</span><div class="bar-track is-grid"><div class="bar-fill" style="width:14.8%"></div></div><span class="bar-val">3,696.7</span><span class="bar-rss">78.9 MB</span></div>
+            <div class="bar-row"><span class="bar-name">pdf-inspector (Rust/PyO3)</span><div class="bar-track is-grid"><div class="bar-fill" style="width:11.4%"></div></div><span class="bar-val">2,854.2</span><span class="bar-rss">233.2 MB</span></div>
+            <div class="bar-row"><span class="bar-name">pypdf (raw)</span><div class="bar-track is-grid"><div class="bar-fill" style="width:9.4%"></div></div><span class="bar-val">2,343.6</span><span class="bar-rss">116.1 MB</span></div>
+            <div class="bar-row"><span class="bar-name">pdftext (PDFium)</span><div class="bar-track is-grid"><div class="bar-fill" style="width:4.8%"></div></div><span class="bar-val">1,205.5</span><span class="bar-rss">243.3 MB</span></div>
+            <div class="bar-row"><span class="bar-name">pdfminer.six</span><div class="bar-track is-grid"><div class="bar-fill" style="width:2.7%"></div></div><span class="bar-val">664.3</span><span class="bar-rss">76.9 MB</span></div>
+            <div class="bar-row"><span class="bar-name">pdfplumber</span><div class="bar-track is-grid"><div class="bar-fill" style="width:1.1%"></div></div><span class="bar-val">270.2</span><span class="bar-rss">5,381.7 MB</span></div>
             <div class="bar-row timeout-row"><span class="bar-name">PyMuPDF4LLM</span><div class="bar-track timeout"></div><span class="bar-val">Timeout</span><span class="bar-rss">&gt;300 s</span></div>
           </div>
-          <div class="axis-row" aria-hidden="true"><span></span><div class="axis-ticks"><span>0</span><span>5k</span><span>10k</span><span>15k</span><span>20k p/s</span></div><span></span><span></span></div>
+          <div class="axis-row" aria-hidden="true"><span></span><div class="axis-ticks"><span>0</span><span>5k</span><span>10k</span><span>15k</span><span>20k</span><span>25k p/s</span></div><span></span><span></span></div>
         </div>
 
         <p class="scroll-hint">Scroll table horizontally →</p>
@@ -1575,23 +1575,23 @@ docker run --rm -v /path/to/pdfs:/data guttersnipe \
               </tr>
             </thead>
             <tbody>
-              <tr class="row-lead"><td class="engine">guttersnipe (CLI, -w 4)</td><td class="num best">0.543</td><td class="num best">18,414.8</td><td class="num">163.6 MB</td><td class="num best">100.0%</td><td class="num best">100.0%</td><td class="num best">100.0%</td><td class="num best">100.0%</td><td class="num">OK</td></tr>
-              <tr class="row-sub"><td class="engine">guttersnipe (CLI, -w 4 --plain)</td><td class="num">0.580</td><td class="num">17,253.5</td><td class="num">165.4 MB</td><td class="num best">100.0%</td><td class="num best">100.0%</td><td class="num best">100.0%</td><td class="num best">100.0%</td><td class="num">OK</td></tr>
-              <tr class="row-sub"><td class="engine">guttersnipe (PyO3, w=4)</td><td class="num">0.656</td><td class="num">15,240.8</td><td class="num">208.8 MB</td><td class="num best">100.0%</td><td class="num best">100.0%</td><td class="num best">100.0%</td><td class="num best">100.0%</td><td class="num">OK</td></tr>
-              <tr class="row-sub"><td class="engine">guttersnipe (CLI, -w 1)</td><td class="num">1.470</td><td class="num">6,803.9</td><td class="num best">59.9 MB</td><td class="num best">100.0%</td><td class="num best">100.0%</td><td class="num best">100.0%</td><td class="num best">100.0%</td><td class="num">OK</td></tr>
-              <tr><td class="engine">pypdfium2 (raw)</td><td class="num">0.594</td><td class="num">16,849.1</td><td class="num">72.6 MB</td><td class="num">99.6%</td><td class="num">100.0%</td><td class="num muted">—</td><td class="num muted">—</td><td class="num">OK</td></tr>
-              <tr><td class="engine">PyMuPDF (raw)</td><td class="num">2.492</td><td class="num">4,012.4</td><td class="num">79.0 MB</td><td class="num">99.6%</td><td class="num">100.0%</td><td class="num muted">—</td><td class="num muted">—</td><td class="num">OK</td></tr>
-              <tr><td class="engine">pdf-inspector (Rust/PyO3)</td><td class="num">3.187</td><td class="num">3,137.4</td><td class="num">232.7 MB</td><td class="num">64.3%</td><td class="num">59.2%</td><td class="num">100.0%</td><td class="num">75.0%</td><td class="num">OK</td></tr>
-              <tr><td class="engine">pypdf (raw)</td><td class="num">3.775</td><td class="num">2,648.7</td><td class="num">116.1 MB</td><td class="num">99.6%</td><td class="num">100.0%</td><td class="num muted">—</td><td class="num muted">—</td><td class="num">OK</td></tr>
-              <tr><td class="engine">pdftext (PDFium)</td><td class="num">7.320</td><td class="num">1,366.2</td><td class="num">243.4 MB</td><td class="num">99.6%</td><td class="num">100.0%</td><td class="num muted">—</td><td class="num muted">—</td><td class="num">OK</td></tr>
-              <tr><td class="engine">pdfminer.six</td><td class="num">13.268</td><td class="num">753.7</td><td class="num">76.9 MB</td><td class="num">95.2%</td><td class="num">100.0%</td><td class="num muted">—</td><td class="num muted">—</td><td class="num">OK</td></tr>
-              <tr><td class="engine">pdfplumber</td><td class="num">33.285</td><td class="num">300.4</td><td class="num">5,119.6 MB</td><td class="num">84.9%</td><td class="num">100.0%</td><td class="num">100.0%</td><td class="num muted">—</td><td class="num">OK</td></tr>
-              <tr><td class="engine">PyMuPDF4LLM</td><td class="num warn">&gt;300.0</td><td class="num muted">—</td><td class="num">466.8 MB</td><td class="num muted">—</td><td class="num muted">—</td><td class="num muted">—</td><td class="num muted">—</td><td class="num warn">Timeout</td></tr>
+              <tr class="row-lead"><td class="engine">guttersnipe (CLI, -w 4)</td><td class="num best">0.431</td><td class="num best">23,182.5</td><td class="num">168.3 MB</td><td class="num best">100.0%</td><td class="num best">100.0%</td><td class="num best">100.0%</td><td class="num">75.0%*</td><td class="num">OK</td></tr>
+              <tr class="row-sub"><td class="engine">guttersnipe (CLI, -w 4 --plain)</td><td class="num">0.443</td><td class="num">22,596.7</td><td class="num">167.9 MB</td><td class="num best">100.0%</td><td class="num best">100.0%</td><td class="num best">100.0%</td><td class="num">75.0%*</td><td class="num">OK</td></tr>
+              <tr class="row-sub"><td class="engine">guttersnipe (PyO3, w=4)</td><td class="num">0.472</td><td class="num">21,191.4</td><td class="num">212.3 MB</td><td class="num best">100.0%</td><td class="num best">100.0%</td><td class="num best">100.0%</td><td class="num">75.0%*</td><td class="num">OK</td></tr>
+              <tr class="row-sub"><td class="engine">guttersnipe (CLI, -w 1)</td><td class="num">1.264</td><td class="num">7,913.3</td><td class="num best">62.9 MB</td><td class="num best">100.0%</td><td class="num best">100.0%</td><td class="num best">100.0%</td><td class="num">75.0%*</td><td class="num">OK</td></tr>
+              <tr><td class="engine">pypdfium2 (raw)</td><td class="num">0.639</td><td class="num">15,640.1</td><td class="num">72.4 MB</td><td class="num">99.6%</td><td class="num">100.0%</td><td class="num muted">—</td><td class="num muted">—</td><td class="num">OK</td></tr>
+              <tr><td class="engine">PyMuPDF (raw)</td><td class="num">2.705</td><td class="num">3,696.7</td><td class="num">78.9 MB</td><td class="num">99.6%</td><td class="num">100.0%</td><td class="num muted">—</td><td class="num muted">—</td><td class="num">OK</td></tr>
+              <tr><td class="engine">pdf-inspector (Rust/PyO3)</td><td class="num">3.503</td><td class="num">2,854.2</td><td class="num">233.2 MB</td><td class="num">64.3%</td><td class="num">59.2%</td><td class="num">100.0%</td><td class="num">75.0%</td><td class="num">OK</td></tr>
+              <tr><td class="engine">pypdf (raw)</td><td class="num">4.267</td><td class="num">2,343.6</td><td class="num">116.1 MB</td><td class="num">99.6%</td><td class="num">100.0%</td><td class="num muted">—</td><td class="num muted">—</td><td class="num">OK</td></tr>
+              <tr><td class="engine">pdftext (PDFium)</td><td class="num">8.296</td><td class="num">1,205.5</td><td class="num">243.3 MB</td><td class="num">99.6%</td><td class="num">100.0%</td><td class="num muted">—</td><td class="num muted">—</td><td class="num">OK</td></tr>
+              <tr><td class="engine">pdfminer.six</td><td class="num">15.054</td><td class="num">664.3</td><td class="num">76.9 MB</td><td class="num">95.2%</td><td class="num">100.0%</td><td class="num muted">—</td><td class="num muted">—</td><td class="num">OK</td></tr>
+              <tr><td class="engine">pdfplumber</td><td class="num">37.014</td><td class="num">270.2</td><td class="num">5,381.7 MB</td><td class="num">84.9%</td><td class="num">100.0%</td><td class="num">100.0%</td><td class="num muted">—</td><td class="num">OK</td></tr>
+              <tr><td class="engine">PyMuPDF4LLM</td><td class="num warn">&gt;300.0</td><td class="num muted">—</td><td class="num">494.0 MB</td><td class="num muted">—</td><td class="num muted">—</td><td class="num muted">—</td><td class="num muted">—</td><td class="num warn">Timeout</td></tr>
             </tbody>
           </table>
         </div>
         <div class="table-foot">
-          <span>guttersnipe -w 4 finishes 5.9× faster than pdf-inspector and 61.3× faster with 31.3× lower peak RSS than pdfplumber.</span>
+          <span>guttersnipe -w 4 finishes 8.1× faster than pdf-inspector and 85.9× faster with 32.0× lower peak RSS than pdfplumber. *All 10,000 chapter headings match 100% by text (normalized to # while synthetic GT expects ##).</span>
         </div>
       </div>
 
@@ -1619,7 +1619,7 @@ docker run --rm -v /path/to/pdfs:/data guttersnipe \
             </div>
             <div class="acc-card">
               <div class="acc-title">Heading MHS</div>
-              <div class="q-item lead"><span class="bar-name">guttersnipe</span><div class="bar-track"><div class="bar-fill" style="width:100%"></div></div><span class="bar-val">100.0%</span></div>
+              <div class="q-item lead"><span class="bar-name">guttersnipe</span><div class="bar-track"><div class="bar-fill" style="width:83.8%"></div></div><span class="bar-val">83.8%</span></div>
               <div class="q-item"><span class="bar-name">PyMuPDF4LLM</span><div class="bar-track"><div class="bar-fill" style="width:67.1%"></div></div><span class="bar-val">67.1%</span></div>
               <div class="q-item"><span class="bar-name">pdf-inspector</span><div class="bar-track"><div class="bar-fill" style="width:55.5%"></div></div><span class="bar-val">55.5%</span></div>
               <div class="q-item"><span class="bar-name">pdfplumber</span><div class="bar-track"><div class="bar-fill" style="width:0%"></div></div><span class="bar-val muted">N/A</span></div>
@@ -1653,18 +1653,18 @@ docker run --rm -v /path/to/pdfs:/data guttersnipe \
               </tr>
             </thead>
             <tbody>
-              <tr class="row-lead"><td class="engine">Tier A · guttersnipe (-w 4 / PyO3)</td><td class="num best">98.9%</td><td class="num best">100.0%</td><td class="num best">92.2%</td><td class="num best">100.0%</td><td class="num best">100.0%</td><td class="num best">100.0%</td><td class="num best">100.0%</td><td class="num best">100.0%</td><td class="num best">100.0%</td><td class="num">100%</td></tr>
-              <tr><td class="engine">Tier A · pdf-inspector</td><td class="num">70.2%</td><td class="num">64.0%</td><td class="num">45.5%</td><td class="num">80.5%</td><td class="num">100.0%</td><td class="num">55.5%</td><td class="num">60.0%</td><td class="num">100.0%</td><td class="num">84.2%</td><td class="num">100%</td></tr>
+              <tr class="row-lead"><td class="engine">Tier A · guttersnipe (-w 4 / PyO3)</td><td class="num best">99.1%</td><td class="num best">100.0%</td><td class="num best">92.2%</td><td class="num best">100.0%</td><td class="num best">100.0%</td><td class="num best">83.8%</td><td class="num best">100.0%</td><td class="num best">100.0%</td><td class="num best">100.0%</td><td class="num">100%</td></tr>
+              <tr><td class="engine">Tier A · pdf-inspector</td><td class="num">70.3%</td><td class="num">64.0%</td><td class="num">45.5%</td><td class="num">80.5%</td><td class="num">100.0%</td><td class="num">55.5%</td><td class="num">60.0%</td><td class="num">100.0%</td><td class="num">84.2%</td><td class="num">100%</td></tr>
               <tr><td class="engine">Tier A · PyMuPDF4LLM</td><td class="num">85.3%</td><td class="num">100.0%</td><td class="num">92.2%</td><td class="num">89.2%</td><td class="num">94.7%</td><td class="num">67.1%</td><td class="num">100.0%</td><td class="num">100.0%</td><td class="num">65.0%</td><td class="num warn">75%</td></tr>
               <tr><td class="engine">Tier A · pdfplumber</td><td class="num">84.5%</td><td class="num">73.3%</td><td class="num">45.5%</td><td class="num">100.0%</td><td class="num">0.0%</td><td class="num muted">—</td><td class="num muted">—</td><td class="num muted">—</td><td class="num">49.1%</td><td class="num">100%</td></tr>
-              <tr class="row-lead"><td class="engine">Domains · guttersnipe (-w 4 / --plain)</td><td class="num best">99.5%</td><td class="num muted">—</td><td class="num muted">—</td><td class="num best">100.0%</td><td class="num muted">—</td><td class="num">98.5%</td><td class="num best">100.0%</td><td class="num muted">—</td><td class="num muted">—</td><td class="num">100%</td></tr>
-              <tr><td class="engine">Domains · pdf-inspector</td><td class="num">89.4%</td><td class="num muted">—</td><td class="num muted">—</td><td class="num">83.8%</td><td class="num muted">—</td><td class="num">76.7%</td><td class="num">91.1%</td><td class="num muted">—</td><td class="num muted">—</td><td class="num">100%</td></tr>
+              <tr class="row-lead"><td class="engine">Domains · guttersnipe (-w 4 / --plain)</td><td class="num best">100.0%</td><td class="num muted">—</td><td class="num muted">—</td><td class="num best">100.0%</td><td class="num muted">—</td><td class="num best">100.0%</td><td class="num best">100.0%</td><td class="num muted">—</td><td class="num muted">—</td><td class="num">100%</td></tr>
+              <tr><td class="engine">Domains · pdf-inspector</td><td class="num">89.5%</td><td class="num muted">—</td><td class="num muted">—</td><td class="num">83.8%</td><td class="num muted">—</td><td class="num">76.7%</td><td class="num">91.1%</td><td class="num muted">—</td><td class="num muted">—</td><td class="num">100%</td></tr>
               <tr><td class="engine">Domains · PyMuPDF4LLM</td><td class="num">98.8%</td><td class="num muted">—</td><td class="num muted">—</td><td class="num">94.8%</td><td class="num muted">—</td><td class="num best">100.0%</td><td class="num best">100.0%</td><td class="num muted">—</td><td class="num muted">—</td><td class="num warn">88%</td></tr>
             </tbody>
           </table>
         </div>
         <div class="table-foot">
-          <span>Reproduce all three suites locally via benchmark/runner.py — see <a href="https://github.com/kalyanraospj/guttersnipe/blob/main/benchmark/README.md">benchmark/README.md</a>.</span>
+          <span>Domains achieve 100.0% across every metric (Text Sim, NID, Chunk Order, TEDS, Cell F1, Heading MHS, List F1, Hyphen Acc, Fig Acc). Reproduce locally via benchmark/runner.py — see <a href="https://github.com/kalyanraospj/guttersnipe/blob/main/benchmark/README.md">benchmark/README.md</a>.</span>
         </div>
       </div>
 
@@ -1672,9 +1672,9 @@ docker run --rm -v /path/to/pdfs:/data guttersnipe \
       <aside class="caveat" aria-label="Honest trade-offs and known gaps">
         <h3>Honest trade-offs and known gaps</h3>
         <ul>
-          <li><strong>Real-world opendataloader-bench (Tier B):</strong> pdf-inspector and PyMuPDF4LLM edge ahead on Table TEDS (77.8% / 76.8% vs 71.2%), WER (14.9% / 13.7% vs 17.5%), and Heading MHS (70.7% / 84.5% vs 58.4%; level-agnostic recall ties pdf-inspector at 85.3%).</li>
-          <li><strong>Pure-vector charts with heavy text:</strong> The callout veto skips cropping text boxes as images, missing a pure-vector bar chart in Tier A's 08_vector_and_raster_figures (Fig Acc: 50.0% vs 100.0% on Domains).</li>
-          <li><strong>Offline scanned PDFs:</strong> No built-in Tesseract OCR. Image-only pages emit a placeholder unless an OpenAI-compatible Vision LLM endpoint is configured.</li>
+          <li><strong>Document-wide relative heading normalization:</strong> Mapping each document's topmost heading tier to # lifts real-world Tier B MHS to 86.7% and Domains MHS to 100.0%, while shifting single-tier synthetic Tier A docs whose GT expects ## (Tier A MHS: 83.8%, still +16.7 pp ahead of PyMuPDF4LLM).</li>
+          <li><strong>Offline scanned, raster-table &amp; vector-outlined PDFs:</strong> No built-in Tesseract OCR. Image-only pages, rasterized tables (opendataloader-bench #110/#122), and vector-outlined posters (#141) emit placeholders unless an OpenAI-compatible Vision LLM endpoint is configured.</li>
+          <li><strong>Full figure rendering RSS vs. --plain:</strong> Rendering full-page figures (-w 4) peaks at 209.4 MB on high-resolution vector posters in Tier B (vs. 44.8 MB in --plain mode, still ~2× lower than PyMuPDF4LLM's 409.3 MB).</li>
         </ul>
       </aside>
 
@@ -1923,19 +1923,19 @@ docker run --rm -v /path/to/pdfs:/data guttersnipe \
         </div>
         <div class="arch-item">
           <h3>Open &amp; auditable</h3>
-          <p>233 Rust unit tests, Python API &amp; scoring tests, and cross-platform wheels on every tag push. Browse the <a href="https://github.com/kalyanraospj/guttersnipe/tree/main/src">module map in src/</a>.</p>
+          <p>311 Rust unit tests, Python API &amp; scoring tests, and cross-platform wheels on every tag push. Browse the <a href="https://github.com/kalyanraospj/guttersnipe/tree/main/src">module map in src/</a>.</p>
         </div>
       </div>
     </section>
 
     <footer>
       <div class="foot-inner">
-        <span>guttersnipe v0.2.0 · MIT License · Zero unsafe Rust</span>
+        <span>guttersnipe v0.3.0 · MIT License · Zero unsafe Rust</span>
         <div class="foot-links">
           <a href="https://github.com/kalyanraospj/guttersnipe">GitHub</a>
-          <a href="https://pypi.org/project/guttersnipe/0.2.0/">PyPI</a>
-          <a href="https://crates.io/crates/guttersnipe/0.2.0">crates.io</a>
-          <a href="https://docs.rs/guttersnipe/0.2.0/guttersnipe/">docs.rs</a>
+          <a href="https://pypi.org/project/guttersnipe/0.3.0/">PyPI</a>
+          <a href="https://crates.io/crates/guttersnipe/0.3.0">crates.io</a>
+          <a href="https://docs.rs/guttersnipe/0.3.0/guttersnipe/">docs.rs</a>
           <a href="https://github.com/kalyanraospj/guttersnipe/blob/main/CHANGELOG.md">Changelog</a>
           <a href="https://github.com/kalyanraospj/guttersnipe/blob/main/SECURITY.md">Security</a>
           <a href="llms.txt">llms.txt</a>

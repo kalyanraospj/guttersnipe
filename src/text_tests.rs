@@ -423,3 +423,428 @@ fn cluster_by_accepts_both_signed_zeros() {
         "no tolerance: still every item placed"
     );
 }
+
+#[test]
+fn test_collapse_spaced_dot_leaders_keeps_short_ellipses() {
+    let mut leader: Vec<(String, bool)> = (0..6).map(|_| (".".to_string(), false)).collect();
+    leader.insert(0, ("Contents".to_string(), false));
+    leader.push(("12".to_string(), false));
+    collapse_spaced_dot_leaders(&mut leader);
+    assert_eq!(
+        leader.iter().map(|(w, _)| w.as_str()).collect::<Vec<_>>(),
+        vec!["Contents", "......", "12"]
+    );
+
+    let mut ellipsis: Vec<(String, bool)> = (0..3).map(|_| (".".to_string(), false)).collect();
+    collapse_spaced_dot_leaders(&mut ellipsis);
+    assert_eq!(ellipsis.len(), 3);
+}
+
+#[test]
+fn test_sort_line_chars_tie_breaks_by_stream_order() {
+    let c0 = mkchar('a', 10.0, 15.0, 100.0);
+    let c1 = mkchar('b', 10.0, 15.0, 100.0);
+    let c2 = mkchar('c', 10.0, 15.0, 100.0);
+    // Input scrambled relative to stream indices 0, 1, 2.
+    let mut items = vec![(2, &c2), (0, &c0), (1, &c1)];
+    sort_line_chars(&mut items);
+    let got: String = items.iter().map(|(_, c)| c.text).collect();
+    assert_eq!(got, "abc");
+}
+
+#[test]
+fn test_toc_degenerate_dot_leader_stays_before_page_number() {
+    // Dots reported with zero/collapsed width colliding with page number x0=200.
+    let mut chars = vec![
+        mkchar('1', 10.0, 15.0, 100.0),
+        mkchar('.', 15.0, 18.0, 100.0),
+        mkchar(' ', 18.0, 21.0, 100.0),
+        mkchar('A', 21.0, 28.0, 100.0),
+        mkchar(' ', 28.0, 31.0, 100.0),
+    ];
+    for _ in 0..8 {
+        chars.push(mkchar('.', 200.0, 200.0, 100.0));
+    }
+    chars.push(mkchar(' ', 200.0, 200.0, 100.0));
+    chars.push(mkchar('1', 200.0, 205.0, 100.0));
+    chars.push(mkchar('2', 205.0, 210.0, 100.0));
+
+    let out = extract_text(&chars, TextTolerance::default());
+    assert_eq!(out, "1. A ........ 12");
+}
+
+#[test]
+fn test_toc_dot_leader_past_page_number_preserves_stream_order() {
+    // Degenerate dot leaders whose x0 jumps past the trailing page number.
+    let mut chars = vec![
+        mkchar('C', 10.0, 16.0, 100.0),
+        mkchar('h', 16.0, 22.0, 100.0),
+        mkchar(' ', 22.0, 25.0, 100.0),
+    ];
+    for k in 0..6 {
+        let x = 250.0 + k as f64 * 2.0;
+        chars.push(mkchar('.', x, x + 1.5, 100.0));
+    }
+    chars.push(mkchar(' ', 262.0, 265.0, 100.0));
+    chars.push(mkchar('9', 200.0, 206.0, 100.0));
+
+    let out = extract_text(&chars, TextTolerance::default());
+    assert_eq!(out, "Ch ...... 9");
+}
+
+#[test]
+fn test_detrack_spaced_heading_collapses_words() {
+    // Matches real geometry of odl_01030000000163 ("H O W C A N" / "Y O U H E L P ?").
+    let sz = 24.9;
+    let line1 = vec![
+        mkchar_sized('H', 54.53, 74.10, 6.21, sz),
+        mkchar_sized('O', 78.82, 98.87, 6.21, sz),
+        mkchar_sized('W', 103.59, 130.68, 6.21, sz),
+        mkchar_sized('C', 145.74, 162.97, 6.21, sz),
+        mkchar_sized('A', 167.59, 186.99, 6.21, sz),
+        mkchar_sized('N', 191.59, 211.16, 6.21, sz),
+    ];
+    assert_eq!(extract_text(&line1, TextTolerance::default()), "HOW CAN");
+
+    let line2 = vec![
+        mkchar_sized('Y', 43.54, 60.70, 33.21, sz),
+        mkchar_sized('O', 65.30, 85.34, 33.21, sz),
+        mkchar_sized('U', 90.07, 108.94, 33.21, sz),
+        mkchar_sized('H', 124.17, 143.74, 33.21, sz),
+        mkchar_sized('E', 148.47, 165.25, 33.21, sz),
+        mkchar_sized('L', 169.98, 183.92, 33.21, sz),
+        mkchar_sized('P', 188.65, 205.58, 33.21, sz),
+        mkchar_sized('?', 210.30, 222.06, 33.21, sz),
+    ];
+    assert_eq!(extract_text(&line2, TextTolerance::default()), "YOU HELP?");
+}
+
+#[test]
+fn test_detrack_leaves_short_runs_math_and_wide_acronyms_alone() {
+    // Only 3 single-letter tokens ("a b c") -> untouched.
+    let short = vec![
+        mkchar_sized('a', 0.0, 5.0, 100.0, 10.0),
+        mkchar_sized('b', 8.0, 13.0, 100.0, 10.0),
+        mkchar_sized('c', 16.0, 21.0, 100.0, 10.0),
+    ];
+    assert_eq!(extract_text(&short, TextTolerance::default()), "a b c");
+
+    // Wide uniform gaps (>= 0.85 * em) like table columns/acronyms -> untouched.
+    let wide = vec![
+        mkchar_sized('A', 0.0, 6.0, 100.0, 10.0),
+        mkchar_sized('B', 20.0, 26.0, 100.0, 10.0),
+        mkchar_sized('C', 40.0, 46.0, 100.0, 10.0),
+        mkchar_sized('D', 60.0, 66.0, 100.0, 10.0),
+    ];
+    assert_eq!(extract_text(&wide, TextTolerance::default()), "A B C D");
+
+    // Variable/non-uniform gaps -> untouched.
+    let uneven = vec![
+        mkchar_sized('x', 0.0, 5.0, 100.0, 10.0),
+        mkchar_sized('y', 7.0, 12.0, 100.0, 10.0),
+        mkchar_sized('z', 17.0, 22.0, 100.0, 10.0),
+        mkchar_sized('w', 25.0, 30.0, 100.0, 10.0),
+    ];
+    assert_eq!(extract_text(&uneven, TextTolerance::default()), "x y z w");
+
+    // Single-digit runs are not alphabetic -> untouched.
+    let digits = vec![
+        mkchar_sized('1', 0.0, 5.0, 100.0, 10.0),
+        mkchar_sized('2', 8.0, 13.0, 100.0, 10.0),
+        mkchar_sized('3', 16.0, 21.0, 100.0, 10.0),
+        mkchar_sized('4', 24.0, 29.0, 100.0, 10.0),
+    ];
+    assert_eq!(extract_text(&digits, TextTolerance::default()), "1 2 3 4");
+}
+
+#[test]
+fn test_detrack_tolerates_tight_kern_outlier_and_negative_punct_gap() {
+    // Tight kern outlier between W and A (2.2pt) alongside uniform 4.5pt tracking.
+    let sz = 12.0;
+    let water = vec![
+        mkchar_sized('W', 0.0, 10.0, 100.0, sz),
+        mkchar_sized('A', 12.2, 20.0, 100.0, sz), // gap = 2.2
+        mkchar_sized('T', 24.5, 32.0, 100.0, sz), // gap = 4.5
+        mkchar_sized('E', 36.5, 43.0, 100.0, sz), // gap = 4.5
+        mkchar_sized('R', 47.5, 55.0, 100.0, sz), // gap = 4.5
+    ];
+    assert_eq!(extract_text(&water, TextTolerance::default()), "WATER");
+
+    // Isolated negative overlap (-0.3pt) from loose_bounds kern + negative punct_gap.
+    let mut help = vec![
+        mkchar_sized('H', 0.0, 8.0, 100.0, sz),
+        mkchar_forced('E', 7.7, 15.0, 100.0, sz), // gap = -0.3
+        mkchar_sized('L', 19.5, 25.0, 100.0, sz), // gap = 4.5
+        mkchar_sized('P', 29.5, 37.0, 100.0, sz), // gap = 4.5
+        mkchar_forced('?', 36.5, 42.0, 100.0, sz), // punct_gap = -0.5
+    ];
+    help[3].size = sz;
+    assert_eq!(extract_text(&help, TextTolerance::default()), "HELP?");
+}
+
+#[test]
+fn test_split_at_global_gutters_splits_three_columns_in_one_pass() {
+    // Three columns with 20pt gutters at x=100..120 and x=220..240.
+    // A single merged fragment spans all three columns on row 0, while rows 1..5
+    // define both gutters cleanly.
+    let mut chars: Vec<Char> = Vec::new();
+    let push_word = |out: &mut Vec<Char>, x: f64, top: f64, s: &str| -> Vec<usize> {
+        let mut idxs = Vec::new();
+        for (k, ch) in s.chars().enumerate() {
+            let x0 = x + k as f64 * 5.0;
+            idxs.push(out.len());
+            out.push(mkchar(ch, x0, x0 + 4.8, top));
+        }
+        idxs
+    };
+    let row0_l = push_word(&mut chars, 40.0, 50.0, "leftcoltext1"); // 40..99.8
+    let row0_m = push_word(&mut chars, 120.0, 50.0, "middlecoltxt"); // 120..179.8 -> wait 20 cols
+    let mut row0_all = row0_l;
+    row0_all.extend(row0_m);
+    row0_all.extend(push_word(&mut chars, 240.0, 50.0, "rightcoltext")); // 240..299.8
+                                                                         // Pad middle to end at 219.8 so both gutters are 20pt wide (100..120 and 220..240).
+    let mut frags = Vec::new();
+    let mid_pad = push_word(&mut chars, 180.0, 50.0, "padword1"); // 180..219.8
+    row0_all.extend(mid_pad);
+    row0_all.sort_unstable();
+    frags.push(Fragment {
+        x0: 40.0,
+        x1: 299.8,
+        top: 50.0,
+        bottom: 60.0,
+        row: 0,
+        stream_first: row0_all[0],
+        ink: row0_all.len(),
+        digits: 0,
+        size: 10.0,
+        chars: row0_all,
+    });
+    for r in 1..6 {
+        let top = 50.0 + r as f64 * 14.0;
+        for (x, s) in [
+            (40.0, "leftcoltext1"),
+            (120.0, "middlecoltxtpad1"),
+            (240.0, "rightcoltext"),
+        ] {
+            let idxs = push_word(&mut chars, x, top, s);
+            let x1 = chars[*idxs.last().unwrap()].x1;
+            frags.push(Fragment {
+                x0: x,
+                x1,
+                top,
+                bottom: top + 10.0,
+                row: r,
+                stream_first: idxs[0],
+                ink: idxs.len(),
+                digits: 0,
+                size: 10.0,
+                chars: idxs,
+            });
+        }
+    }
+    let split = split_at_global_gutters(frags, &chars);
+    let row0: Vec<&Fragment> = split.iter().filter(|f| f.row == 0).collect();
+    assert_eq!(
+        row0.len(),
+        3,
+        "3-column row must split across both gutters in one pass: {row0:?}"
+    );
+    assert!(row0[0].x1 < 105.0 && row0[1].x0 > 115.0 && row0[1].x1 < 225.0 && row0[2].x0 > 235.0);
+}
+
+#[test]
+fn test_split_at_global_gutters_ignores_unreferenced_table_chars() {
+    // Prose has a clean 20pt gutter at x=100..120, while table chars NOT
+    // referenced by `frags` sit squarely inside that gutter.
+    let mut chars: Vec<Char> = Vec::new();
+    let mut frags: Vec<Fragment> = Vec::new();
+    let push_word = |out: &mut Vec<Char>, x: f64, top: f64, s: &str| -> Vec<usize> {
+        let mut idxs = Vec::new();
+        for (k, ch) in s.chars().enumerate() {
+            let x0 = x + k as f64 * 5.0;
+            idxs.push(out.len());
+            out.push(mkchar(ch, x0, x0 + 4.8, top));
+        }
+        idxs
+    };
+    let mut r0 = push_word(&mut chars, 40.0, 50.0, "leftcoltext1"); // 40..99.8
+    r0.extend(push_word(&mut chars, 120.0, 50.0, "rightcoltext")); // 120..179.8
+    frags.push(Fragment {
+        x0: 40.0,
+        x1: 179.8,
+        top: 50.0,
+        bottom: 60.0,
+        row: 0,
+        stream_first: r0[0],
+        ink: r0.len(),
+        digits: 0,
+        size: 10.0,
+        chars: r0,
+    });
+    for r in 1..6 {
+        let top = 50.0 + r as f64 * 14.0;
+        for (x, s) in [(40.0, "leftcoltext1"), (120.0, "rightcoltext")] {
+            let idxs = push_word(&mut chars, x, top, s);
+            let x1 = chars[*idxs.last().unwrap()].x1;
+            frags.push(Fragment {
+                x0: x,
+                x1,
+                top,
+                bottom: top + 10.0,
+                row: r,
+                stream_first: idxs[0],
+                ink: idxs.len(),
+                digits: 0,
+                size: 10.0,
+                chars: idxs,
+            });
+        }
+    }
+    // Add unreferenced "table" chars bridging x=100..120 across 12 rows.
+    for r in 0..12 {
+        let _ = push_word(&mut chars, 101.0, 200.0 + r as f64 * 12.0, "999");
+    }
+    let split = split_at_global_gutters(frags, &chars);
+    let row0: Vec<&Fragment> = split.iter().filter(|f| f.row == 0).collect();
+    assert_eq!(
+        row0.len(),
+        2,
+        "unreferenced table chars must not block prose gutter split: {row0:?}"
+    );
+}
+
+#[test]
+fn test_split_at_global_gutters_handles_tight_sub_em_gutter() {
+    // 9.5pt type with a tight 6.3pt (~0.66 em) gutter at x=100.0..106.3.
+    let sz = 9.5;
+    let mut chars: Vec<Char> = Vec::new();
+    let mut frags: Vec<Fragment> = Vec::new();
+    let push_word = |out: &mut Vec<Char>, x: f64, top: f64, s: &str| -> Vec<usize> {
+        let mut idxs = Vec::new();
+        for (k, ch) in s.chars().enumerate() {
+            let x0 = x + k as f64 * 5.0;
+            idxs.push(out.len());
+            out.push(mkchar_sized(ch, x0, x0 + 5.0, top, sz));
+        }
+        idxs
+    };
+    let mut r0 = push_word(&mut chars, 40.0, 50.0, "leftcoltext1"); // 40..100.0
+    r0.extend(push_word(&mut chars, 106.3, 50.0, "rightcoltext")); // 106.3..166.3
+    frags.push(Fragment {
+        x0: 40.0,
+        x1: 166.3,
+        top: 50.0,
+        bottom: 59.5,
+        row: 0,
+        stream_first: r0[0],
+        ink: r0.len(),
+        digits: 0,
+        size: sz,
+        chars: r0,
+    });
+    for r in 1..6 {
+        let top = 50.0 + r as f64 * 12.0;
+        for (x, s) in [(40.0, "leftcoltext1"), (106.3, "rightcoltext")] {
+            let idxs = push_word(&mut chars, x, top, s);
+            let x1 = chars[*idxs.last().unwrap()].x1;
+            frags.push(Fragment {
+                x0: x,
+                x1,
+                top,
+                bottom: top + sz,
+                row: r,
+                stream_first: idxs[0],
+                ink: idxs.len(),
+                digits: 0,
+                size: sz,
+                chars: idxs,
+            });
+        }
+    }
+    let split = split_at_global_gutters(frags, &chars);
+    let row0: Vec<&Fragment> = split.iter().filter(|f| f.row == 0).collect();
+    assert_eq!(row0.len(), 2, "0.66em gutter must split cleanly: {row0:?}");
+    assert!((row0[0].x1 - 100.0).abs() < 1e-6);
+    assert!((row0[1].x0 - 106.3).abs() < 1e-6);
+}
+
+#[test]
+fn test_split_at_global_gutters_ignores_whitespace_only_fragment() {
+    // Regression guard: `find_row_fraction_gutters` must never panic when a
+    // caller passes a whitespace-only or empty fragment alongside 8+ rows.
+    let mut chars: Vec<Char> = Vec::new();
+    let mut frags: Vec<Fragment> = Vec::new();
+    let push_word = |out: &mut Vec<Char>, x: f64, top: f64, s: &str| -> Vec<usize> {
+        let mut idxs = Vec::new();
+        for (k, ch) in s.chars().enumerate() {
+            let x0 = x + k as f64 * 5.0;
+            idxs.push(out.len());
+            out.push(mkchar(ch, x0, x0 + 4.8, top));
+        }
+        idxs
+    };
+    // Whitespace-only fragment on row 0.
+    let ws_idx = chars.len();
+    chars.push(mkchar(' ', 105.0, 110.0, 50.0));
+    frags.push(Fragment {
+        x0: 105.0,
+        x1: 110.0,
+        top: 50.0,
+        bottom: 60.0,
+        row: 0,
+        stream_first: ws_idx,
+        ink: 0,
+        digits: 0,
+        size: 10.0,
+        chars: vec![ws_idx],
+    });
+    // Empty fragment on row 1.
+    frags.push(Fragment {
+        x0: 105.0,
+        x1: 110.0,
+        top: 64.0,
+        bottom: 74.0,
+        row: 1,
+        stream_first: ws_idx,
+        ink: 0,
+        digits: 0,
+        size: 10.0,
+        chars: Vec::new(),
+    });
+    // Add 9 normal rows crossed by a wide full-width line (> 8 chars in the
+    // gutter) so `split_at_global_gutters` falls through to `find_row_fraction_gutters`.
+    let bridge = push_word(&mut chars, 40.0, 78.0, "xxxxxxxxxxxxxxxxxxxxxxxxxxxx");
+    frags.push(Fragment {
+        x0: 40.0,
+        x1: chars[*bridge.last().unwrap()].x1,
+        top: 78.0,
+        bottom: 88.0,
+        row: 2,
+        stream_first: bridge[0],
+        ink: bridge.len(),
+        digits: 0,
+        size: 10.0,
+        chars: bridge,
+    });
+    for r in 3..12 {
+        let top = 50.0 + r as f64 * 14.0;
+        for (x, s) in [(40.0, "leftcoltext1"), (120.0, "rightcoltext")] {
+            let idxs = push_word(&mut chars, x, top, s);
+            let x1 = chars[*idxs.last().unwrap()].x1;
+            frags.push(Fragment {
+                x0: x,
+                x1,
+                top,
+                bottom: top + 10.0,
+                row: r,
+                stream_first: idxs[0],
+                ink: idxs.len(),
+                digits: 0,
+                size: 10.0,
+                chars: idxs,
+            });
+        }
+    }
+    let split = split_at_global_gutters(frags, &chars);
+    assert!(!split.is_empty());
+}

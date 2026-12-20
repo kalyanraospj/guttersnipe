@@ -49,6 +49,11 @@ const PUA: std::ops::RangeInclusive<char> = '\u{E000}'..='\u{F8FF}';
 /// line hang to the right" test so a jittering continuation is not read as one.
 const X_EPS: f64 = 1.0;
 
+/// Confirmed marker left edges within this many points share a nesting level,
+/// so proportional right-aligned numerals ("1.", "7." vs "2.", "8.") do not
+/// spawn phantom sub-items.
+const NEST_TOL: f64 = 4.0;
+
 /// Nesting levels emitted. Deeper markers all render at the third level: past
 /// three, indent-derived depth is guesswork and a wrong level reads worse than a
 /// flat one.
@@ -187,16 +192,20 @@ pub(crate) fn split_lists(lines: &[Line], inner: &[usize]) -> Option<Vec<Segment
     }
 
     // Nesting comes from the distinct left edges the confirmed markers sit at,
-    // shallowest first. Absolute indent means nothing on its own -- a whole list
-    // can be inset -- but the ordering of its edges does.
-    let mut edges: Vec<i64> = confirmed
+    // shallowest first, clustered within `NEST_TOL`.
+    let confirmed_pos: Vec<usize> = confirmed
         .iter()
         .enumerate()
-        .filter(|(_, c)| **c)
-        .map(|(p, _)| edge(lines[inner[p]].x0))
+        .filter_map(|(p, c)| c.then_some(p))
         .collect();
-    edges.sort_unstable();
-    edges.dedup();
+    let edge_groups = crate::text::cluster_by(&confirmed_pos, |&p| lines[inner[p]].x0, NEST_TOL);
+    let mut level_of_p = vec![0usize; inner.len()];
+    for (lvl, grp) in edge_groups.iter().enumerate() {
+        let clamped = lvl.min(MAX_LIST_DEPTH - 1);
+        for &gi in grp {
+            level_of_p[confirmed_pos[gi]] = clamped;
+        }
+    }
 
     let mut out: Vec<Segment> = Vec::new();
     let mut p = 0usize;
@@ -213,11 +222,7 @@ pub(crate) fn split_lists(lines: &[Line], inner: &[usize]) -> Option<Vec<Segment
             continue;
         }
         let marker_x = lines[inner[p]].x0;
-        let level = edges
-            .iter()
-            .position(|e| *e == edge(marker_x))
-            .unwrap_or(0)
-            .min(MAX_LIST_DEPTH - 1);
+        let level = level_of_p[p];
         // The item runs on while its lines hang to the right of the marker.
         // A line back at or left of the marker ended the list; a confirmed
         // marker started the next item -- including a nested one, which is why

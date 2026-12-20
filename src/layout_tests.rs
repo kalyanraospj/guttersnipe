@@ -560,3 +560,274 @@ fn bottom_heading_below_shorter_left_column_waits_for_right_column() {
         ]
     );
 }
+
+#[test]
+fn transition_y_cut_separates_header_plus_three_col_prose_from_tables() {
+    // d04-style: [Title, H2, 3-col prose] separated by ~14pt (between 0.5x and
+    // 1.5x line height) from [H2, Table 1, H2, Table 2], where the combined
+    // region has no single X-cut (too many spanning items).
+    let mut fx = Fx::new();
+    fx.frag("Document Title Spanning Full Width", 54.0, 50.0, 0);
+    fx.frags.last_mut().unwrap().x1 = 520.0;
+    fx.frag("Portfolio Strategy and Commentary", 54.0, 74.0, 1);
+    fx.frags.last_mut().unwrap().x1 = 360.0;
+    for i in 0..3 {
+        let top = 96.0 + i as f64 * 12.0;
+        fx.frag("col one prose here", 54.0, top, 2 + i * 3); // 54..144
+        fx.frag("col two prose line here", 228.0, top, 3 + i * 3); // 228..343
+        fx.frag("col three prose line here", 402.0, top, 4 + i * 3); // 402..527
+    }
+    fx.frag("Top Holdings Allocation", 54.0, 144.0, 20);
+    fx.frags.last_mut().unwrap().x1 = 520.0;
+    fx.frag("Trailing Annualized Returns", 54.0, 240.0, 21);
+    fx.frags.last_mut().unwrap().x1 = 520.0;
+    let t1 = Item::opaque(
+        ItemKind::Table(0),
+        BBox::new(54.0, 160.0, 540.0, 226.0),
+        Some(22),
+    );
+    let t2 = Item::opaque(
+        ItemKind::Table(1),
+        BBox::new(54.0, 256.0, 540.0, 320.0),
+        Some(23),
+    );
+    let frags = fx.rows();
+    let items = fx.items(&frags, &[t1, t2]);
+    let m = Metrics::of(&items, &frags);
+    assert!(
+        plan_x_cut(&items, &m).is_none(),
+        "combined region must fail plan_x_cut to exercise try_layout_transition_y_cut"
+    );
+    let order = fx.order_with(&[t1, t2]);
+    assert_eq!(order[0], "Document Title Spanning Full Width");
+    assert_eq!(order[1], "Portfolio Strategy and Commentary");
+    assert!(
+        order[2..5].iter().all(|s| s == "col one prose here"),
+        "col 1 not contiguous: {order:?}"
+    );
+    assert!(
+        order[5..8].iter().all(|s| s == "col two prose line here"),
+        "col 2 not contiguous: {order:?}"
+    );
+    assert!(
+        order[8..11]
+            .iter()
+            .all(|s| s == "col three prose line here"),
+        "col 3 not contiguous: {order:?}"
+    );
+    assert_eq!(order[11], "Top Holdings Allocation");
+    assert_eq!(order[12], "<table 0>");
+    assert_eq!(order[13], "Trailing Annualized Returns");
+    assert_eq!(order[14], "<table 1>");
+}
+
+#[test]
+fn macro_y_gap_peels_partial_width_footer_after_all_three_columns() {
+    // 03-style: footer spans columns 1+2 far below a 3-column body.
+    let mut fx = Fx::new();
+    let header = "Digest Issue 14 Header";
+    let title = "Three-Column Layout Stress Test Heading";
+    let footer = "Copyright 2026 Benchmark Suite — Page 1";
+    fx.frag(header, 45.0, 20.0, 0);
+    fx.frag(title, 45.0, 60.0, 1);
+    fx.column("col one text", 45.0, 105.0, 6, 2, 3);
+    fx.column("col two text", 225.0, 105.0, 5, 3, 3);
+    fx.column("col three text", 405.0, 105.0, 5, 4, 3);
+    fx.frag(footer, 45.0, 750.0, 99);
+    let order = fx.order();
+    assert_eq!(order[0], header, "{order:?}");
+    assert_eq!(order[1], title, "{order:?}");
+    assert!(order[2..8].iter().all(|s| s == "col one text"), "{order:?}");
+    assert!(
+        order[8..13].iter().all(|s| s == "col two text"),
+        "{order:?}"
+    );
+    assert!(
+        order[13..18].iter().all(|s| s == "col three text"),
+        "{order:?}"
+    );
+    assert_eq!(order.last().unwrap(), footer, "footer not last: {order:?}");
+
+    // Single-column page with a large gap stays one unpeeled block.
+    let mut sc = Fx::new();
+    sc.column("single col top", 45.0, 50.0, 3, 0, 1);
+    sc.column("single col bottom", 45.0, 400.0, 3, 3, 1);
+    assert_eq!(
+        sc.blocks().len(),
+        1,
+        "macro y-gap must not peel a single-column page"
+    );
+}
+
+#[test]
+fn metrics_ignores_opaque_table_height_and_emit_leaf_respects_vertical_disjointness() {
+    // 200-style: two stacked headings with inverted PDF stream order above a
+    // giant opaque table.
+    let mut fx = Fx::new();
+    fx.frags.push(Fragment {
+        x0: 34.9,
+        x1: 293.9,
+        top: 26.5,
+        bottom: 39.8,
+        row: 0,
+        stream_first: 2,
+        ink: 40,
+        digits: 0,
+        size: 11.0,
+        chars: Vec::new(),
+    });
+    fx.labels.push("Introduction of product".to_string());
+    fx.frags.push(Fragment {
+        x0: 34.1,
+        x1: 330.2,
+        top: 47.1,
+        bottom: 67.7,
+        row: 1,
+        stream_first: 1,
+        ink: 30,
+        digits: 0,
+        size: 17.0,
+        chars: Vec::new(),
+    });
+    fx.labels.push("Key Functions by Flow".to_string());
+    let frags = fx.rows();
+    let table = Item::opaque(
+        ItemKind::Table(0),
+        BBox::new(30.0, 90.0, 690.0, 390.0),
+        Some(3),
+    );
+    let fig = Item::opaque(
+        ItemKind::Figure(0),
+        BBox::new(30.0, 90.0, 690.0, 390.0),
+        None,
+    );
+    let items = fx.items(&frags, &[table, fig]);
+    let m = Metrics::of(&items, &frags);
+    assert!(
+        m.row_tolerance < 12.0,
+        "opaque table/figure must not inflate row_tolerance: {}",
+        m.row_tolerance
+    );
+
+    // Direct `emit_leaf` check: heights [12, 12, 80, 80] yield median 46 and
+    // row_tolerance 23, so all four items land in a single `cluster_by` row
+    // cluster. `emit_leaf` must still split vertically disjoint sub-rows
+    // top-to-bottom despite inverted `stream_first`, while using `stream_first`
+    // for the genuinely overlapping pair at y=40..120.
+    let mut stacked = Fx::new();
+    for (label, top, bottom, stream) in [
+        ("Top heading", 10.0, 22.0, 4),
+        ("Middle heading", 25.0, 37.0, 3),
+        ("Tall filler B", 40.0, 120.0, 2),
+        ("Tall filler A", 40.0, 120.0, 1),
+    ] {
+        stacked.frags.push(Fragment {
+            x0: 40.0,
+            x1: 200.0,
+            top,
+            bottom,
+            row: 0,
+            stream_first: stream,
+            ink: label.len(),
+            digits: 0,
+            size: 12.0,
+            chars: Vec::new(),
+        });
+        stacked.labels.push(label.to_string());
+    }
+    let sfrags = stacked.rows();
+    let sitems = stacked.items(&sfrags, &[]);
+    let sm = Metrics::of(&sitems, &sfrags);
+    assert_eq!(
+        cluster_by(&sitems, |it| it.bbox.top, sm.row_tolerance).len(),
+        1,
+        "all 4 items must share one cluster_by row to exercise sub-row splitting"
+    );
+    let mut out = Vec::new();
+    emit_leaf(&sitems, &sfrags, &mut out);
+    let got: Vec<&str> = out[0]
+        .iter()
+        .map(|it| match it.kind {
+            ItemKind::Text(i) => stacked.labels[i].as_str(),
+            _ => "",
+        })
+        .collect();
+    assert_eq!(
+        got,
+        vec![
+            "Top heading",
+            "Middle heading",
+            "Tall filler A",
+            "Tall filler B"
+        ]
+    );
+}
+
+#[test]
+fn justified_prose_with_word_split_rows_is_not_vetoed_as_tabular() {
+    // 036-style: two justified columns where some right-column rows are split
+    // into multiple single-word fragments. Per-row summed fill stays high, so
+    // `looks_tabular` must allow the column split.
+    let mut fx = Fx::new();
+    for i in 0..8 {
+        let top = 50.0 + i as f64 * 14.0;
+        fx.frag(
+            "a full justified left column line of text",
+            40.0,
+            top,
+            i * 2,
+        );
+        if i == 0 || i == 3 || i == 5 {
+            fx.frag("the", 275.0, top, i * 2 + 1);
+            fx.frag("respondents", 302.0, top, i * 2 + 1);
+            fx.frag("approx", 370.0, top, i * 2 + 1);
+            fx.frag("fifty", 412.0, top, i * 2 + 1);
+            fx.frag("percent", 450.0, top, i * 2 + 1);
+        } else {
+            fx.frag(
+                "a full justified right column line of text",
+                275.0,
+                top,
+                i * 2 + 1,
+            );
+        }
+    }
+    let order = fx.order();
+    assert!(
+        order[..8]
+            .iter()
+            .all(|s| s == "a full justified left column line of text"),
+        "justified prose wrongly vetoed as tabular: {order:?}"
+    );
+}
+
+#[test]
+fn macro_y_gap_does_not_slice_continuous_two_column_page_at_empty_figure_band() {
+    // 043-style: two columns with a large empty vertical band inside both
+    // columns (where decoupled chart figures used to sit) plus a footer and
+    // lone right-margin page number (which creates a budget-0 margin gap that
+    // `split_columns` rejects). Must peel the footer first, then read all of
+    // Col 1, then all of Col 2, then the footer + page number.
+    let mut fx = Fx::new();
+    fx.column("top left col", 50.0, 70.0, 4, 0, 2);
+    fx.column("top right col", 315.0, 70.0, 4, 1, 2);
+    // 120pt vertical gap inside both columns
+    fx.column("bot left col", 50.0, 240.0, 5, 20, 2);
+    fx.column("bot right col", 315.0, 240.0, 5, 21, 2);
+    let footer = "Full width footer spanning across bottom of page";
+    fx.frag(footer, 50.0, 340.0, 98);
+    fx.frag("36", 552.0, 340.0, 99);
+    let order = fx.order();
+    assert!(
+        order[..4].iter().all(|s| s == "top left col")
+            && order[4..9].iter().all(|s| s == "bot left col"),
+        "left column broken across internal gap: {order:?}"
+    );
+    assert!(
+        order[9..13].iter().all(|s| s == "top right col")
+            && order[13..18].iter().all(|s| s == "bot right col"),
+        "right column broken across internal gap: {order:?}"
+    );
+    assert_eq!(order[18], footer);
+    assert_eq!(order[19], "36");
+}

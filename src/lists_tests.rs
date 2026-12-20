@@ -253,3 +253,22 @@ fn test_starts_with_bullet_only_matches_bullets() {
     assert!(!starts_with_bullet("5. ETHICS"));
     assert!(!starts_with_bullet("Disease Background"));
 }
+
+#[test]
+fn test_proportional_numeral_jitter_stays_flat() {
+    let lines = vec![
+        mkline("1. Front Matter", 72.4),
+        mkline("2. Intro", 70.8),
+        mkline("7. SIFTing", 72.0),
+        mkline("8. Evaluating", 70.7),
+    ];
+    let segs = split_lists(&lines, &all(&lines)).expect("a list");
+    let levels: Vec<usize> = segs
+        .iter()
+        .map(|s| match s {
+            Segment::Item { level, .. } => *level,
+            Segment::Prose { .. } => usize::MAX,
+        })
+        .collect();
+    assert_eq!(levels, vec![0, 0, 0, 0]);
+}

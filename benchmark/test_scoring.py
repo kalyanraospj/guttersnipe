@@ -178,3 +178,24 @@ def test_score_tables_parses_html_tables() -> None:
     res = score_tables(pred_html, None, gt, supports_tables=True)
     assert res["teds"] == 100.0
     assert res["table_recall"] == 100.0
+
+
+def test_strip_markdown_to_text_strips_html_table_tags() -> None:
+    from scoring import strip_markdown_to_text
+
+    html_md = (
+        "Intro text\n\n"
+        "<table><thead><tr><th rowspan=\"2\">Col A</th><th colspan=\"2\">Col B</th></tr></thead>"
+        "<tbody><tr><td>1</td><td>2</td><td>3</td></tr></tbody></table>"
+    )
+    gfm_md = "Intro text\n\n| Col A | Col B |\n| --- | --- |\n| 1 | 2 | 3 |"
+    assert strip_markdown_to_text(html_md, is_markdown=True) == strip_markdown_to_text(
+        gfm_md, is_markdown=True
+    )
+
+
+def test_strip_markdown_to_text_preserves_numbered_headings() -> None:
+    from scoring import strip_markdown_to_text
+
+    md = "## 1. Introduction\n\n1. First item\n2. Second item"
+    assert strip_markdown_to_text(md, is_markdown=True) == "1. Introduction First item Second item"

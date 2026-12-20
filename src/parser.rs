@@ -523,6 +523,7 @@ fn process_loaded_range(
             }
 
             result.blocks = std::mem::take(&mut local.blocks);
+            result.heading_styles = std::mem::take(&mut local.heading_styles);
             let mut draft = Draft::new(result, std::mem::take(&mut local.markdown));
             draft.tokens = tokens;
             draft.include_blocks = opts.include_blocks;
@@ -742,7 +743,9 @@ fn finalize(draft: Draft) -> PageResult {
         return result;
     }
 
-    result.markdown = fill_tokens(&markdown, &tokens);
+    let (filled, summary_spans) = fill_tokens_with_spans(&markdown, &tokens);
+    result.markdown = filled;
+    result.summary_spans = summary_spans;
     if !tokens.is_empty() {
         for block in &mut result.blocks {
             if block.markdown.contains("\x00SUMMARY_") {
@@ -768,11 +771,22 @@ fn finalize(draft: Draft) -> PageResult {
 /// Unknown tokens and stray NULs are emitted verbatim: PDFium-extracted text can
 /// contain a NUL, so splitting on it would desynchronize the scan.
 fn fill_tokens(md: &str, map: &HashMap<String, String>) -> String {
+    fill_tokens_with_spans(md, map).0
+}
+
+/// Same as [`fill_tokens`], also returning byte ranges `[start, end)` for any
+/// substituted summary that contains Markdown heading openers (`#`), so
+/// document-wide heading normalization skips LLM figure summaries verbatim.
+fn fill_tokens_with_spans(
+    md: &str,
+    map: &HashMap<String, String>,
+) -> (String, Vec<(usize, usize)>) {
     const OPEN: &str = "\x00SUMMARY_";
     if !md.contains(OPEN) {
-        return md.to_string();
+        return (md.to_string(), Vec::new());
     }
     let mut out = String::with_capacity(md.len());
+    let mut spans = Vec::new();
     let mut rest = md;
     while let Some(pos) = rest.find(OPEN) {
         out.push_str(&rest[..pos]);
@@ -784,13 +798,21 @@ fn fill_tokens(md: &str, map: &HashMap<String, String>) -> String {
         };
         let token = &rest[pos..pos + OPEN.len() + close + 1];
         match map.get(token) {
-            Some(text) => out.push_str(text),
+            Some(text) => {
+                if text.starts_with('#') || text.contains("\n#") {
+                    let start = out.len();
+                    out.push_str(text);
+                    spans.push((start, out.len()));
+                } else {
+                    out.push_str(text);
+                }
+            }
             None => out.push_str(token),
         }
         rest = &body[close + 1..];
     }
     out.push_str(rest);
-    out
+    (out, spans)
 }
 
 /// Render a whole page to an image at `resolution` DPI. PDFium-bound, so this
@@ -1307,6 +1329,165 @@ fn finalize_outcome(
 /// Separator between pages in the stitched document.
 const PAGE_SEPARATOR: &str = "\n\n---\n\n";
 
+/// Replace the leading `#{1,6} ` prefix of a single Markdown heading line if
+/// it matches `expected_raw` hashes, returning `None` otherwise.
+fn rewrite_heading_line(line: &str, expected_raw: u8, new_level: u8) -> Option<String> {
+    let hashes = line.bytes().take_while(|&b| b == b'#').count();
+    if hashes == 0 || hashes > 6 || hashes != expected_raw as usize {
+        return None;
+    }
+    let rest = line.get(hashes..)?;
+    if !rest.starts_with(' ') {
+        return None;
+    }
+    let mut out = String::with_capacity(new_level as usize + rest.len());
+    for _ in 0..new_level {
+        out.push('#');
+    }
+    out.push_str(rest);
+    Some(out)
+}
+
+/// True if `line` begins with `expected_raw` `#` characters followed by `' '`.
+fn is_heading_line_of_level(line: &str, expected_raw: u8) -> bool {
+    let hashes = line.bytes().take_while(|&b| b == b'#').count();
+    hashes > 0
+        && hashes <= 6
+        && hashes == expected_raw as usize
+        && line.get(hashes..).is_some_and(|rest| rest.starts_with(' '))
+}
+
+/// Rewrite Markdown heading prefixes in a single linear `O(L + S)` pass,
+/// matching each heading line in order against `(raw_level, new_level)` while
+/// skipping lines inside sorted, non-overlapping `summary_spans` (LLM-injected
+/// figure summaries).
+fn rewrite_markdown_headings(
+    md: &str,
+    levels: &[(u8, u8)],
+    summary_spans: &[(usize, usize)],
+) -> String {
+    let mut out = String::with_capacity(md.len());
+    let mut cursor = 0usize;
+    let mut span_idx = 0usize;
+    let mut byte_offset = 0usize;
+    let mut first = true;
+    for line in md.split('\n') {
+        if !first {
+            out.push('\n');
+        }
+        first = false;
+        let line_start = byte_offset;
+        byte_offset += line.len() + 1;
+        while span_idx < summary_spans.len() && summary_spans[span_idx].1 <= line_start {
+            span_idx += 1;
+        }
+        let in_summary = summary_spans
+            .get(span_idx)
+            .is_some_and(|&(s, e)| s <= line_start && line_start < e);
+        if !in_summary {
+            if let Some(&(raw_lvl, new_lvl)) = levels.get(cursor) {
+                if raw_lvl == new_lvl {
+                    if is_heading_line_of_level(line, raw_lvl) {
+                        cursor += 1;
+                    }
+                } else if let Some(rewritten) = rewrite_heading_line(line, raw_lvl, new_lvl) {
+                    out.push_str(&rewritten);
+                    cursor += 1;
+                    continue;
+                }
+            }
+        }
+        out.push_str(line);
+    }
+    out
+}
+
+/// Normalize heading levels document-wide across all successful pages in
+/// `O(H)` time before stitching. Rewrites `PageResult::markdown`,
+/// `DocumentBlock::level` / `DocumentBlock::markdown`, and
+/// `HeadingStyleMeta::raw_level` synchronously so `markdown`, `pages`, `blocks`,
+/// and `chunks()` (`heading_path`) stay 100% consistent across `-w 1`, `-w 4`,
+/// `--plain`, `parse_pdf`, `parse_pdf_bytes`, and `parse_pdfs_batch`.
+pub(crate) fn normalize_document_headings(
+    results: &mut HashMap<usize, PageResult>,
+    total_pages: usize,
+) {
+    let mut all_styles = Vec::new();
+    for idx in 1..=total_pages {
+        if let Some(r) = results.get(&idx) {
+            if r.success && !r.heading_styles.is_empty() {
+                all_styles.extend_from_slice(&r.heading_styles);
+            }
+        }
+    }
+    if all_styles.is_empty() {
+        return;
+    }
+    let new_levels = crate::structure::normalize_heading_tiers(&all_styles);
+    let any_changed = all_styles
+        .iter()
+        .zip(&new_levels)
+        .any(|(s, &nl)| s.raw_level != nl);
+    if !any_changed {
+        return;
+    }
+
+    let mut offset = 0usize;
+    for idx in 1..=total_pages {
+        let Some(r) = results.get_mut(&idx) else {
+            continue;
+        };
+        if !r.success || r.heading_styles.is_empty() {
+            continue;
+        }
+        let count = r.heading_styles.len();
+        let page_new = &new_levels[offset..offset + count];
+        offset += count;
+
+        let page_changed = r
+            .heading_styles
+            .iter()
+            .zip(page_new)
+            .any(|(s, &nl)| s.raw_level != nl);
+        if !page_changed {
+            continue;
+        }
+
+        let pairs: Vec<(u8, u8)> = r
+            .heading_styles
+            .iter()
+            .zip(page_new)
+            .map(|(s, &nl)| (s.raw_level, nl))
+            .collect();
+        r.markdown = rewrite_markdown_headings(&r.markdown, &pairs, &r.summary_spans);
+        r.summary_spans.clear();
+
+        let mut blk_cursor = 0usize;
+        for b in &mut r.blocks {
+            if b.kind != "heading" {
+                continue;
+            }
+            if let Some(&(raw_lvl, new_lvl)) = pairs.get(blk_cursor) {
+                if b.level.is_none_or(|l| l == raw_lvl as usize) {
+                    if raw_lvl == new_lvl {
+                        blk_cursor += 1;
+                        continue;
+                    }
+                    if let Some(rewritten) = rewrite_heading_line(&b.markdown, raw_lvl, new_lvl) {
+                        b.markdown = rewritten;
+                        b.level = Some(new_lvl as usize);
+                        blk_cursor += 1;
+                    }
+                }
+            }
+        }
+
+        for (s, &nl) in r.heading_styles.iter_mut().zip(page_new) {
+            s.raw_level = nl;
+        }
+    }
+}
+
 /// Assemble the document in page order. Returns the file text and every page's
 /// `(page_id, markdown)`; a page that failed, or never came back from its worker,
 /// becomes a comment saying so in both.
@@ -1321,6 +1502,7 @@ fn stitch(
     stem: &str,
     plain: bool,
 ) -> (String, Vec<(String, String)>, Vec<DocumentBlock>) {
+    normalize_document_headings(&mut results, total_pages);
     // Bodies, plus a separator and a PAGE_ID marker's worth per page.
     let capacity = results.values().map(|r| r.markdown.len()).sum::<usize>()
         + total_pages * (PAGE_SEPARATOR.len() + stem.len() + 32);

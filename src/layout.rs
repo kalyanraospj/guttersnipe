@@ -69,6 +69,11 @@ const X_GAP_MIN_EMS: f64 = 0.6;
 /// height. Above paragraph leading, so a band break is a real section break.
 const Y_GAP_MIN_LINE_HEIGHTS: f64 = 1.5;
 
+/// Minimum full-width horizontal whitespace band, in multiples of the region's
+/// median line height, that peels an isolated top/bottom band (e.g. a running
+/// footer spanning only columns 1–2) before vertical X-cutting runs.
+const MACRO_Y_GAP_LINE_HEIGHTS: f64 = 3.5;
+
 /// Row-clustering tolerance for leaf ordering, in multiples of median line
 /// height. Half a line height puts side-by-side lines in one row while keeping
 /// consecutive lines of one column in separate rows.
@@ -176,12 +181,31 @@ fn segment(items: &[Item], frags: &[Fragment], depth: usize, out: &mut Vec<Vec<I
         return;
     }
     let m = Metrics::of(items, frags);
+    let has_multi = has_side_by_side_rows(items, frags, &m);
 
-    match plan_x_cut(items, &m) {
+    // Peel isolated top/bottom margin bands (e.g. a running header or footer
+    // spanning only a subset of columns) across a macro full-width whitespace
+    // gap before X-cutting, so a vertical gutter cannot drag a margin band
+    // between columns. Never slice between two multi-column regions sharing the
+    // page's columns (e.g. around a decoupled chart figure).
+    if has_multi {
+        if let Some(parts) = try_margin_y_cut(items, frags, &m, m.macro_y_gap_min) {
+            for part in parts {
+                segment(&part, frags, depth + 1, out);
+            }
+            return;
+        }
+    }
+
+    let x_plan = plan_x_cut(items, &m);
+    let combined_has_plan = x_plan.is_some();
+    match x_plan {
         // A clean gutter across every item: these are columns.
         Some(Plan { separators, gaps }) if separators.is_empty() => {
             if let Some(cols) = split_columns(items, &gaps, frags) {
-                if let Some((above, below)) = peel_below_column_tail(items, &cols, m.y_gap_min) {
+                if let Some((above, below)) =
+                    peel_below_column_tail(items, &cols, frags, m.y_gap_min)
+                {
                     segment(&above, frags, depth + 1, out);
                     segment(&below, frags, depth + 1, out);
                     return;
@@ -207,14 +231,17 @@ fn segment(items: &[Item], frags: &[Fragment], depth: usize, out: &mut Vec<Vec<I
         // regions whole, but allow a vertical cut when stacked bands mix
         // multi-column and full-width blocks.
         None => {
-            if !has_side_by_side_rows(items, frags, &m) {
+            if !has_multi {
                 emit_leaf(items, frags, out);
                 return;
             }
         }
     }
 
-    if let Some(parts) = try_y_cut(items, m.y_gap_min) {
+    if let Some(parts) = try_margin_y_cut(items, frags, &m, m.y_gap_min)
+        .or_else(|| try_y_cut(items, m.y_gap_min))
+        .or_else(|| try_layout_transition_y_cut(items, frags, &m, combined_has_plan))
+    {
         for part in parts {
             segment(&part, frags, depth + 1, out);
         }
@@ -225,19 +252,34 @@ fn segment(items: &[Item], frags: &[Fragment], depth: usize, out: &mut Vec<Vec<I
 
 /// Region-relative measurements every threshold is expressed in.
 struct Metrics {
+    line_height: f64,
     x_gap_min: f64,
     y_gap_min: f64,
+    macro_y_gap_min: f64,
     row_tolerance: f64,
 }
 
 impl Metrics {
     fn of(items: &[Item], frags: &[Fragment]) -> Self {
-        let heights: Vec<f64> = items
+        // Measure line height from text items only when present, so a tall
+        // opaque table or figure cannot inflate `row_tolerance` and collapse
+        // stacked headings into one row cluster.
+        let text_heights: Vec<f64> = items
             .iter()
+            .filter(|it| it.is_text())
             .map(|it| it.bbox.height())
             .filter(|h| *h > 0.0)
             .collect();
-        let line_height = median(&heights).unwrap_or(1.0);
+        let line_height = median(&text_heights)
+            .or_else(|| {
+                let all_heights: Vec<f64> = items
+                    .iter()
+                    .map(|it| it.bbox.height())
+                    .filter(|h| *h > 0.0)
+                    .collect();
+                median(&all_heights)
+            })
+            .unwrap_or(1.0);
         let sizes: Vec<f64> = items
             .iter()
             .filter_map(|it| frag_of(it, frags))
@@ -248,8 +290,10 @@ impl Metrics {
         // height is the same order of magnitude as an em.
         let em = median(&sizes).unwrap_or(line_height);
         Metrics {
+            line_height,
             x_gap_min: em * X_GAP_MIN_EMS,
             y_gap_min: line_height * Y_GAP_MIN_LINE_HEIGHTS,
+            macro_y_gap_min: line_height * MACRO_Y_GAP_LINE_HEIGHTS,
             row_tolerance: line_height * ROW_TOLERANCE_LINE_HEIGHTS,
         }
     }
@@ -464,6 +508,7 @@ fn has_side_by_side_rows(items: &[Item], frags: &[Fragment], m: &Metrics) -> boo
 fn peel_below_column_tail(
     items: &[Item],
     cols: &[Vec<Item>],
+    frags: &[Fragment],
     y_gap_min: f64,
 ) -> Option<(Vec<Item>, Vec<Item>)> {
     if cols.len() < 2 {
@@ -493,7 +538,40 @@ fn peel_below_column_tail(
         if !col_above_bottom.is_finite() || !first_below_top.is_finite() {
             continue;
         }
-        if first_below_top - col_above_bottom >= y_gap_min * 1.5 {
+        let gap = first_below_top - col_above_bottom;
+        let is_new_band_tail = if gap >= y_gap_min * 1.5 {
+            true
+        } else if gap >= y_gap_min {
+            let above_max_x1 = col
+                .iter()
+                .filter(|it| it.bbox.top <= other_max_bottom)
+                .map(|it| it.bbox.x1)
+                .fold(f64::NEG_INFINITY, f64::max);
+            let below_max_x1 = col
+                .iter()
+                .filter(|it| it.bbox.top > other_max_bottom)
+                .map(|it| it.bbox.x1)
+                .fold(f64::NEG_INFINITY, f64::max);
+            let above_sizes: Vec<f64> = col
+                .iter()
+                .filter(|it| it.bbox.top <= other_max_bottom)
+                .filter_map(|it| frag_of(it, frags))
+                .map(|f| f.size)
+                .filter(|s| s.is_finite() && *s > 0.0)
+                .collect();
+            let above_med = median(&above_sizes).unwrap_or(0.0);
+            let below_max_size = col
+                .iter()
+                .filter(|it| it.bbox.top > other_max_bottom)
+                .filter_map(|it| frag_of(it, frags))
+                .map(|f| f.size)
+                .fold(0.0, f64::max);
+            (below_max_x1 > above_max_x1 + 10.0)
+                || (above_med > 0.0 && below_max_size >= above_med * 1.15)
+        } else {
+            false
+        };
+        if is_new_band_tail {
             let cut = (other_max_bottom.max(col_above_bottom) + first_below_top) / 2.0;
             let (above, below): (Vec<Item>, Vec<Item>) = items
                 .iter()
@@ -501,6 +579,81 @@ fn peel_below_column_tail(
             if !above.is_empty() && !below.is_empty() {
                 return Some((above, below));
             }
+        }
+    }
+    None
+}
+
+/// When `plan_x_cut` found no page-wide gutter and `try_y_cut` found no gap
+/// at least 1.5x line height, still split at a smaller full-width horizontal
+/// gap (at least 0.5x line height) if the bands on either side have different
+/// column geometry — e.g. a multi-column band (with or without its own header
+/// separators) separated by ordinary leading from a full-width block or table
+/// section below.
+fn try_layout_transition_y_cut(
+    items: &[Item],
+    frags: &[Fragment],
+    m: &Metrics,
+    combined_has_plan: bool,
+) -> Option<Vec<Vec<Item>>> {
+    let min_gap = m.line_height * 0.5;
+    let mut gaps = y_gaps(items, min_gap);
+    gaps.sort_by(|a, b| (b.1 - b.0).total_cmp(&(a.1 - a.0)));
+    for (ga, gb) in gaps {
+        let split = (ga + gb) / 2.0;
+        let (above, below): (Vec<Item>, Vec<Item>) = items
+            .iter()
+            .partition(|it| (it.bbox.top + it.bbox.bottom) / 2.0 < split);
+        if above.len() < 2 || below.len() < 2 {
+            continue;
+        }
+        let a_plan = plan_x_cut(&above, m);
+        let b_plan = plan_x_cut(&below, m);
+        let a_clean = matches!(a_plan, Some(Plan { ref separators, .. }) if separators.is_empty());
+        let b_clean = matches!(b_plan, Some(Plan { ref separators, .. }) if separators.is_empty());
+        let a_valid =
+            matches!(a_plan, Some(Plan { ref separators, .. }) if separators.len() < above.len());
+        let b_valid =
+            matches!(b_plan, Some(Plan { ref separators, .. }) if separators.len() < below.len());
+        let a_has_multi = has_side_by_side_rows(&above, frags, m);
+        let b_has_multi = has_side_by_side_rows(&below, frags, m);
+        let transition = (a_clean && !b_has_multi)
+            || (b_clean && !a_has_multi)
+            || (a_clean != b_clean)
+            || (a_valid != b_valid)
+            || (a_valid && b_valid && !combined_has_plan);
+        if transition {
+            return Some(vec![above, below]);
+        }
+    }
+    None
+}
+
+/// Peel an isolated non-columnar top/bottom band (e.g. a running footer or
+/// header spanning only a subset of columns) across the widest horizontal
+/// whitespace gap at least `min_height` tall. Refuses to cut when both sides
+/// have side-by-side rows, so an empty band left behind by a decoupled chart
+/// inside a two-column page never slices both columns in half.
+fn try_margin_y_cut(
+    items: &[Item],
+    frags: &[Fragment],
+    m: &Metrics,
+    min_height: f64,
+) -> Option<Vec<Vec<Item>>> {
+    let mut gaps = y_gaps(items, min_height);
+    gaps.sort_by(|a, b| (b.1 - b.0).total_cmp(&(a.1 - a.0)));
+    for (ga, gb) in gaps {
+        let split = (ga + gb) / 2.0;
+        let (above, below): (Vec<Item>, Vec<Item>) = items
+            .iter()
+            .partition(|it| (it.bbox.top + it.bbox.bottom) / 2.0 < split);
+        if above.is_empty() || below.is_empty() {
+            continue;
+        }
+        let a_multi = has_side_by_side_rows(&above, frags, m);
+        let b_multi = has_side_by_side_rows(&below, frags, m);
+        if !(a_multi && b_multi) {
+            return Some(vec![above, below]);
         }
     }
     None
@@ -563,7 +716,18 @@ fn looks_tabular(cols: &[Vec<Item>], frags: &[Fragment]) -> bool {
         if width <= 0.0 {
             return false;
         }
-        let fills: Vec<f64> = fs.iter().map(|f| f.width() / width).collect();
+        // Measure fill per visual row (summing fragment widths on the same
+        // baseline) so justified prose rows split at wide word spaces keep
+        // their true line fill, while sparse multi-cell rows still report low
+        // fill.
+        let mut by_row: std::collections::BTreeMap<usize, f64> = std::collections::BTreeMap::new();
+        for f in fs {
+            *by_row.entry(f.row).or_insert(0.0) += f.width();
+        }
+        let fills: Vec<f64> = by_row.into_values().map(|w| w / width).collect();
+        if fills.len() < 2 {
+            return false;
+        }
         median(&fills).is_some_and(|f| f < TABULAR_FILL)
     });
     if !short {
@@ -603,12 +767,32 @@ fn emit_leaf(items: &[Item], frags: &[Fragment], out: &mut Vec<Vec<Item>>) {
     let mut block = Vec::with_capacity(items.len());
     for row in cluster_by(items, |it| it.bbox.top, m.row_tolerance) {
         let mut row_items: Vec<Item> = row.iter().map(|&i| items[i]).collect();
-        if row_items.iter().all(|it| it.stream_first.is_some()) {
-            row_items.sort_by_key(|it| it.stream_first.unwrap_or(0));
-        } else {
-            row_items.sort_by(|a, b| a.bbox.x0.total_cmp(&b.bbox.x0));
+        // Keep only vertically overlapping items eligible for stream-order
+        // tie-breaking; strictly stacked items (a.bottom <= b.top + 1.0) are
+        // always emitted top-to-bottom even if PDF stream order is inverted.
+        row_items.sort_by(|a, b| a.bbox.top.total_cmp(&b.bbox.top));
+        let mut sub_row: Vec<Item> = Vec::new();
+        let mut sub_bottom = f64::NEG_INFINITY;
+        let flush_sub_row = |sr: &mut Vec<Item>, dst: &mut Vec<Item>| {
+            if sr.is_empty() {
+                return;
+            }
+            if sr.iter().all(|it| it.stream_first.is_some()) {
+                sr.sort_by_key(|it| it.stream_first.unwrap_or(0));
+            } else {
+                sr.sort_by(|a, b| a.bbox.x0.total_cmp(&b.bbox.x0));
+            }
+            dst.append(sr);
+        };
+        for it in row_items {
+            if !sub_row.is_empty() && sub_bottom <= it.bbox.top + 1.0 {
+                flush_sub_row(&mut sub_row, &mut block);
+                sub_bottom = f64::NEG_INFINITY;
+            }
+            sub_bottom = sub_bottom.max(it.bbox.bottom);
+            sub_row.push(it);
         }
-        block.extend(row_items);
+        flush_sub_row(&mut sub_row, &mut block);
     }
     out.push(block);
 }

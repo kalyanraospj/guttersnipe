@@ -24,6 +24,59 @@ pub struct RasterImage {
     pub bbox: BBox,
 }
 
+/// Paint style recorded from a PDF path object so downstream table detection
+/// can distinguish real borders from invisible clips, page backgrounds, and
+/// redundant same-color line-highlight fills.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PathStyle {
+    /// Whether the path's outline is stroked.
+    pub stroked: bool,
+    /// Whether the path's interior is filled (`fill_mode != None`).
+    pub filled: bool,
+    /// Fill color as `[r, g, b, a]` when filled and queryable.
+    pub fill_rgba: Option<[u8; 4]>,
+    /// Stroke color as `[r, g, b, a]` when stroked and queryable.
+    pub stroke_rgba: Option<[u8; 4]>,
+}
+
+impl Default for PathStyle {
+    fn default() -> Self {
+        Self {
+            stroked: true,
+            filled: false,
+            fill_rgba: None,
+            stroke_rgba: None,
+        }
+    }
+}
+
+impl PathStyle {
+    /// True when neither stroke nor fill paints any opaque/translucent ink.
+    pub fn is_invisible(&self) -> bool {
+        let stroke_vis = self.stroked && !self.stroke_rgba.is_some_and(|c| c[3] == 0);
+        let fill_vis = self.filled && !self.fill_rgba.is_some_and(|c| c[3] == 0);
+        !stroke_vis && !fill_vis
+    }
+
+    /// True when the path paints a visible fill with no visible stroke.
+    pub fn is_filled_only(&self) -> bool {
+        let stroke_vis = self.stroked && !self.stroke_rgba.is_some_and(|c| c[3] == 0);
+        let fill_vis = self.filled && !self.fill_rgba.is_some_and(|c| c[3] == 0);
+        fill_vis && !stroke_vis
+    }
+
+    /// True when the fill is solid near-white (alpha > 0, RGB >= 252).
+    pub fn is_white_fill(&self) -> bool {
+        self.fill_rgba
+            .is_some_and(|c| c[3] > 0 && c[0] >= 252 && c[1] >= 252 && c[2] >= 252)
+    }
+
+    /// True when the fill is completely opaque and queryable.
+    pub fn opaque_fill_rgba(&self) -> Option<[u8; 4]> {
+        self.fill_rgba.filter(|c| c[3] == 255)
+    }
+}
+
 /// A classified vector element (pdfplumber `page.lines`/`.rects`/`.curves`).
 #[derive(Debug, Clone)]
 pub struct VectorItem {
@@ -40,6 +93,8 @@ pub struct VectorItem {
     /// more than their bbox, and a 16k-page document holds tens of thousands of
     /// these.
     pub pts: Vec<(f64, f64)>,
+    /// Stroke/fill metadata from PDFium (defaults to stroked-only in unit tests).
+    pub style: PathStyle,
 }
 
 /// Everything extracted from a single page's object tree, in top-down coords.
@@ -349,6 +404,28 @@ fn walk_objects<'a>(
             }
             PdfPageObjectType::Path => {
                 if let Some(path) = obj.as_path_object() {
+                    let stroked = path.is_stroked().unwrap_or(true);
+                    let filled = path.fill_mode().is_ok_and(|m| m != PdfPathFillMode::None);
+                    let fill_rgba = filled
+                        .then(|| {
+                            obj.fill_color()
+                                .ok()
+                                .map(|c| [c.red(), c.green(), c.blue(), c.alpha()])
+                        })
+                        .flatten();
+                    let stroke_rgba = stroked
+                        .then(|| {
+                            obj.stroke_color()
+                                .ok()
+                                .map(|c| [c.red(), c.green(), c.blue(), c.alpha()])
+                        })
+                        .flatten();
+                    let style = PathStyle {
+                        stroked,
+                        filled,
+                        fill_rgba,
+                        stroke_rgba,
+                    };
                     let mut shape = String::new();
                     let mut pts: Vec<(f64, f64)> = Vec::new();
                     // Transform segment points to page space via the effective
@@ -376,6 +453,7 @@ fn walk_objects<'a>(
                             bbox: c.bbox,
                             kind,
                             pts: c.pts,
+                            style,
                         };
                         match kind {
                             VectorKind::Line => acc.lines.push(item),
@@ -493,6 +571,48 @@ pub fn extract_chars_clipped(
         None
     };
     extract_chars_in_box(text, page_height, vbox)
+}
+
+/// Return whether an upright glyph's vertical bounds are corrupt and should be
+/// normalized around its true baseline (either wildly inflated by bad
+/// `/Ascent`/`/Descent` descriptors, or collapsed on a non-whitespace glyph).
+fn needs_vbounds_normalization(top: f64, bottom: f64, size: f64, is_whitespace: bool) -> bool {
+    if !crate::text::usable_size(size) {
+        return false;
+    }
+    let height = bottom - top;
+    height > 1.8 * size || (!is_whitespace && height < 0.5 * size)
+}
+
+/// Normalize an upright glyph's vertical bounds around its true baseline when
+/// PDFium's `loose_bounds()` is corrupt — either wildly inflated by bad
+/// `/Ascent`/`/Descent` descriptors (causing adjacent lines to collide) or
+/// collapsed to a tiny dot/glyph height (causing dot leaders or broken glyphs
+/// to fall onto a separate `top`-cluster below their baseline).
+fn normalize_upright_vbounds(
+    top: f64,
+    bottom: f64,
+    size: f64,
+    is_whitespace: bool,
+    baseline_y: Option<f64>,
+) -> (f64, f64) {
+    if !needs_vbounds_normalization(top, bottom, size, is_whitespace) {
+        return (top, bottom);
+    }
+    let Some(by) = baseline_y.filter(|v| v.is_finite()) else {
+        return (top, bottom);
+    };
+    let (y0, y1) = (top.min(bottom), top.max(bottom));
+    if by < y0 - size || by > y1 + size {
+        return (top, bottom);
+    }
+    let new_top = by - 0.85 * size;
+    let new_bottom = by + 0.25 * size;
+    if new_top.is_finite() && new_bottom.is_finite() && new_top <= new_bottom {
+        (new_top, new_bottom)
+    } else {
+        (top, bottom)
+    }
 }
 
 /// Extract character boxes clipping against an explicit PDFium bottom-up
@@ -671,6 +791,20 @@ pub fn extract_chars_in_box(
             Some(PdfFontWeight::Custom(0)) | None => font_name_indicates_bold(&ch.font_name()),
             _ => false,
         };
+        let is_ws = glyph.is_whitespace();
+        let (top, bottom) = if upright
+            && rotated_bbox.is_none()
+            && needs_vbounds_normalization(top, bottom, size, is_ws)
+        {
+            let baseline_y = ch
+                .origin_y()
+                .ok()
+                .map(|oy| page_height - oy.value as f64)
+                .or_else(|| mat.map(|m| page_height - m.f() as f64));
+            normalize_upright_vbounds(top, bottom, size, is_ws, baseline_y)
+        } else {
+            (top, bottom)
+        };
         chars.push(crate::text::Char {
             text: glyph,
             x0: left,
@@ -819,5 +953,68 @@ mod tests {
         assert!(font_name_indicates_bold("SourceSansPro-Semibold"));
         assert!(!font_name_indicates_bold("Calibri-Light"));
         assert!(!font_name_indicates_bold("AGaramondPro-Regular"));
+    }
+
+    #[test]
+    fn test_normalize_upright_vbounds_inflated_font_box() {
+        // Simulates odl_01030000000121: 9pt text with 50.23pt loose height.
+        let (top, bottom) = normalize_upright_vbounds(423.02, 473.25, 9.0, false, Some(451.07));
+        assert!((top - (451.07 - 0.85 * 9.0)).abs() < 1e-6);
+        assert!((bottom - (451.07 + 0.25 * 9.0)).abs() < 1e-6);
+        assert!(top < bottom);
+
+        // Adjacent line 10.55pt above stays strictly separated in `top`.
+        let (prev_top, _) = normalize_upright_vbounds(412.46, 462.69, 9.0, false, Some(440.52));
+        assert!(top - prev_top > 10.0);
+
+        // Inflated whitespace is still normalized so it doesn't bridge lines.
+        let (ws_top, ws_bot) = normalize_upright_vbounds(423.02, 473.25, 9.0, true, Some(451.07));
+        assert!((ws_top - top).abs() < 1e-6);
+        assert!((ws_bot - bottom).abs() < 1e-6);
+    }
+
+    #[test]
+    fn test_normalize_upright_vbounds_collapsed_dot_leader_box() {
+        // Simulates odl_01030000000018: 10pt dot leader with 1.13pt loose height.
+        let (top, bottom) = normalize_upright_vbounds(261.41, 262.54, 10.0, false, Some(262.41));
+        assert!((top - 253.91).abs() < 1e-6);
+        assert!((bottom - 264.91).abs() < 1e-6);
+
+        // Collapsed/zero-height whitespace is left alone.
+        assert_eq!(
+            normalize_upright_vbounds(261.41, 261.41, 10.0, true, Some(261.41)),
+            (261.41, 261.41)
+        );
+    }
+
+    #[test]
+    fn test_normalize_upright_vbounds_leaves_normal_and_invalid_alone() {
+        // Normal height (1.2x em) untouched.
+        assert_eq!(
+            normalize_upright_vbounds(100.0, 112.0, 10.0, false, Some(109.0)),
+            (100.0, 112.0)
+        );
+        // Missing/non-finite baseline or unusable size untouched.
+        assert_eq!(
+            normalize_upright_vbounds(100.0, 160.0, 10.0, false, None),
+            (100.0, 160.0)
+        );
+        assert_eq!(
+            normalize_upright_vbounds(100.0, 160.0, 10.0, false, Some(f64::NAN)),
+            (100.0, 160.0)
+        );
+        assert_eq!(
+            normalize_upright_vbounds(100.0, 160.0, 0.0, false, Some(140.0)),
+            (100.0, 160.0)
+        );
+        // Out-of-range baseline outside [y0 - size, y1 + size] untouched.
+        assert_eq!(
+            normalize_upright_vbounds(100.0, 160.0, 10.0, false, Some(80.0)),
+            (100.0, 160.0)
+        );
+        assert_eq!(
+            normalize_upright_vbounds(100.0, 160.0, 10.0, false, Some(180.0)),
+            (100.0, 160.0)
+        );
     }
 }

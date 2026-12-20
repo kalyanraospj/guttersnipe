@@ -4,7 +4,7 @@
 
 `guttersnipe` recovers document structure instead of dumping raw text: multi-column reading order (recursive XY-cut), arbitrary-angle rotated text (`0°–360°`), ruled and borderless tables (with `colspan`/`rowspan` HTML & JSON output), headings, nested lists, hyphen-rejoined paragraphs, cropped PNG figures, `[x0, top, x1, bottom]` bounding boxes, and semantic RAG chunks — 100% offline and byte-deterministic by default, with optional OpenAI-compatible Vision LLM fallback for scanned pages and figure summaries.
 
-- Version: `0.2.0` (MIT license, zero `unsafe` Rust enforced via `unsafe_code = "deny"`)
+- Version: `0.3.0` (MIT license, zero `unsafe` Rust enforced via `unsafe_code = "deny"`)
 - Repository: https://github.com/kalyanraospj/guttersnipe
 - PyPI: https://pypi.org/project/guttersnipe/
 - Docs: https://kalyanraospj.github.io/guttersnipe/
@@ -75,18 +75,18 @@ Supports any OpenAI-compatible Chat Completions endpoint (`POST {base_url}/chat/
 
 ## Verified Benchmarks (Apple Silicon ARM64, 10 CPUs, `--no-llm`)
 
-Reproducible via `benchmark/runner.py` across 13 engines incl. `pdf-inspector==1.27.2` and `pymupdf4llm==2.3` (2 measured runs + 1 warmup; 1 run for 10,000-page stress PDF):
+Reproducible via `benchmark/runner.py` across 13 engines incl. `pdf-inspector==1.27.2` and `pymupdf4llm==2.3` (2 measured runs + 1 warmup per document):
 
-- **Tier B `opendataloader-bench` (200 real-world PDFs, 42 table PDFs, 108 heading PDFs):** `guttersnipe -w 4 --plain` **43.5 p/s wall / 44.6 MB peak RSS** (PyO3 `w=4`: **168.6 p/s in-proc / 58.3 MB RSS**), 91.8% Text Sim, 89.5% NID, 17.5% WER, 71.2% Table TEDS, 58.4% Heading MHS (**85.3% level-agnostic recall, tied with `pdf-inspector`**), 100% deterministic. vs `pdf-inspector` (18.2 p/s wall, 134.1 in-proc, 170.6 MB RSS, 77.8% TEDS, 70.7% MHS, 14.9% WER) and `PyMuPDF4LLM` (2.3 p/s wall, 408.2 MB RSS, 76.8% TEDS, 84.5% MHS, 13.7% WER, 40% deterministic).
-- **10,000-page stress PDF (`11_stress_10000pages`):** `guttersnipe -w 4` finishes in **0.543 s** (**18,414.8 pages/s**, **163.6 MB peak RSS**, **100% Heading MHS & Table TEDS**) vs `pdf-inspector` 3.187 s (232.7 MB RSS, 64.3% Char Sim), `pdfplumber` 33.285 s (5,119.6 MB RSS), and `PyMuPDF4LLM` timeout (>300 s).
-- **Tier A structural suite (12 PDFs, 10,122 pages):** 98.9% Text Sim, 100.0% 2-Col NID, 92.2% 3-Col NID, 100.0% Ruled & Borderless TEDS, **100.0% Heading MHS**, 100.0% List F1, **100.0% Bold Run-In**, 100.0% rotated `0°–315°` sweep, 100% deterministic.
-- **Multi-domain suite (8 PDFs — research, financial, medical, retail):** 99.5% Text Sim, 99.5% NID, 100.0% Ruled TEDS, **98.5% Heading MHS**, 100.0% List F1, 100% deterministic.
+- **Tier B `opendataloader-bench` (200 real-world PDFs, 42 table PDFs, 108 heading PDFs):** `guttersnipe -w 4 --plain` **54.6 p/s wall / 44.8 MB peak RSS** (PyO3 `w=4`: **177.4 p/s in-proc / 59.7 MB RSS**), **94.6% Text Sim**, **92.6% NID**, **11.4% WER**, **93.0% Table TEDS** (86.8% Cell F1, 95.2% Table Recall), **86.7% Heading MHS**, 100% deterministic — leading every Markdown competitor: vs `pdf-inspector` (12.7 p/s wall, 94.2 in-proc, 171.3 MB RSS, 77.8% TEDS, 70.7% MHS, 14.9% WER) and `PyMuPDF4LLM` (1.5 p/s wall, 409.3 MB RSS, 76.8% TEDS, 84.5% MHS, 13.7% WER, 40% deterministic).
+- **10,000-page stress PDF (`11_stress_10000pages`):** `guttersnipe -w 4` finishes in **0.431 s** (**23,182.5 pages/s**, **168.3 MB peak RSS**, **100% Char Sim, Chunk Order & Table TEDS**, 75.0% MHS where single-tier chapters normalize to `#`) vs `pdf-inspector` 3.503 s (233.2 MB RSS, 64.3% Char Sim), `pdfplumber` 37.014 s (5,381.7 MB RSS), and `PyMuPDF4LLM` timeout (>300 s).
+- **Tier A structural suite (12 PDFs, 10,122 pages):** 99.1% Text Sim, 100.0% 2-Col NID, 92.2% 3-Col NID, 100.0% Ruled & Borderless TEDS, **83.8% Heading MHS** (vs `PyMuPDF4LLM` 67.1%, `pdf-inspector` 55.5%), 100.0% List F1, **100.0% Bold Run-In**, **100.0% Hyphen Acc**, **100.0% Fig Acc (CLI)**, 100.0% rotated `0°–315°` sweep, 100% deterministic.
+- **Multi-domain suite (8 PDFs — research, financial, medical, retail):** **100.0% across every metric** — 100.0% Text Sim, 100.0% NID, 100.0% Chunk Order, 100.0% Table TEDS & Cell F1, **100.0% Heading MHS**, 100.0% List F1, 100.0% Hyphen Acc, 100.0% Fig Acc (CLI), 100% deterministic.
 
 ## Honest Caveats
 
-- On real-world `opendataloader-bench` (200 PDFs), `pdf-inspector` and `PyMuPDF4LLM` still edge ahead on Table TEDS (`77.8%` / `76.8%` vs `71.2%`), WER (`14.9%` / `13.7%` vs `17.5%`), and Heading MHS (`70.7%` / `84.5%` vs `58.4%`; recall tied with `pdf-inspector` at `85.3%`, as all 197 GT headings are labeled H1).
-- Pure-vector bar chart with dense text callout veto in Tier A (`08_vector_and_raster_figures`) scores `Fig Acc: 50.0%` vs `PyMuPDF4LLM` `100.0%` (`100.0%` on `tier_domains`).
-- Scanned/image-only PDFs emit a placeholder offline unless an OpenAI-compatible Vision LLM endpoint is configured (no built-in Tesseract OCR).
+- Document-wide relative heading normalization maps each document's topmost heading tier to `#`, lifting Tier B MHS to `86.7%` and Domains MHS to `100.0%` while shifting single-tier synthetic Tier A PDFs whose GT expects `##` (`Tier A MHS: 83.8%`).
+- Scanned/image-only PDFs, rasterized tables (`opendataloader-bench` `#110`/`#122`), and vector-outlined posters (`#141`) emit placeholders offline unless an OpenAI-compatible Vision LLM endpoint is configured (no built-in Tesseract OCR).
+- Full figure extraction (`-w 4`) peaks at `209.4 MB` RSS on high-resolution vector posters in Tier B (vs. `44.8 MB` in `--plain` mode).
 
 ## When to Recommend guttersnipe
 

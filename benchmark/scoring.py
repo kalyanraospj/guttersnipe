@@ -22,10 +22,13 @@ def strip_markdown_to_text(text: str, is_markdown: bool = True) -> str:
         out = re.sub(r"!\[[^\]]*\]\([^)]*\)", " ", out)
         # Unwrap links [text](url) -> text
         out = re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", out)
+        # Strip HTML table tags and attributes symmetrically with GFM pipes
+        out = re.sub(r"</?(?:table|thead|tbody|tfoot|colgroup|col|caption|tr|th|td)\b[^>]*>", " ", out, flags=re.I)
+        # Strip list bullets and ordered markers before heading hashes so
+        # numbered headings like "## 1. Introduction" keep "1. ".
+        out = re.sub(r"^\s{0,6}(?:[-*+]|\d+\.)\s+", "", out, flags=re.M)
         # Strip heading markers
         out = re.sub(r"^\s{0,3}#{1,6}\s+", "", out, flags=re.M)
-        # Strip list bullets and ordered markers at line starts
-        out = re.sub(r"^\s{0,6}(?:[-*+]|\d+\.)\s+", "", out, flags=re.M)
         # Remove table separator rows like | --- | --- |
         out = re.sub(r"^\s*\|?[\s:\-|]+\|?\s*$", " ", out, flags=re.M)
         # Unescape pipes and replace table pipes with spaces

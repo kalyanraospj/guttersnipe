@@ -404,8 +404,13 @@ pub fn extract_lines<C: Borrow<Char>>(chars: &[C], tol: TextTolerance) -> Vec<Li
                         .map(|&idx| bucket_chars[idx].0)
                         .min()
                         .unwrap_or(base);
-                    let mut line_chars: Vec<&Char> = line_idx.iter().map(|&k| &owned[k]).collect();
-                    line_chars.sort_by(|a, b| a.x0.total_cmp(&b.x0));
+                    let mut line_chars_indexed: Vec<(usize, &Char)> = line_idx
+                        .iter()
+                        .map(|&k| (bucket_chars[k].0, &owned[k]))
+                        .collect();
+                    sort_line_chars(&mut line_chars_indexed);
+                    let line_chars: Vec<&Char> =
+                        line_chars_indexed.into_iter().map(|(_, c)| c).collect();
                     let hyphenated = line_chars
                         .iter()
                         .rev()
@@ -431,9 +436,14 @@ pub fn extract_lines<C: Borrow<Char>>(chars: &[C], tol: TextTolerance) -> Vec<Li
             // `line_idx` indexes `group`, itself `chars[base..]`, so this is a
             // position in the caller's slice. See `Line::stream_first`.
             let stream_first = base + line_idx.iter().copied().min().unwrap_or(0);
-            let mut line_chars: Vec<&Char> = line_idx.iter().map(|&k| group[k].borrow()).collect();
-            // Sort left-to-right within the line.
-            line_chars.sort_by(|a, b| a.x0.total_cmp(&b.x0));
+            let mut line_chars_indexed: Vec<(usize, &Char)> = line_idx
+                .iter()
+                .map(|&k| (base + k, group[k].borrow()))
+                .collect();
+            // Sort left-to-right within the line, tie-breaking by stream order
+            // and preserving stream order for degenerate dot-leader runs.
+            sort_line_chars(&mut line_chars_indexed);
+            let line_chars: Vec<&Char> = line_chars_indexed.into_iter().map(|(_, c)| c).collect();
 
             // Does this line end in a hyphen that PDFium identified as a
             // line-break hyphen? Checked on the rightmost non-whitespace char,
@@ -519,27 +529,131 @@ fn line_geometry(
 /// and is where every caller expects to find it.
 pub(crate) use crate::inline::join_lines;
 
+/// Sort a line's `(stream_idx, &Char)` pairs left-to-right by `x0`, tie-breaking
+/// cleanly by `stream_idx`.
+///
+/// Fast path: lines with fewer than 4 `'.'` glyphs skip stream-order sorting
+/// and dot-leader collision checks completely. When a line contains a degenerate
+/// dot-leader run (4+ consecutive `.` glyphs in stream order) whose `x0` values
+/// collapse/regress or collide with/jump past a trailing token (e.g., a TOC page
+/// number), preserve stream order so the dot leaders remain between the entry
+/// title and the trailing page number.
+fn sort_line_chars(items: &mut [(usize, &Char)]) {
+    if items.len() <= 1 {
+        return;
+    }
+    if items.iter().filter(|(_, c)| c.text == '.').count() >= 4 {
+        if !items.is_sorted_by_key(|(idx, _)| *idx) {
+            items.sort_by_key(|(idx, _)| *idx);
+        }
+        if has_degenerate_dot_leader_collision(items) {
+            return;
+        }
+    }
+    items.sort_by(|a, b| a.1.x0.total_cmp(&b.1.x0).then_with(|| a.0.cmp(&b.0)));
+}
+
+/// Detect whether `items` (already ordered by ascending `stream_idx`) contains
+/// a dot-leader run (`>= 4` `.` glyphs, ignoring whitespace) whose `x0` collides
+/// with or jumps past trailing non-dot text, or has zero-width non-monotonic
+/// coordinates that pure `x0` sorting would scramble. Allocation-free.
+fn has_degenerate_dot_leader_collision(items: &[(usize, &Char)]) -> bool {
+    let mut i = 0usize;
+    while i < items.len() {
+        let ch = items[i].1;
+        if ch.text != '.' {
+            i += 1;
+            continue;
+        }
+        let mut dot_count = 1usize;
+        let mut max_dot_x0 = ch.x0;
+        let mut prev_dot_x0 = ch.x0;
+        let mut has_zero_width = (ch.x1 - ch.x0) <= 0.01;
+        let mut non_monotonic = false;
+        let mut j = i + 1;
+        while j < items.len() {
+            let c = items[j].1;
+            if c.text.is_whitespace() {
+                j += 1;
+                continue;
+            }
+            if c.text != '.' {
+                break;
+            }
+            dot_count += 1;
+            max_dot_x0 = max_dot_x0.max(c.x0);
+            if c.x0 <= prev_dot_x0 {
+                non_monotonic = true;
+            }
+            if (c.x1 - c.x0) <= 0.01 {
+                has_zero_width = true;
+            }
+            prev_dot_x0 = c.x0;
+            j += 1;
+        }
+        if dot_count >= 4 {
+            let mut trailing_min_x0 = f64::INFINITY;
+            for &(_, c) in &items[j..] {
+                if !c.text.is_whitespace() {
+                    trailing_min_x0 = trailing_min_x0.min(c.x0);
+                }
+            }
+            if trailing_min_x0.is_finite() {
+                let collides_with_trailing = max_dot_x0 >= trailing_min_x0 - 0.5;
+                if collides_with_trailing || (has_zero_width && non_monotonic) {
+                    return true;
+                }
+            }
+        }
+        i = j;
+    }
+    false
+}
+
+/// Word span produced by [`chars_to_words`] before de-tracking.
+#[derive(Debug)]
+struct WordSpan {
+    text: String,
+    bold: bool,
+    x0: f64,
+    x1: f64,
+    size: f64,
+}
+
 /// Split a single line's ordered chars into words, each flagged bold when at
 /// least half its glyphs are. Half rather than all so one stray roman glyph
 /// inside a bold run (subset fonts do emit those) does not break the run, and
 /// not `any` so a bold opening bracket cannot bold a whole word.
 fn chars_to_words<C: Borrow<Char>>(line_chars: &[C], tol: TextTolerance) -> Vec<(String, bool)> {
-    fn flush(current: &mut Vec<&Char>, words: &mut Vec<(String, bool)>) {
+    fn flush(current: &mut Vec<&Char>, words: &mut Vec<WordSpan>) {
         if current.is_empty() {
             return;
         }
         let bold = current.iter().filter(|c| c.bold).count() * 2 >= current.len();
-        words.push((current.iter().map(|c| c.text).collect(), bold));
+        let x0 = current.first().map_or(0.0, |c| c.x0);
+        let x1 = current.last().map_or(0.0, |c| c.x1);
+        let size = current
+            .iter()
+            .map(|c| c.size)
+            .find(|&s| usable_size(s))
+            .unwrap_or(0.0);
+        words.push(WordSpan {
+            text: current.iter().map(|c| c.text).collect(),
+            bold,
+            x0,
+            x1,
+            size,
+        });
         current.clear();
     }
 
-    let mut words: Vec<(String, bool)> = Vec::new();
+    let mut spans: Vec<WordSpan> = Vec::new();
     let mut current: Vec<&Char> = Vec::new();
 
     for ch in line_chars {
         let ch = ch.borrow();
         if ch.text.is_whitespace() {
-            flush(&mut current, &mut words);
+            flush(&mut current, &mut spans);
             continue;
         }
         if let Some(prev) = current.last() {
@@ -547,13 +661,277 @@ fn chars_to_words<C: Borrow<Char>>(line_chars: &[C], tol: TextTolerance) -> Vec<
             // matching pdfplumber's `xtr * current_word[-1]["size"]`.
             let x_tol = tol.effective_x(prev.size);
             if ch.forced_word_start || char_begins_new_word(prev, ch, x_tol, tol.y) {
-                flush(&mut current, &mut words);
+                flush(&mut current, &mut spans);
             }
         }
         current.push(ch);
     }
-    flush(&mut current, &mut words);
+    flush(&mut current, &mut spans);
+    detrack_spaced_words(&mut spans);
+    let mut words: Vec<(String, bool)> = spans.into_iter().map(|w| (w.text, w.bold)).collect();
+    collapse_spaced_dot_leaders(&mut words);
     words
+}
+
+/// Minimum single-letter tokens required before considering a run for
+/// uniform-gap letter-spacing de-tracking.
+const DETRACK_MIN_LETTERS: usize = 4;
+/// Maximum coefficient of variation (`std_dev / mean`) for intra-word gaps in a
+/// tracked letter-spaced run.
+const DETRACK_MAX_CV: f64 = 0.25;
+/// Maximum ratio from the running intra-word cluster mean for a gap to join
+/// the intra-word cluster (keeps kerning jitter while rejecting non-uniform prose).
+const DETRACK_INTRA_CLUSTER_RATIO: f64 = 1.35;
+/// Ratio separating wider inter-word gaps from intra-word letter tracking.
+const DETRACK_WORD_GAP_RATIO: f64 = 1.6;
+/// Maximum plausible intra-word letter tracking as a multiple of font size.
+const DETRACK_MAX_TRACKING_EMS: f64 = 0.85;
+/// Maximum allowed tight-kern overlap (as a fraction of em/char width) for an
+/// isolated negative gap inside a tracked word or before trailing punctuation.
+const DETRACK_MAX_OVERLAP_EMS: f64 = 0.25;
+
+fn is_single_letter(s: &str) -> bool {
+    let mut chars = s.chars();
+    matches!((chars.next(), chars.next()), (Some(c), None) if c.is_alphabetic())
+}
+
+fn is_trailing_detrack_punct(s: &str) -> bool {
+    matches!(s, "?" | "!" | ":" | "." | ",")
+}
+
+fn has_single_letter_run(words: &[WordSpan]) -> bool {
+    let mut run = 0usize;
+    for w in words {
+        if is_single_letter(&w.text) {
+            run += 1;
+            if run >= DETRACK_MIN_LETTERS {
+                return true;
+            }
+        } else {
+            run = 0;
+        }
+    }
+    false
+}
+
+/// Collapse wide-tracked letter-spaced words (e.g. `H O W C A N` -> `HOW CAN`,
+/// `Y O U H E L P ?` -> `YOU HELP?`) when a run of 4+ single-letter tokens
+/// shares a tight, uniform intra-word gap (`std_dev / mean < 0.25`).
+fn detrack_spaced_words(words: &mut Vec<WordSpan>) {
+    if words.len() < DETRACK_MIN_LETTERS || !has_single_letter_run(words) {
+        return;
+    }
+    let mut src = std::mem::take(words);
+    let mut out: Vec<WordSpan> = Vec::with_capacity(src.len());
+    while !src.is_empty() {
+        if !is_single_letter(&src[0].text) {
+            out.push(src.remove(0));
+            continue;
+        }
+        let mut j = 1usize;
+        while j < src.len() && is_single_letter(&src[j].text) {
+            j += 1;
+        }
+        let has_punct =
+            j >= DETRACK_MIN_LETTERS && j < src.len() && is_trailing_detrack_punct(&src[j].text);
+        let end_with_punct = if has_punct { j + 1 } else { j };
+        if j >= DETRACK_MIN_LETTERS {
+            if let Some((collapsed, consumed_punct)) =
+                try_collapse_tracked_run(&src[..end_with_punct])
+            {
+                let consume = if consumed_punct { end_with_punct } else { j };
+                src.drain(..consume);
+                out.extend(collapsed);
+                continue;
+            }
+        }
+        out.extend(src.drain(..j));
+    }
+    *words = out;
+}
+
+/// Analyze a candidate single-letter run (with optional trailing punctuation).
+/// Returns `(merged_words, consumed_trailing_punct)` when the run matches
+/// uniform letter tracking.
+fn try_collapse_tracked_run(run: &[WordSpan]) -> Option<(Vec<WordSpan>, bool)> {
+    if run.len() < DETRACK_MIN_LETTERS {
+        return None;
+    }
+    let has_trailing_punct = is_trailing_detrack_punct(&run.last()?.text);
+    let alpha_end = if has_trailing_punct {
+        run.len() - 1
+    } else {
+        run.len()
+    };
+    if alpha_end < DETRACK_MIN_LETTERS {
+        return None;
+    }
+    let ref_em = run[..alpha_end]
+        .iter()
+        .map(|w| w.size)
+        .find(|&s| usable_size(s));
+    let scale = ref_em.unwrap_or_else(|| {
+        run[..alpha_end]
+            .iter()
+            .map(|w| (w.x1 - w.x0).max(0.0))
+            .sum::<f64>()
+            / alpha_end as f64
+    });
+    let max_gap = match ref_em {
+        Some(em) => em * DETRACK_MAX_TRACKING_EMS,
+        None => scale * 1.5,
+    };
+    let max_overlap = scale * DETRACK_MAX_OVERLAP_EMS;
+
+    let gaps: Vec<f64> = run[..alpha_end]
+        .windows(2)
+        .map(|w| w[1].x0 - w[0].x1)
+        .collect();
+    if gaps.iter().any(|g| !g.is_finite()) {
+        return None;
+    }
+    // Tolerate isolated slightly overlapping tight-kern pairs (e.g. `W A`),
+    // while rejecting runs dominated by overlaps or severe collisions.
+    let mut non_pos = 0usize;
+    let mut pos_sorted: Vec<f64> = Vec::with_capacity(gaps.len());
+    for &g in &gaps {
+        if g <= 0.0 {
+            if g < -max_overlap {
+                return None;
+            }
+            non_pos += 1;
+        } else {
+            pos_sorted.push(g);
+        }
+    }
+    if non_pos * 2 > gaps.len() || pos_sorted.len() < 2 {
+        return None;
+    }
+    pos_sorted.sort_by(f64::total_cmp);
+
+    // Pick the largest tight intra-word cluster starting at index `s <= 1`
+    // (allowing one tight-kern outlier such as `W A` below the uniform tracking
+    // gaps, while preventing a wide inter-word cluster from masquerading as
+    // intra-word tracking). Ties favor the smaller mean.
+    let mut best: Option<(usize, f64)> = None;
+    for s in 0..pos_sorted.len().min(2) {
+        let mut cluster: Vec<f64> = vec![pos_sorted[s]];
+        for &g in &pos_sorted[s + 1..] {
+            let cur_mean = cluster.iter().sum::<f64>() / cluster.len() as f64;
+            if g <= cur_mean * DETRACK_INTRA_CLUSTER_RATIO {
+                cluster.push(g);
+            } else {
+                break;
+            }
+        }
+        if cluster.len() < 2 || (cluster.len() + non_pos) * 2 < gaps.len() {
+            continue;
+        }
+        let mean = cluster.iter().sum::<f64>() / cluster.len() as f64;
+        if mean <= 0.0 || mean > max_gap {
+            continue;
+        }
+        let var = cluster
+            .iter()
+            .map(|&g| (g - mean) * (g - mean))
+            .sum::<f64>()
+            / cluster.len() as f64;
+        if var.sqrt() / mean >= DETRACK_MAX_CV {
+            continue;
+        }
+        let better = match best {
+            None => true,
+            Some((best_len, best_mean)) => {
+                cluster.len() > best_len || (cluster.len() == best_len && mean < best_mean)
+            }
+        };
+        if better {
+            best = Some((cluster.len(), mean));
+        }
+    }
+    let (_, mean) = best?;
+
+    let word_gap_threshold = mean * DETRACK_WORD_GAP_RATIO;
+    let mut merged: Vec<WordSpan> = Vec::new();
+    let mut cur_start = 0usize;
+    for (k, &gap) in gaps.iter().enumerate() {
+        if gap >= word_gap_threshold {
+            merged.push(merge_word_spans(&run[cur_start..=k]));
+            cur_start = k + 1;
+        }
+    }
+    let consumed_punct = has_trailing_punct && {
+        let punct_gap = run[alpha_end].x0 - run[alpha_end - 1].x1;
+        punct_gap.is_finite() && punct_gap >= -max_overlap && punct_gap < word_gap_threshold
+    };
+    let last_slice_end = if consumed_punct { run.len() } else { alpha_end };
+    merged.push(merge_word_spans(&run[cur_start..last_slice_end]));
+    Some((merged, consumed_punct))
+}
+
+fn merge_word_spans(slice: &[WordSpan]) -> WordSpan {
+    let text: String = slice.iter().map(|w| w.text.as_str()).collect();
+    let bold = slice.iter().filter(|w| w.bold).count() * 2 >= slice.len();
+    let x0 = slice.first().map_or(0.0, |w| w.x0);
+    let x1 = slice.last().map_or(0.0, |w| w.x1);
+    let size = slice
+        .iter()
+        .map(|w| w.size)
+        .find(|&s| usable_size(s))
+        .unwrap_or(0.0);
+    WordSpan {
+        text,
+        bold,
+        x0,
+        x1,
+        size,
+    }
+}
+
+/// Collapse runs of 4 or more consecutive single-dot tokens (`". . . ."`)
+/// produced by widely tracked TOC dot leaders into a single `"...."` token
+/// while keeping ordinary ellipses (`". . ."`) intact.
+fn collapse_spaced_dot_leaders(words: &mut Vec<(String, bool)>) {
+    if words.len() < 4 {
+        return;
+    }
+    let mut dot_run = 0usize;
+    let mut has_leader = false;
+    for (w, _) in words.iter() {
+        if w == "." {
+            dot_run += 1;
+            if dot_run >= 4 {
+                has_leader = true;
+                break;
+            }
+        } else {
+            dot_run = 0;
+        }
+    }
+    if !has_leader {
+        return;
+    }
+    let mut src = std::mem::take(words);
+    let mut out: Vec<(String, bool)> = Vec::with_capacity(src.len());
+    while !src.is_empty() {
+        if src[0].0 == "." {
+            let mut j = 1usize;
+            let mut bold_count = usize::from(src[0].1);
+            while j < src.len() && src[j].0 == "." {
+                bold_count += usize::from(src[j].1);
+                j += 1;
+            }
+            if j >= 4 {
+                src.drain(..j);
+                out.push((".".repeat(j), bold_count * 2 >= j));
+            } else {
+                out.extend(src.drain(..j));
+            }
+        } else {
+            out.push(src.remove(0));
+        }
+    }
+    *words = out;
 }
 
 /// Fragment split threshold as a multiple of a row's own median word gap.
@@ -762,6 +1140,94 @@ const GLOBAL_GUTTER_MAX_BUDGET: i32 = 8;
 /// [`crate::layout`]'s own gutter floor.
 const GLOBAL_GUTTER_MIN_EMS: f64 = 0.6;
 
+/// Maximum fraction of visual rows that may cross a global gutter (e.g. a
+/// full-width title, section heading, or caption) when the raw char budget is
+/// exceeded on a dense multi-column page.
+const GLOBAL_GUTTER_MAX_ROW_FRAC: f64 = 0.20;
+const GLOBAL_GUTTER_MIN_ROWS: usize = 8;
+
+/// Find interior vertical gutters at least `min_width` wide where no more than
+/// a small fraction of visual rows have ink crossing the stripe, and at least
+/// two fragments can actually be cleanly split at the gutter (skipping empty
+/// margins beside lone page numbers). Merging each row's ink spans across gaps
+/// smaller than `min_width` prevents a single wide full-width title (dozens of
+/// chars on 1 row) from exhausting a fixed char budget.
+fn find_row_fraction_gutters<C: Borrow<Char>>(
+    frags: &[Fragment],
+    chars: &[C],
+    lo: f64,
+    hi: f64,
+    min_width: f64,
+) -> Vec<(f64, f64)> {
+    let mut by_row: std::collections::BTreeMap<usize, Vec<(f64, f64)>> =
+        std::collections::BTreeMap::new();
+    for f in frags {
+        for &ci in &f.chars {
+            let c = chars[ci].borrow();
+            if !c.text.is_whitespace() {
+                by_row.entry(f.row).or_default().push((c.x0, c.x1));
+            }
+        }
+    }
+    let num_rows = by_row.len();
+    if num_rows < GLOBAL_GUTTER_MIN_ROWS {
+        return Vec::new();
+    }
+    let mut merged_spans: Vec<(f64, f64)> = Vec::new();
+    for mut spans in by_row.into_values() {
+        spans.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let mut cur = spans[0];
+        for &(x0, x1) in &spans[1..] {
+            if x0 - cur.1 < min_width {
+                cur.1 = cur.1.max(x1);
+            } else {
+                merged_spans.push(cur);
+                cur = (x0, x1);
+            }
+        }
+        merged_spans.push(cur);
+    }
+    let Some(row_cov) = Coverage::project(lo, hi, merged_spans.into_iter()) else {
+        return Vec::new();
+    };
+    let max_cross_rows = ((num_rows as f64 * GLOBAL_GUTTER_MAX_ROW_FRAC).floor() as i32).max(1);
+    for budget in 0..=max_cross_rows {
+        let runs: Vec<(f64, f64)> = row_cov
+            .interior_runs(budget, min_width)
+            .into_iter()
+            .filter(|&(ga, gb)| count_splittable_frags(frags, chars, ga, gb) >= 2)
+            .collect();
+        if !runs.is_empty() {
+            return runs;
+        }
+    }
+    Vec::new()
+}
+
+/// True when `frag` spans `(ga, gb)` while its own non-whitespace ink leaves
+/// that stripe completely clear.
+fn frag_leaves_gap_clear<C: Borrow<Char>>(frag: &Fragment, chars: &[C], ga: f64, gb: f64) -> bool {
+    frag.x0 < gb
+        && frag.x1 > ga
+        && !frag.chars.iter().any(|&i| {
+            let c = chars[i].borrow();
+            !c.text.is_whitespace() && c.x0 < gb && c.x1 > ga
+        })
+}
+
+/// Count how many fragments span `(ga, gb)` while leaving `(ga, gb)` clear of ink.
+fn count_splittable_frags<C: Borrow<Char>>(
+    frags: &[Fragment],
+    chars: &[C],
+    ga: f64,
+    gb: f64,
+) -> usize {
+    frags
+        .iter()
+        .filter(|frag| frag_leaves_gap_clear(frag, chars, ga, gb))
+        .count()
+}
+
 /// Split fragments at gutters found from **char** coverage across the whole page.
 ///
 /// [`extract_fragments`] splits a row by comparing its gaps to its own word
@@ -783,13 +1249,23 @@ pub fn split_at_global_gutters<C: Borrow<Char>>(
     frags: Vec<Fragment>,
     chars: &[C],
 ) -> Vec<Fragment> {
-    let ink: Vec<(f64, f64)> = chars
-        .iter()
-        .map(Borrow::borrow)
-        .filter(|c| !c.text.is_whitespace())
-        .map(|c| (c.x0, c.x1))
-        .collect();
-    if ink.len() < 2 || frags.is_empty() {
+    if frags.is_empty() {
+        return frags;
+    }
+    // Project strictly the ink chars referenced by `frags` (so post-table calls
+    // over unowned prose fragments cannot be polluted by table or figure text).
+    let mut ink: Vec<(f64, f64)> = Vec::new();
+    let mut frag_chars: Vec<&Char> = Vec::new();
+    for frag in &frags {
+        for &i in &frag.chars {
+            let c = chars[i].borrow();
+            if !c.text.is_whitespace() {
+                ink.push((c.x0, c.x1));
+                frag_chars.push(c);
+            }
+        }
+    }
+    if ink.len() < 2 {
         return frags;
     }
     let lo = ink.iter().map(|s| s.0).fold(f64::INFINITY, f64::min);
@@ -797,7 +1273,7 @@ pub fn split_at_global_gutters<C: Borrow<Char>>(
     if !lo.is_finite() || hi <= lo {
         return frags;
     }
-    let em = modal_size(chars);
+    let em = modal_size(&frag_chars);
     let min_width = if usable_size(em) {
         em * GLOBAL_GUTTER_MIN_EMS
     } else {
@@ -812,10 +1288,18 @@ pub fn split_at_global_gutters<C: Borrow<Char>>(
     };
     let mut gutters: Vec<(f64, f64)> = Vec::new();
     for budget in 0..=GLOBAL_GUTTER_MAX_BUDGET {
-        gutters = coverage.interior_runs(budget, min_width);
-        if !gutters.is_empty() {
+        let runs: Vec<(f64, f64)> = coverage
+            .interior_runs(budget, min_width)
+            .into_iter()
+            .filter(|&(ga, gb)| count_splittable_frags(&frags, chars, ga, gb) >= 1)
+            .collect();
+        if !runs.is_empty() {
+            gutters = runs;
             break;
         }
+    }
+    if gutters.is_empty() {
+        gutters = find_row_fraction_gutters(&frags, chars, lo, hi, min_width);
     }
     if gutters.is_empty() {
         return frags;
@@ -823,34 +1307,35 @@ pub fn split_at_global_gutters<C: Borrow<Char>>(
 
     let mut out: Vec<Fragment> = Vec::with_capacity(frags.len() + gutters.len());
     for frag in frags {
-        let crossed = gutters
+        // Split across *all* crossed gutters that this fragment's own ink leaves
+        // completely clear, so a 3-column row spanning two gutters splits in one pass.
+        let clear_mids: Vec<f64> = gutters
             .iter()
             .copied()
-            .find(|&(ga, gb)| frag.x0 < gb && frag.x1 > ga);
-        let Some((ga, gb)) = crossed else {
-            out.push(frag);
-            continue;
-        };
-        // Does this fragment's own ink leave the stripe clear?
-        let covers = frag.chars.iter().any(|&i| {
-            let c = chars[i].borrow();
-            !c.text.is_whitespace() && c.x0 < gb && c.x1 > ga
-        });
-        if covers {
+            .filter(|&(ga, gb)| frag_leaves_gap_clear(&frag, chars, ga, gb))
+            .map(|(ga, gb)| (ga + gb) / 2.0)
+            .collect();
+        if clear_mids.is_empty() {
             out.push(frag);
             continue;
         }
-        let mid = (ga + gb) / 2.0;
-        let (left, right): (Vec<usize>, Vec<usize>) = frag
-            .chars
-            .iter()
-            .partition(|&&i| (chars[i].borrow().x0 + chars[i].borrow().x1) / 2.0 < mid);
-        match (rebuild(&frag, &left, chars), rebuild(&frag, &right, chars)) {
-            (Some(a), Some(b)) => {
-                out.push(a);
-                out.push(b);
+        let mut buckets: Vec<Vec<usize>> = vec![Vec::new(); clear_mids.len() + 1];
+        for &i in &frag.chars {
+            let c = chars[i].borrow();
+            let cx = (c.x0 + c.x1) / 2.0;
+            let idx = clear_mids.iter().take_while(|&&m| cx >= m).count();
+            buckets[idx].push(i);
+        }
+        let mut rebuilt: Vec<Fragment> = Vec::with_capacity(buckets.len());
+        for b in &buckets {
+            if let Some(f) = rebuild(&frag, b, chars) {
+                rebuilt.push(f);
             }
-            _ => out.push(frag),
+        }
+        if rebuilt.len() >= 2 {
+            out.extend(rebuilt);
+        } else {
+            out.push(frag);
         }
     }
     out
