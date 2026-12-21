@@ -3,16 +3,16 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>pdf4rag — Deterministic Rust &amp; Python PDF to Markdown, JSON &amp; RAG Parser</title>
-  <meta name="description" content="pdf4rag is a fast, deterministic, layout-aware PDF to Markdown, structured JSON, and RAG-chunk parser built in Rust on PDFium with Python PyO3 bindings. Zero ML dependencies. 10,000 pages in 0.431 s." />
+  <title>pdf4rag — Deterministic Rust &amp; Python PDF to Markdown, RAG Chunks &amp; Visual Citations</title>
+  <meta name="description" content="pdf4rag is a fast, deterministic, MIT-licensed PDF to Markdown, structured JSON, 8-strategy RAG-chunking, and line-accurate yellow-highlight traceability parser in Rust &amp; Python. Ships with MCP server, LangChain, LangGraph, LlamaIndex, Haystack, CrewAI, PydanticAI, OpenAI Agents, Google ADK, and Chroma/Qdrant/Pinecone helpers. Zero ML dependencies. 10,000 pages in 0.431 s." />
   <link rel="canonical" href="https://kalyanraospj.github.io/pdf4rag/" />
   <meta property="og:type" content="website" />
-  <meta property="og:title" content="pdf4rag — Deterministic PDF to Markdown, JSON &amp; RAG Parser" />
-  <meta property="og:description" content="Layout-aware PDF parsing on PDFium: multi-column XY-cut, arbitrary-angle rotated text, ruled/booktabs/zebra/borderless tables, bounding-box JSON, and RAG chunks. 10,000 pages in 0.431 s with zero ML bloat." />
+  <meta property="og:title" content="pdf4rag — Deterministic PDF to Markdown, 8-Strategy RAG Chunking &amp; Visual Citations" />
+  <meta property="og:description" content="MIT-licensed PDF parsing on PDFium: multi-column XY-cut, ruled/booktabs/zebra/borderless tables, 8 RAG chunking strategies, line-accurate yellow-highlight citation PNGs, MCP server, and 8 agent/RAG integrations. 10,000 pages in 0.431 s with zero ML bloat." />
   <meta property="og:url" content="https://kalyanraospj.github.io/pdf4rag/" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="pdf4rag — Fast PDF to Markdown &amp; RAG Parser (Rust + Python)" />
-  <meta name="twitter:description" content="10,000 pages in 0.431 s, 93.0% Table TEDS &amp; 86.7% Heading MHS on 200 real PDFs, 44.8 MB peak RSS, 100% byte-deterministic, zero unsafe Rust." />
+  <meta name="twitter:title" content="pdf4rag — Fast MIT PDF to Markdown &amp; RAG Parser (Rust + Python)" />
+  <meta name="twitter:description" content="10,000 pages in 0.431 s, 93.0% Table TEDS, 8 RAG chunking strategies, yellow-highlight citations, MCP + LangChain/LangGraph/LlamaIndex, 44.8 MB RSS, 100% deterministic." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=Space+Grotesk:wght@400;500;600&display=swap" rel="stylesheet" />
@@ -21,7 +21,7 @@
     "@context": "https://schema.org",
     "@type": "SoftwareSourceCode",
     "name": "pdf4rag",
-    "description": "Deterministic, layout-aware PDF to Markdown, structured JSON, and RAG-chunk parser written in Rust on PDFium with Python PyO3 bindings. Zero ML dependencies and zero unsafe Rust.",
+    "description": "Deterministic, MIT-licensed, layout-aware PDF to Markdown, structured JSON, 8-strategy RAG-chunking, and line-accurate yellow-highlight traceability parser written in Rust on PDFium with Python PyO3 bindings, MCP server, and agent/vector DB integrations. Zero ML dependencies and zero unsafe Rust.",
     "codeRepository": "https://github.com/kalyanraospj/pdf4rag",
     "url": "https://kalyanraospj.github.io/pdf4rag/",
     "downloadUrl": "https://pypi.org/project/pdf4rag/0.5.1/",
@@ -29,7 +29,7 @@
     "programmingLanguage": ["Rust", "Python"],
     "softwareVersion": "0.5.1",
     "runtimePlatform": ["Linux", "macOS", "Windows"],
-    "keywords": "pdf, pdf to markdown, rag chunking, table extraction, booktabs, pdfium, rust, python, pymupdf4llm alternative, pdfplumber alternative"
+    "keywords": "pdf, pdf to markdown, rag chunking, pdf highlight citations, mcp server, langchain, langgraph, llamaindex, table extraction, booktabs, pdfium, rust, python, pymupdf4llm alternative, pdfplumber alternative"
   }
   </script>
   <style>
@@ -1123,6 +1123,81 @@
     }
     .foot-links a { color: var(--ink-2); }
     .foot-links a:hover { color: var(--accent-ink); }
+
+    /* Ecosystem & chunking cards */
+    .strat-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 24px;
+    }
+    .strat-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 11px;
+      border-radius: 7px;
+      border: 1px solid var(--line-strong);
+      background: var(--surface);
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--ink);
+    }
+    .strat-pill span {
+      color: var(--ink-3);
+      font-family: var(--sans);
+      font-size: 12px;
+    }
+    .eco-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+    }
+    @media (max-width: 820px) { .eco-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 560px) { .eco-grid { grid-template-columns: minmax(0, 1fr); } }
+    .eco-card {
+      padding: 16px 18px;
+      border: 1px solid var(--line-strong);
+      border-radius: 10px;
+      background: var(--surface);
+      min-width: 0;
+    }
+    .eco-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+    .eco-card h3 {
+      margin: 0;
+      font-family: var(--display);
+      font-size: 15px;
+      font-weight: 500;
+      color: var(--ink);
+    }
+    .eco-tag {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--accent-ink);
+      background: var(--accent-soft);
+      padding: 2px 7px;
+      border-radius: 5px;
+      white-space: nowrap;
+    }
+    .eco-card p {
+      margin: 0;
+      font-size: 13px;
+      color: var(--ink-2);
+      line-height: 1.5;
+    }
+    .eco-cmd {
+      margin-top: 8px;
+      font-family: var(--mono);
+      font-size: 11.5px;
+      color: var(--ink-3);
+      overflow-wrap: anywhere;
+    }
   </style>
 </head>
 <body>
@@ -1131,12 +1206,13 @@
   <header class="nav">
     <div class="nav-inner">
       <a class="brand" href="#top">
-        <span class="brand-mark" aria-hidden="true">gs</span>
+        <span class="brand-mark" aria-hidden="true">p4</span>
         <span>pdf4rag</span>
       </a>
       <nav class="nav-links" aria-label="Primary">
         <a href="#capabilities">Overview</a>
         <a href="#install">Install</a>
+        <a href="#integrations">Integrations</a>
         <a href="#benchmarks">Benchmarks</a>
         <a href="#architecture">Architecture</a>
         <a class="nav-gh" href="https://github.com/kalyanraospj/pdf4rag">GitHub ↗</a>
@@ -1151,7 +1227,7 @@
         <a class="release-link" href="https://github.com/kalyanraospj/pdf4rag/releases/tag/v0.5.1">v0.5.1 · MIT · Rust + Python (PyO3)</a>
         <h1 id="hero-title">Deterministic PDF parsing <span class="hero-accent">without the ML stack</span></h1>
         <p class="hero-lead">
-          <code>pdf4rag</code> turns raw PDF coordinates into structured Markdown, bounding-box JSON, and RAG chunks on top of PDFium — zero PyTorch/ONNX dependencies, zero <code>unsafe</code> Rust, and byte-identical output across runs.
+          <code>pdf4rag</code> turns raw PDF coordinates into structured Markdown, 8-strategy RAG chunks, and line-accurate yellow-highlight citations on top of PDFium — MIT-licensed, zero PyTorch/ONNX dependencies, zero <code>unsafe</code> Rust, and byte-identical output across runs.
         </p>
         <div class="cta-row">
           <a class="btn btn-primary" href="#install">Install v0.5.1</a>
@@ -1302,7 +1378,7 @@
         <div class="cap">
           <div class="cap-num">01 / Layout</div>
           <h3>Multi-column XY-cut</h3>
-          <p>Recursive column splitting with post-table prose gutters, margin-band peeling, non-zero CropBox clipping, and 0°–360° rotated text recovery.</p>
+          <p>Recursive column splitting with horizontal &amp; post-table prose gutters, margin-band peeling, non-zero CropBox clipping, and 0°–360° rotated text recovery.</p>
         </div>
         <div class="cap">
           <div class="cap-num">02 / Tables</div>
@@ -1310,24 +1386,24 @@
           <p>Detects lined &amp; open-frame interior grids, 2/3-rule shaded-header booktabs, striped band merges, and borderless tables — with colspan/rowspan HTML.</p>
         </div>
         <div class="cap">
-          <div class="cap-num">03 / Structure</div>
-          <h3>Document-wide headings &amp; prose</h3>
-          <p>Prose-only body baseline, document-wide heading-tier normalization, tracked letter de-spacing, caption/TOC/math-bold vetoes, nested lists, and compound hyphenation.</p>
+          <div class="cap-num">03 / Chunking</div>
+          <h3>8 configurable RAG strategies</h3>
+          <p>Built-in structure, fixed, recursive, sentence, page, layout, parent-child, and semantic chunking with selectable units (tokens, chars, words, sentences, pages) and CLI presets.</p>
         </div>
         <div class="cap">
-          <div class="cap-num">04 / RAG</div>
-          <h3>BBoxes &amp; atomic chunks</h3>
-          <p>JSON output and chunks() emit [x0, top, x1, bottom] coordinates, keep tables intact, and propagate heading_path metadata.</p>
+          <div class="cap-num">04 / Traceability</div>
+          <h3>Yellow-highlight PDF citations</h3>
+          <p>Every chunk carries line-accurate highlights (page, PDF bbox, normalized [0,1] bbox_norm) and renders multiply-blended yellow-highlight PNGs via highlight_chunk() or --highlight-dir.</p>
         </div>
         <div class="cap">
-          <div class="cap-num">05 / In-memory</div>
-          <h3>Zero-disk APIs</h3>
-          <p>parse_bytes() and parse_batch() share a persistent worker pool with no temp-file churn for API servers and serverless functions.</p>
+          <div class="cap-num">05 / Integrations</div>
+          <h3>MCP, 8 agent frameworks &amp; vector DBs</h3>
+          <p>Ships pdf4rag-mcp plus zero-bloat integrations for LangChain, LangGraph, LlamaIndex, Haystack, CrewAI, PydanticAI, OpenAI Agents, Google ADK, Chroma, Qdrant, and Pinecone.</p>
         </div>
         <div class="cap">
-          <div class="cap-num">06 / Vision fallback</div>
-          <h3>Optional LLM routing</h3>
-          <p>Route only scanned pages or cropped figures to any OpenAI-compatible endpoint (OpenAI, Gemini, Ollama, vLLM) with SHA-256 content-addressed caching.</p>
+          <div class="cap-num">06 / Speed &amp; Vision</div>
+          <h3>Zero-disk APIs &amp; optional LLM</h3>
+          <p>In-memory parse_bytes() and persistent-pool parse_batch(), plus optional Vision LLM fallback (OpenAI, Gemini, Ollama, vLLM) only on scanned pages/figures with SHA-256 caching.</p>
         </div>
       </div>
     </section>
@@ -1346,6 +1422,8 @@
 
       <div class="tabs js-only" role="tablist" aria-label="Install method">
         <button class="tab-btn" role="tab" aria-selected="true" aria-controls="inst-py" id="tab-py" data-group="inst">Python (pip)</button>
+        <button class="tab-btn" role="tab" aria-selected="false" aria-controls="inst-mcp" id="tab-mcp" data-group="inst">MCP server</button>
+        <button class="tab-btn" role="tab" aria-selected="false" aria-controls="inst-agents" id="tab-agents" data-group="inst">Agents &amp; Vector DBs</button>
         <button class="tab-btn" role="tab" aria-selected="false" aria-controls="inst-cli" id="tab-cli" data-group="inst">Rust CLI</button>
         <button class="tab-btn" role="tab" aria-selected="false" aria-controls="inst-rs" id="tab-rs" data-group="inst">Rust crate</button>
         <button class="tab-btn" role="tab" aria-selected="false" aria-controls="inst-docker" id="tab-docker" data-group="inst">Docker</button>
@@ -1358,14 +1436,45 @@
 
 <span class="tok-k">import</span> json, pdf4rag
 
-<span class="tok-c"># File parse → Markdown, per-page dict, bbox blocks, and RAG chunks</span>
+<span class="tok-c"># Parse → 8-strategy RAG chunks + line-accurate yellow-highlight citation PNGs</span>
 res = pdf4rag.parse(<span class="tok-s">"paper.pdf"</span>, output_dir=<span class="tok-s">"out/"</span>, workers=4)
-chunks = res.chunks(max_tokens=384, overlap=0)
+chunks = res.chunks(strategy=<span class="tok-s">"sentence"</span>, chunk_size=3, size_unit=<span class="tok-s">"sentences"</span>)
+pngs = res.highlight_chunk(chunks[0], dpi=150, save_dir=<span class="tok-s">"out/highlights"</span>)
 doc = json.loads(res.to_json(max_tokens=384))
 
 <span class="tok-c"># Zero-disk in-memory parse for APIs &amp; serverless handlers</span>
 <span class="tok-k">with</span> open(<span class="tok-s">"paper.pdf"</span>, <span class="tok-s">"rb"</span>) <span class="tok-k">as</span> f:
     mem = pdf4rag.parse_bytes(f.read(), name=<span class="tok-s">"paper.pdf"</span>, plain=<span class="tok-k">True</span>)</code></pre>
+        </div>
+      </div>
+
+      <div id="inst-mcp" role="tabpanel" aria-labelledby="tab-mcp" data-group="inst">
+        <div class="code-win">
+          <div class="code-bar"><span>mcp · Claude Desktop / Cursor / Windsurf / Claude Code</span><button class="copy-btn" type="button" data-copy="code-mcp">Copy</button></div>
+          <pre><code id="code-mcp">{
+  <span class="tok-s">"mcpServers"</span>: {
+    <span class="tok-s">"pdf4rag"</span>: {
+      <span class="tok-s">"command"</span>: <span class="tok-s">"uvx"</span>,
+      <span class="tok-s">"args"</span>: [<span class="tok-s">"--from"</span>, <span class="tok-s">"pdf4rag[mcp]"</span>, <span class="tok-s">"pdf4rag-mcp"</span>]
+    }
+  }
+}
+<span class="tok-c">// Tools: inspect_pdf · parse_pdf · chunk_pdf (8 strategies) · highlight_chunk · extract_tables</span></code></pre>
+        </div>
+      </div>
+
+      <div id="inst-agents" role="tabpanel" aria-labelledby="tab-agents" data-group="inst">
+        <div class="code-win">
+          <div class="code-bar"><span>python · LangChain / LangGraph / LlamaIndex / Vector DBs</span><button class="copy-btn" type="button" data-copy="code-agents">Copy</button></div>
+          <pre><code id="code-agents"><span class="tok-c"># LangChain &amp; LangGraph</span>
+<span class="tok-k">from</span> pdf4rag.integrations.langchain <span class="tok-k">import</span> Pdf4RagLoader
+<span class="tok-k">from</span> pdf4rag.integrations.langgraph <span class="tok-k">import</span> get_pdf4rag_tools, make_pdf_ingest_node, make_citation_highlight_node
+
+docs = Pdf4RagLoader(<span class="tok-s">"paper.pdf"</span>, chunk_strategy=<span class="tok-s">"parent_child"</span>, chunk_size=384).load()
+tools = get_pdf4rag_tools()
+
+<span class="tok-c"># Zero-dependency Vector DB payloads (Chroma / Qdrant / Pinecone)</span>
+<span class="tok-k">from</span> pdf4rag.integrations.vectordb <span class="tok-k">import</span> to_chroma_records, to_qdrant_points, to_pinecone_records</code></pre>
         </div>
       </div>
 
@@ -1380,8 +1489,9 @@ pdf4rag -i paper.pdf --output-dir out/ --no-llm
 <span class="tok-c"># Fast content-only mode (no page markers or figure rendering)</span>
 pdf4rag -i paper.pdf --plain --no-llm -w 4
 
-<span class="tok-c"># Structured JSON with bounding boxes &amp; semantic RAG chunks</span>
-pdf4rag -i paper.pdf --output-dir out/ --format json --max-chunk-tokens 384 --no-llm</code></pre>
+<span class="tok-c"># JSON chunks via preset + yellow-highlighted traceability PNGs for pages 1-3</span>
+pdf4rag -i paper.pdf --format json --chunk-preset citation-fine \
+  --highlight-dir out/highlights --highlight-pages 1-3 --no-llm</code></pre>
         </div>
       </div>
 
@@ -1414,6 +1524,63 @@ docker run --rm -v /path/to/pdfs:/data pdf4rag \
       <p class="install-note">
         Linux x86_64 wheels and CLI embed libpdfium.so with zero runtime dependencies. Other platforms auto-discover pypdfium2 or read PDFIUM_LIB_PATH.
       </p>
+    </section>
+
+    <!-- Chunking, Traceability & Ecosystem Integrations -->
+    <section class="block" id="integrations">
+      <div class="sec-head">
+        <div>
+          <div class="sec-kicker">RAG Engine &amp; Ecosystem · v0.5.1</div>
+          <h2>8 chunking strategies, visual citations &amp; drop-in integrations</h2>
+        </div>
+        <p class="sec-sub">
+          Pick the chunking strategy that fits your retrieval task, keep line-accurate yellow-highlight source coordinates attached, and plug directly into your agent or vector DB stack with zero mandatory bloat.
+        </p>
+      </div>
+
+      <div class="strat-strip" aria-label="Built-in RAG chunking strategies">
+        <div class="strat-pill">structure <span>heading-aware default</span></div>
+        <div class="strat-pill">fixed <span>exact window + overlap</span></div>
+        <div class="strat-pill">recursive <span>paragraph → sentence</span></div>
+        <div class="strat-pill">sentence <span>citation-fine spans</span></div>
+        <div class="strat-pill">page <span>1:1 page chunks</span></div>
+        <div class="strat-pill">layout <span>table/figure boundaries</span></div>
+        <div class="strat-pill">parent_child <span>hierarchical IDs</span></div>
+        <div class="strat-pill">semantic <span>embed_fn / API / TF-IDF</span></div>
+      </div>
+
+      <div class="eco-grid">
+        <div class="eco-card">
+          <div class="eco-head"><h3>MCP Server</h3><span class="eco-tag">pdf4rag[mcp]</span></div>
+          <p>Stdio server for Claude Desktop, Cursor, Windsurf &amp; Claude Code exposing <code>inspect_pdf</code>, <code>parse_pdf</code>, <code>chunk_pdf</code>, <code>highlight_chunk</code>, and <code>extract_tables</code>.</p>
+          <div class="eco-cmd">uvx --from "pdf4rag[mcp]" pdf4rag-mcp</div>
+        </div>
+        <div class="eco-card">
+          <div class="eco-head"><h3>LangChain &amp; LangGraph</h3><span class="eco-tag">pdf4rag[langgraph]</span></div>
+          <p><code>Pdf4RagLoader</code> plus ToolNode-ready <code>get_pdf4rag_tools()</code>, <code>make_pdf_ingest_node()</code>, and <code>make_citation_highlight_node()</code>.</p>
+          <div class="eco-cmd">pip install "pdf4rag[langchain]" · "pdf4rag[langgraph]"</div>
+        </div>
+        <div class="eco-card">
+          <div class="eco-head"><h3>LlamaIndex &amp; Haystack</h3><span class="eco-tag">RAG readers</span></div>
+          <p><code>Pdf4RagReader</code> (LlamaIndex) and <code>Pdf4RagConverter</code> (Haystack 2.x) with configurable chunking, <code>page_sizes</code>, and <code>highlights</code> metadata.</p>
+          <div class="eco-cmd">pip install "pdf4rag[llamaindex]" · "pdf4rag[haystack]"</div>
+        </div>
+        <div class="eco-card">
+          <div class="eco-head"><h3>CrewAI &amp; PydanticAI</h3><span class="eco-tag">Agent tools</span></div>
+          <p>Typed tool bundles (<code>get_crewai_tools</code>, <code>get_pydantic_ai_tools</code>) for multi-agent document analysis and visual citation rendering.</p>
+          <div class="eco-cmd">pip install "pdf4rag[crewai]" · "pdf4rag[pydantic-ai]"</div>
+        </div>
+        <div class="eco-card">
+          <div class="eco-head"><h3>OpenAI Agents &amp; Google ADK</h3><span class="eco-tag">Native SDKs</span></div>
+          <p>Drop-in tool registrations via <code>get_openai_agent_tools()</code> and <code>get_adk_tools()</code> — deterministic offline parsing without GPU hosts.</p>
+          <div class="eco-cmd">pip install "pdf4rag[openai-agents]" · "pdf4rag[adk]"</div>
+        </div>
+        <div class="eco-card">
+          <div class="eco-head"><h3>Chroma, Qdrant &amp; Pinecone</h3><span class="eco-tag">0 extra deps</span></div>
+          <p>Built-in formatters (<code>to_chroma_records</code>, <code>to_qdrant_points</code>, <code>to_pinecone_records</code>) preserving <code>highlights</code>, <code>heading_path</code>, and parent/child IDs.</p>
+          <div class="eco-cmd">from pdf4rag.integrations.vectordb import ...</div>
+        </div>
+      </div>
     </section>
 
     <!-- Benchmarks -->
@@ -1880,11 +2047,11 @@ docker run --rm -v /path/to/pdfs:/data pdf4rag \
           <g transform="translate(828,288)">
             <rect x="0" y="0" width="196" height="86" rx="8" class="box-out" />
             <rect x="0" y="0" width="196" height="86" rx="8" class="pulse-box p-out3" />
-            <text x="12" y="22" class="t-out-title">chunks()</text>
-            <text x="184" y="22" text-anchor="end" class="t-out-code t-out-ok">RAG</text>
+            <text x="12" y="22" class="t-out-title">chunks() + highlight</text>
+            <text x="184" y="22" text-anchor="end" class="t-out-code t-out-ok">8 strat</text>
             <text x="12" y="44" class="t-out-code">"heading_path": ["1. Exec"]</text>
-            <text x="12" y="60" class="t-out-code">"tokens": 312</text>
-            <text x="12" y="76" class="t-out-code t-out-ok">"table_atomic": true</text>
+            <text x="12" y="60" class="t-out-code">"highlights": [{"bbox_norm"}]</text>
+            <text x="12" y="76" class="t-out-code t-out-ok">yellow citation PNGs</text>
           </g>
         </svg>
       </div>
@@ -1923,7 +2090,7 @@ docker run --rm -v /path/to/pdfs:/data pdf4rag \
         </div>
         <div class="arch-item">
           <h3>Open &amp; auditable</h3>
-          <p>311 Rust unit tests, Python API &amp; scoring tests, and cross-platform wheels on every tag push. Browse the <a href="https://github.com/kalyanraospj/pdf4rag/tree/main/src">module map in src/</a>.</p>
+          <p>329 Rust unit tests, Python API, integration &amp; scoring tests, and cross-platform wheels on every tag push. Browse the <a href="https://github.com/kalyanraospj/pdf4rag/tree/main/src">module map in src/</a>.</p>
         </div>
       </div>
     </section>
