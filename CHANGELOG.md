@@ -7,6 +7,11 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Added
+
+- **MCP server (`pdf4rag-mcp` / `pip install "pdf4rag[mcp]"`)**: exposes `inspect_pdf`, `parse_pdf`, `chunk_pdf`, and `extract_tables` over stdio for Claude Desktop, Cursor, Windsurf, and MCP-compatible agents.
+- **LangChain & LlamaIndex integrations (`pdf4rag.integrations`)**: added `Pdf4RagLoader` (`pip install "pdf4rag[langchain]"`) and `Pdf4RagReader` (`pip install "pdf4rag[llamaindex]"`) supporting `chunks`, `pages`, and `single` modes with heading paths and bounding-box metadata.
+
 ## [0.4.0] - 2026-12-21
 
 ### Changed

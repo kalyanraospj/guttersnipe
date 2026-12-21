@@ -144,7 +144,7 @@ jobs:
           whl="$(ls -1 dist/*.whl | head -n 1)"
           python -m pip install --upgrade pip
           python -m pip install "$whl" reportlab pytest
-          python -m pytest -v tests/test_python_api.py
+          python -m pytest -v tests/test_python_api.py tests/test_integrations.py
 
       - name: Smoke-test installed wheel (Windows)
         if: runner.os == 'Windows'
@@ -153,7 +153,7 @@ jobs:
           $whl = Get-ChildItem dist/*.whl | Select-Object -First 1 -ExpandProperty FullName
           python -m pip install --upgrade pip
           python -m pip install "$whl" reportlab pytest
-          python -m pytest -v tests/test_python_api.py
+          python -m pytest -v tests/test_python_api.py tests/test_integrations.py
 
       - uses: actions/upload-artifact@v4
         with:

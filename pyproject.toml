@@ -31,6 +31,15 @@ classifiers = [
 ]
 authors = [{ name = "kalyanrao" }]
 
+[project.optional-dependencies]
+mcp = ["mcp>=1.2"]
+langchain = ["langchain-core>=0.2"]
+llamaindex = ["llama-index-core>=0.10"]
+all = ["mcp>=1.2", "langchain-core>=0.2", "llama-index-core>=0.10"]
+
+[project.scripts]
+pdf4rag-mcp = "pdf4rag.mcp_server:main"
+
 [project.urls]
 Homepage = "https://github.com/kalyanraospj/pdf4rag"
 Repository = "https://github.com/kalyanraospj/pdf4rag"

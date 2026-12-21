@@ -13,6 +13,7 @@
 ## Install
 
 - Python (`abi3`, Python >= 3.9): `pip install pdf4rag`
+  - Optional extras: `pip install "pdf4rag[mcp]"` (`pdf4rag-mcp` stdio MCP server), `pip install "pdf4rag[langchain]"` (`Pdf4RagLoader`), `pip install "pdf4rag[llamaindex]"` (`Pdf4RagReader`).
   - Linux `x86_64` (`manylinux_2_28`): embeds `libpdfium.so` (zero runtime dependencies).
   - Linux `aarch64`, macOS (`arm64`, `x86_64`), Windows (`x64`): pulls `pypdfium2` automatically.
 - Rust CLI (Rust >= 1.88): `cargo build --release` (on non-`x86_64`-Linux hosts, install `pypdfium2` or set `PDFIUM_LIB_PATH`).

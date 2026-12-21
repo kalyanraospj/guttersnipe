@@ -60,6 +60,7 @@
 | Platform | Command |
 |---|---|
 | **Python** (`abi3`, Python ≥ 3.9) | `pip install pdf4rag` |
+| **MCP Server / LangChain / LlamaIndex** | `pip install "pdf4rag[mcp]"` · `"pdf4rag[langchain]"` · `"pdf4rag[llamaindex]"` |
 | **Rust CLI** (Rust ≥ 1.88) | `cargo install pdf4rag` |
 | **Rust Library** | `cargo add pdf4rag` |
 | **Docker** | `docker build -t pdf4rag .` |
@@ -115,12 +116,40 @@ fn main() -> Result<(), pdf4rag::Error> {
 }
 ```
 
+### MCP Server, LangChain & LlamaIndex
+
+**MCP Server** (Claude Desktop, Cursor, Windsurf, Claude Code) — exposes `inspect_pdf`, `parse_pdf`, `chunk_pdf`, and `extract_tables`:
+
+```json
+{
+  "mcpServers": {
+    "pdf4rag": {
+      "command": "uvx",
+      "args": ["--from", "pdf4rag[mcp]", "pdf4rag-mcp"]
+    }
+  }
+}
+```
+
+**LangChain & LlamaIndex** (semantic RAG chunks with atomic tables, `heading_path`, and bounding boxes):
+
+```python
+# LangChain: pip install "pdf4rag[langchain]"
+from pdf4rag.integrations.langchain import Pdf4RagLoader
+docs = Pdf4RagLoader("paper.pdf", mode="chunks", max_tokens=384).load()
+
+# LlamaIndex: pip install "pdf4rag[llamaindex]"
+from pdf4rag.integrations.llamaindex import Pdf4RagReader
+docs = Pdf4RagReader(mode="chunks", max_tokens=384).load_data("paper.pdf")
+```
+
 ---
 
 ## Comparison
 
 | Capability | `pdf4rag` | `pdf-inspector` | `PyMuPDF4LLM` | `pdfplumber` | Raw (`pypdf` / `PyMuPDF` / `pypdfium2`) |
 |---|:---:|:---:|:---:|:---:|:---:|
+| License | **MIT** | MIT | AGPL-3.0 | MIT | BSD / AGPL / Apache |
 | Multi-column reading order | XY-cut | Yes | Yes | Partial | Raw stream |
 | Rotated text (`0°–360°`) | **100%** | Partial | Partial | No | Partial |
 | Ruled, booktabs & zebra tables | Yes | Yes | Yes | Ruled only | No |
