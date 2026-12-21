@@ -128,6 +128,12 @@ struct Args {
     #[arg(long, default_value = "structure")]
     chunk_strategy: String,
 
+    /// Optional ready-made chunking preset: `rag-default` (structure, 384 tokens),
+    /// `citation-fine` (sentence, 3 sentences, overlap 1), or `long-context`
+    /// (parent_child, 1024/256 tokens). Explicit flags override preset defaults.
+    #[arg(long)]
+    chunk_preset: Option<String>,
+
     /// Target chunk size measured in `--chunk-size-unit`. Overrides `--max-chunk-tokens` when set.
     #[arg(long)]
     chunk_size: Option<usize>,
@@ -213,6 +219,11 @@ struct Args {
     #[arg(long, default_value = "all")]
     highlight_chunks: String,
 
+    /// Optional 1-based page filter for `--highlight-dir` (e.g. `1,3` or `2-4`).
+    /// Highlights only chunks overlapping those pages.
+    #[arg(long)]
+    highlight_pages: Option<String>,
+
     /// Render DPI for highlighted page PNGs (`36..=600`).
     #[arg(long, default_value_t = DEFAULT_HIGHLIGHT_DPI)]
     highlight_dpi: u32,
@@ -267,42 +278,88 @@ fn main() {
 /// Reject argument values that would otherwise produce nonsense downstream
 /// rather than an error.
 fn build_chunk_config(args: &Args) -> anyhow::Result<ChunkConfig> {
-    let strategy = ChunkStrategy::from_str(&args.chunk_strategy)?;
-    let size_unit = SizeUnit::from_str(&args.chunk_size_unit)?;
-    let legacy_structure = args.chunk_size.is_none()
+    let mut cfg = ChunkConfig::default();
+    let mut preset_set_strategy = false;
+    let mut preset_set_size = false;
+    if let Some(preset) = &args.chunk_preset {
+        match preset.trim().to_ascii_lowercase().as_str() {
+            "rag-default" | "rag_default" => {
+                cfg.strategy = ChunkStrategy::Structure;
+                cfg.chunk_size = DEFAULT_MAX_CHUNK_TOKENS;
+                cfg.size_unit = SizeUnit::Tokens;
+                preset_set_strategy = true;
+                preset_set_size = true;
+            }
+            "citation-fine" | "citation_fine" => {
+                cfg.strategy = ChunkStrategy::Sentence;
+                cfg.chunk_size = 3;
+                cfg.chunk_overlap = 1;
+                cfg.size_unit = SizeUnit::Sentences;
+                preset_set_strategy = true;
+                preset_set_size = true;
+            }
+            "long-context" | "long_context" => {
+                cfg.strategy = ChunkStrategy::ParentChild;
+                cfg.parent_size = DEFAULT_PARENT_SIZE;
+                cfg.parent_overlap = DEFAULT_PARENT_OVERLAP;
+                cfg.child_size = DEFAULT_CHILD_SIZE;
+                cfg.child_overlap = DEFAULT_CHILD_OVERLAP;
+                cfg.size_unit = SizeUnit::Tokens;
+                preset_set_strategy = true;
+                preset_set_size = true;
+            }
+            other => {
+                anyhow::bail!(
+                    "unknown --chunk-preset {other:?}; expected one of: rag-default, citation-fine, long-context"
+                );
+            }
+        }
+    }
+
+    let strategy = if preset_set_strategy && args.chunk_strategy == "structure" {
+        cfg.strategy
+    } else {
+        ChunkStrategy::from_str(&args.chunk_strategy)?
+    };
+    let size_unit = if preset_set_size && args.chunk_size_unit == "tokens" {
+        cfg.size_unit
+    } else {
+        SizeUnit::from_str(&args.chunk_size_unit)?
+    };
+    let legacy_structure = !preset_set_size
+        && args.chunk_size.is_none()
         && strategy == ChunkStrategy::Structure
         && size_unit == SizeUnit::Tokens;
-    let mut cfg = ChunkConfig {
-        strategy,
-        chunk_size: args.chunk_size.unwrap_or(args.max_chunk_tokens),
-        size_unit,
-        chunk_overlap: if legacy_structure {
-            0
-        } else {
-            args.chunk_overlap
-        },
-        min_chunk_size: args.min_chunk_size,
-        keep_tables_atomic: args.keep_tables_atomic,
-        keep_figures_atomic: args.keep_figures_atomic,
-        include_heading_path: true,
-        prepend_heading_path: args.prepend_heading_path,
-        overlap_blocks: legacy_structure.then_some(args.chunk_overlap),
-        pages_per_chunk: args.pages_per_chunk,
-        page_overlap: args.page_overlap,
-        spatial_gap_pt: args.spatial_gap_pt,
-        parent_size: args.parent_size,
-        parent_overlap: args.parent_overlap,
-        child_size: args.child_size,
-        child_overlap: args.child_overlap,
-        similarity_threshold: args.similarity_threshold,
-        similarity_percentile: args.similarity_percentile,
-        buffer_size: args.buffer_size,
-        lexical_fallback: args.lexical_fallback,
-        embedding_base_url: args.base_url.clone(),
-        embedding_api_key: args.api_key.clone(),
-        embedding_model: args.embedding_model.clone(),
-        ..ChunkConfig::default()
-    };
+    cfg.strategy = strategy;
+    cfg.size_unit = size_unit;
+    if let Some(sz) = args.chunk_size {
+        cfg.chunk_size = sz;
+    } else if !preset_set_size {
+        cfg.chunk_size = args.max_chunk_tokens;
+    }
+    if !legacy_structure && (args.chunk_overlap > 0 || !preset_set_size) {
+        cfg.chunk_overlap = args.chunk_overlap;
+    }
+    cfg.min_chunk_size = args.min_chunk_size;
+    cfg.keep_tables_atomic = args.keep_tables_atomic;
+    cfg.keep_figures_atomic = args.keep_figures_atomic;
+    cfg.include_heading_path = true;
+    cfg.prepend_heading_path = args.prepend_heading_path;
+    cfg.overlap_blocks = legacy_structure.then_some(args.chunk_overlap);
+    cfg.pages_per_chunk = args.pages_per_chunk;
+    cfg.page_overlap = args.page_overlap;
+    cfg.spatial_gap_pt = args.spatial_gap_pt;
+    cfg.parent_size = args.parent_size;
+    cfg.parent_overlap = args.parent_overlap;
+    cfg.child_size = args.child_size;
+    cfg.child_overlap = args.child_overlap;
+    cfg.similarity_threshold = args.similarity_threshold;
+    cfg.similarity_percentile = args.similarity_percentile;
+    cfg.buffer_size = args.buffer_size;
+    cfg.lexical_fallback = args.lexical_fallback;
+    cfg.embedding_base_url = args.base_url.clone();
+    cfg.embedding_api_key = args.api_key.clone();
+    cfg.embedding_model = args.embedding_model.clone();
     if let Some(seps) = &args.separators {
         let parsed: Vec<String> = seps
             .split(',')
@@ -315,6 +372,45 @@ fn build_chunk_config(args: &Args) -> anyhow::Result<ChunkConfig> {
     }
     cfg.validate()?;
     Ok(cfg)
+}
+
+/// Parse a 1-based page filter spec such as `"1,3"` or `"2-4"`.
+fn parse_page_filter(spec: &str) -> anyhow::Result<std::collections::HashSet<usize>> {
+    let mut pages = std::collections::HashSet::new();
+    for part in spec.split(',') {
+        let p = part.trim();
+        if p.is_empty() {
+            continue;
+        }
+        if let Some((a, b)) = p.split_once('-') {
+            let start = a
+                .trim()
+                .parse::<usize>()
+                .with_context(|| format!("invalid page range start {a:?} in --highlight-pages"))?;
+            let end = b
+                .trim()
+                .parse::<usize>()
+                .with_context(|| format!("invalid page range end {b:?} in --highlight-pages"))?;
+            if start == 0 || end < start {
+                anyhow::bail!("invalid page range {p:?} in --highlight-pages");
+            }
+            for pg in start..=end {
+                pages.insert(pg);
+            }
+        } else {
+            let pg = p
+                .parse::<usize>()
+                .with_context(|| format!("invalid page number {p:?} in --highlight-pages"))?;
+            if pg == 0 {
+                anyhow::bail!("--highlight-pages numbers are 1-based (got 0)");
+            }
+            pages.insert(pg);
+        }
+    }
+    if pages.is_empty() {
+        anyhow::bail!("--highlight-pages cannot be empty");
+    }
+    Ok(pages)
 }
 
 fn build_highlight_options(args: &Args) -> anyhow::Result<HighlightOptions> {
@@ -362,6 +458,9 @@ fn validate(args: &Args) -> anyhow::Result<()> {
         let _ = build_chunk_config(args)?;
         if args.highlight_dir.is_some() {
             let _ = build_highlight_options(args)?;
+            if let Some(pf) = &args.highlight_pages {
+                let _ = parse_page_filter(pf)?;
+            }
         }
     }
     Ok(())
@@ -513,11 +612,33 @@ fn run_orchestrator(args: &Args) -> anyhow::Result<()> {
     if let Some(highlight_dir) = &args.highlight_dir {
         let hl_opts = build_highlight_options(args)?;
         let chunks = outcome.chunks_with(&chunk_cfg, None)?;
-        let indices = select_chunk_indices(&args.highlight_chunks, chunks.len())?;
-        let selected: Vec<_> = indices.iter().map(|&idx| &chunks[idx]).collect();
-        let batch = outcome.highlight_chunks(&selected, &hl_opts)?;
-        for (idx, rendered) in indices.into_iter().zip(batch) {
-            save_highlighted_pages(&rendered, highlight_dir, &format!("chunk_{idx}"))?;
+        let mut indices = select_chunk_indices(&args.highlight_chunks, chunks.len())?;
+        let page_filter = match &args.highlight_pages {
+            Some(pf) => Some(parse_page_filter(pf)?),
+            None => None,
+        };
+        let mut filtered_spans: Vec<(usize, Vec<pdf4rag::HighlightSpan>)> = Vec::new();
+        for idx in indices.drain(..) {
+            let spans: Vec<pdf4rag::HighlightSpan> = match &page_filter {
+                Some(allowed) => chunks[idx]
+                    .highlights
+                    .iter()
+                    .filter(|h| allowed.contains(&h.page))
+                    .cloned()
+                    .collect(),
+                None => chunks[idx].highlights.clone(),
+            };
+            if !spans.is_empty() {
+                filtered_spans.push((idx, spans));
+            }
+        }
+        if let Some(source) = outcome.source.as_ref() {
+            let refs: Vec<&[pdf4rag::HighlightSpan]> =
+                filtered_spans.iter().map(|(_, s)| s.as_slice()).collect();
+            let batch = pdf4rag::highlight_chunks(source, &refs, &hl_opts)?;
+            for ((idx, _), rendered) in filtered_spans.into_iter().zip(batch) {
+                save_highlighted_pages(&rendered, highlight_dir, &format!("chunk_{idx}"))?;
+            }
         }
     }
 
@@ -596,6 +717,15 @@ mod tests {
                 parse_range(bad).is_err(),
                 "--range {bad:?} must be rejected, not silently reinterpreted"
             );
+        }
+    }
+
+    #[test]
+    fn parse_page_filter_accepts_singles_and_ranges() {
+        let set = parse_page_filter("1, 3-5, 8").expect("valid");
+        assert_eq!(set, [1, 3, 4, 5, 8].into_iter().collect());
+        for bad in ["", "0", "4-2", "abc", "1-x"] {
+            assert!(parse_page_filter(bad).is_err(), "expected err for {bad:?}");
         }
     }
 }

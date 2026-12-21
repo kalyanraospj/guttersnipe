@@ -19,7 +19,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        # macOS arm64 + x86_64 are compiled and smoke-tested in `build-wheels`
+        # below; keeping `rust-test` on Linux + Windows avoids hosted macOS
+        # runner queue saturation on concurrent main + tag pushes.
+        os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7

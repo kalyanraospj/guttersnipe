@@ -4,7 +4,7 @@ build-backend = "maturin"
 
 [project]
 name = "pdf4rag"
-version = "0.5.0"
+version = "0.5.1"
 description = "Layout-aware PDF to Markdown, JSON, and RAG-chunk parser with table detection and reading-order analysis"
 readme = "README.md"
 license = "MIT"
@@ -34,8 +34,14 @@ authors = [{ name = "kalyanrao" }]
 [project.optional-dependencies]
 mcp = ["mcp>=1.2"]
 langchain = ["langchain-core>=0.2"]
+langgraph = ["langchain-core>=0.2", "langgraph>=0.2"]
 llamaindex = ["llama-index-core>=0.10"]
-all = ["mcp>=1.2", "langchain-core>=0.2", "llama-index-core>=0.10"]
+crewai = ["crewai>=0.80"]
+haystack = ["haystack-ai>=2.0"]
+pydantic-ai = ["pydantic-ai>=0.1"]
+openai-agents = ["openai-agents>=0.0.6"]
+adk = ["google-adk>=0.1"]
+all = ["mcp>=1.2", "langchain-core>=0.2", "langgraph>=0.2", "llama-index-core>=0.10"]
 
 [project.scripts]
 pdf4rag-mcp = "pdf4rag.mcp_server:main"

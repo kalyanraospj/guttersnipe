@@ -343,3 +343,30 @@ def test_highlight_chunk_bytes_crop_save_and_cli(tmp_path: Path) -> None:
         assert payload["chunks"][0]["strategy"] == "sentence"
         assert len(payload["chunks"][0]["highlights"]) >= 1
         assert len(list(cli_hl.glob("chunk_*_page_*.png"))) >= 2
+
+        # Preset + page-filtered highlighting (only page 2 chunks highlighted).
+        cli_hl_p2 = tmp_path / "cli_hl_p2"
+        subprocess.run(
+            [
+                str(worker_bin),
+                "-i",
+                str(pdf),
+                "-w",
+                "1",
+                "--no-llm",
+                "--chunk-preset",
+                "citation-fine",
+                "--highlight-dir",
+                str(cli_hl_p2),
+                "--highlight-pages",
+                "2",
+                "--highlight-dpi",
+                "72",
+            ],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+        p2_pngs = list(cli_hl_p2.glob("*.png"))
+        assert len(p2_pngs) >= 1
+        assert all("_page_2.png" in p.name for p in p2_pngs)

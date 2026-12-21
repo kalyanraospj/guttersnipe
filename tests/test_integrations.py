@@ -207,3 +207,143 @@ def test_llamaindex_reader_modes_and_extra_info(tmp_path: Path) -> None:
     single = Pdf4RagReader(mode="single", workers=1, document_cls=_DummyLlamaDoc).load_data(pdf)
     assert len(single) == 1
     assert "Outlook and Guidance" in single[0].text
+
+
+def test_langgraph_tools_and_state_nodes(tmp_path: Path) -> None:
+    import base64
+    import json
+
+    from pdf4rag.integrations.langgraph import (
+        get_pdf4rag_tools,
+        make_citation_highlight_node,
+        make_pdf_ingest_node,
+    )
+
+    pdf = _make_rich_pdf(tmp_path / "lg.pdf")
+
+    # 1. Tool factory (both callable mode and custom StructuredTool-like wrapper)
+    callables = get_pdf4rag_tools(as_callables=True)
+    assert len(callables) == 5
+    inspected = json.loads(callables[0](str(pdf)))
+    assert inspected["total_pages"] == 2
+
+    class _FakeStructuredTool:
+        def __init__(self, func: Any, name: str, description: str) -> None:
+            self.func = func
+            self.name = name
+            self.description = description
+
+        @classmethod
+        def from_function(cls, *, func: Any, name: str, description: str) -> _FakeStructuredTool:
+            return cls(func=func, name=name, description=description)
+
+    wrapped = get_pdf4rag_tools(tool_cls=_FakeStructuredTool)
+    assert [t.name for t in wrapped] == [
+        "pdf4rag_inspect_pdf",
+        "pdf4rag_parse_pdf",
+        "pdf4rag_chunk_pdf",
+        "pdf4rag_highlight_chunk",
+        "pdf4rag_extract_tables",
+    ]
+    chunk_payload = json.loads(wrapped[2].func(str(pdf), strategy="page"))
+    assert chunk_payload["chunk_count"] == 2
+
+    # 2. Ingest node -> Citation highlight node pipeline
+    ingest = make_pdf_ingest_node(chunk_strategy="sentence", chunk_size=2, size_unit="sentences", workers=1)
+    state = ingest({"pdf_path": str(pdf)})
+    assert len(state["chunks"]) >= 2
+    assert str(pdf) in state["page_sizes"]
+    assert len(state["chunks"][0]["highlights"]) >= 1
+
+    hl_dir = tmp_path / "lg_hl"
+    highlight = make_citation_highlight_node(dpi=72, save_dir=hl_dir)
+    out = highlight({"pdf_path": str(pdf), "cited_chunks": [state["chunks"][0]]})
+    assert len(out["highlighted_citations"]) == 1
+    first_page = out["highlighted_citations"][0]["pages"][0]
+    assert base64.b64decode(first_page["png_base64"]).startswith(b"\x89PNG\r\n\x1a\n")
+    assert Path(first_page["saved_path"]).exists()
+
+
+def test_crewai_haystack_pydantic_openai_adk_integrations(tmp_path: Path) -> None:
+    import base64
+    import json
+
+    from pdf4rag.integrations import (
+        Pdf4RagConverter,
+        get_adk_tools,
+        get_crewai_tools,
+        get_openai_agent_tools,
+        get_pydantic_ai_tools,
+    )
+
+    pdf = _make_rich_pdf(tmp_path / "multi_fw.pdf")
+
+    # CrewAI tools
+    crew_tools = get_crewai_tools()
+    assert len(crew_tools) == 5
+    crew_chunks = json.loads(crew_tools[2].run(str(pdf), strategy="page"))
+    assert crew_chunks["chunk_count"] == 2
+    crew_hl = json.loads(crew_tools[3].run(str(pdf), chunk_index=0, dpi=72))
+    assert base64.b64decode(crew_hl["pages"][0]["png_base64"]).startswith(b"\x89PNG\r\n\x1a\n")
+
+    # Haystack 2.x converter
+    @dataclass
+    class _DummyHaystackDoc:
+        content: str
+        meta: dict[str, Any]
+
+    conv = Pdf4RagConverter(
+        mode="chunks",
+        chunk_strategy="parent_child",
+        chunk_config={"parent_size": 200, "parent_overlap": 0, "child_size": 40, "child_overlap": 0},
+        workers=1,
+        document_cls=_DummyHaystackDoc,
+    )
+    hs_out = conv.run(sources=[pdf], meta={"pipeline": "rag"})
+    hs_docs = hs_out["documents"]
+    assert len(hs_docs) >= 2
+    assert hs_docs[0].meta["pipeline"] == "rag"
+    assert hs_docs[0].meta["strategy"] == "parent_child"
+    assert len(hs_docs[0].meta["highlights"]) >= 1
+    assert len(hs_docs[0].meta["page_sizes"]) == 2
+
+    # PydanticAI, OpenAI Agents SDK, and Google ADK tools
+    for tools in (
+        get_pydantic_ai_tools(as_functions=True),
+        get_openai_agent_tools(),
+        get_adk_tools(wrap_function_tool=False),
+    ):
+        assert len(tools) == 5
+        info = tools[0](str(pdf))
+        assert info["total_pages"] == 2
+        ch = tools[2](str(pdf), strategy="page")
+        assert ch["chunk_count"] == 2
+        hl = tools[3](str(pdf), chunk_index=0, dpi=72)
+        assert base64.b64decode(hl["pages"][0]["png_base64"]).startswith(b"\x89PNG\r\n\x1a\n")
+
+
+def test_vectordb_payload_helpers(tmp_path: Path) -> None:
+    import json
+
+    import pdf4rag
+    from pdf4rag.integrations import to_chroma_records, to_pinecone_records, to_qdrant_points
+
+    pdf = _make_rich_pdf(tmp_path / "vdb.pdf")
+    res = pdf4rag.parse(pdf, workers=1, image_summary=False, write_files=False)
+    chunks = res.chunks(strategy="sentence", chunk_size=2, size_unit="sentences")
+
+    chroma = to_chroma_records(chunks, source=str(pdf), page_sizes=res.page_sizes, id_prefix="doc1_")
+    assert len(chroma["ids"]) == len(chunks)
+    assert chroma["ids"][0] == "doc1_chunk_0"
+    assert len(json.loads(chroma["metadatas"][0]["highlights_json"])) >= 1
+
+    vecs = [[0.1, 0.2, 0.3] for _ in chunks]
+    qdrant = to_qdrant_points(chunks, vectors=vecs, source=str(pdf), page_sizes=res.page_sizes)
+    assert len(qdrant) == len(chunks)
+    assert len(qdrant[0]["payload"]["highlights"]) >= 1
+    assert qdrant[0]["vector"] == [0.1, 0.2, 0.3]
+
+    pinecone = to_pinecone_records(chunks, vectors=vecs, source=str(pdf))
+    assert len(pinecone) == len(chunks)
+    assert pinecone[0]["values"] == [0.1, 0.2, 0.3]
+    assert "text" in pinecone[0]["metadata"]

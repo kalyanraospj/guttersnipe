@@ -7,6 +7,19 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-21
+
+### Added
+
+- **Agent & RAG framework integrations (`pdf4rag.integrations`)**: added dedicated zero-mandatory-dependency integrations for **LangGraph** (`get_pdf4rag_tools`, `make_pdf_ingest_node`, `make_citation_highlight_node`), **CrewAI** (`get_crewai_tools`, `Pdf4Rag*Tool`), **Haystack 2.x** (`Pdf4RagConverter`), **PydanticAI** (`get_pydantic_ai_tools`), **OpenAI Agents SDK** (`get_openai_agent_tools`), and **Google ADK** (`get_adk_tools`), with matching optional extras in `pyproject.toml`.
+- **Vector DB payload helpers (`pdf4rag.integrations.vectordb`)**: added `to_chroma_records`, `to_qdrant_points`, and `to_pinecone_records` carrying flattened/native `highlights`, `page_sizes`, `heading_path`, and `parent_id`/`child_ids` traceability metadata.
+- **CLI presets & page-filtered highlighting**: added `--chunk-preset <rag-default|citation-fine|long-context>` and `--highlight-pages <1,3|2-4>` to `pdf4rag`.
+- **Quantified evaluation harness (`benchmark/eval_chunking.py`)**: reproducible scorecard across all 8 chunking strategies and pixel-level yellow highlight fidelity.
+
+### Changed
+
+- **CI reliability (`.github/workflows/ci-wheels.yml`)**: runs `rust-test` on Linux + Windows while `build-wheels` builds and tests both macOS ARM64 and Intel wheels, preventing hosted macOS runner queue saturation on tag releases.
+
 ## [0.5.0] - 2026-12-21
 
 ### Added

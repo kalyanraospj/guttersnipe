@@ -132,16 +132,29 @@ fn main() -> Result<(), pdf4rag::Error> {
 }
 ```
 
-**LangChain & LlamaIndex** (semantic RAG chunks with atomic tables, `heading_path`, and bounding boxes):
+**LangChain, LangGraph, LlamaIndex, Haystack, CrewAI, PydanticAI, OpenAI Agents SDK, Google ADK & Vector DBs** (all 8 chunking strategies + line-accurate `highlights` + yellow-highlight PNGs):
 
 ```python
 # LangChain: pip install "pdf4rag[langchain]"
 from pdf4rag.integrations.langchain import Pdf4RagLoader
-docs = Pdf4RagLoader("paper.pdf", mode="chunks", max_tokens=384).load()
+docs = Pdf4RagLoader("paper.pdf", chunk_strategy="parent_child", chunk_size=384).load()
 
-# LlamaIndex: pip install "pdf4rag[llamaindex]"
+# LangGraph: pip install "pdf4rag[langgraph]"
+from pdf4rag.integrations.langgraph import get_pdf4rag_tools, make_pdf_ingest_node, make_citation_highlight_node
+tools = get_pdf4rag_tools()                    # ToolNode-ready (inspect/parse/chunk/highlight/tables)
+ingest_node = make_pdf_ingest_node(chunk_strategy="sentence", chunk_size=3, size_unit="sentences")
+cite_node = make_citation_highlight_node(dpi=150)
+
+# LlamaIndex / Haystack / CrewAI / PydanticAI / OpenAI Agents / Google ADK
 from pdf4rag.integrations.llamaindex import Pdf4RagReader
-docs = Pdf4RagReader(mode="chunks", max_tokens=384).load_data("paper.pdf")
+from pdf4rag.integrations.haystack import Pdf4RagConverter
+from pdf4rag.integrations.crewai import get_crewai_tools
+from pdf4rag.integrations.pydantic_ai import get_pydantic_ai_tools
+from pdf4rag.integrations.openai_agents import get_openai_agent_tools
+from pdf4rag.integrations.adk import get_adk_tools
+
+# Zero-dependency Vector DB payload formatters (Chroma / Qdrant / Pinecone)
+from pdf4rag.integrations.vectordb import to_chroma_records, to_qdrant_points, to_pinecone_records
 ```
 
 ---

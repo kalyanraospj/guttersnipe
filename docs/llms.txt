@@ -4,7 +4,7 @@
 
 `pdf4rag` recovers document structure instead of dumping raw text: multi-column reading order (recursive XY-cut), arbitrary-angle rotated text (`0°–360°`), ruled and borderless tables (with `colspan`/`rowspan` HTML & JSON output), headings, nested lists, hyphen-rejoined paragraphs, cropped PNG figures, `[x0, top, x1, bottom]` bounding boxes, and semantic RAG chunks — 100% offline and byte-deterministic by default, with optional OpenAI-compatible Vision LLM fallback for scanned pages and figure summaries.
 
-- Version: `0.5.0` (MIT license, zero `unsafe` Rust enforced via `unsafe_code = "deny"`)
+- Version: `0.5.1` (MIT license, zero `unsafe` Rust enforced via `unsafe_code = "deny"`)
 - Repository: https://github.com/kalyanraospj/pdf4rag
 - PyPI: https://pypi.org/project/pdf4rag/
 - Docs: https://kalyanraospj.github.io/pdf4rag/
@@ -13,7 +13,7 @@
 ## Install
 
 - Python (`abi3`, Python >= 3.9): `pip install pdf4rag`
-  - Optional extras: `pip install "pdf4rag[mcp]"` (`pdf4rag-mcp` stdio MCP server), `pip install "pdf4rag[langchain]"` (`Pdf4RagLoader`), `pip install "pdf4rag[llamaindex]"` (`Pdf4RagReader`).
+  - Optional extras: `pip install "pdf4rag[mcp]"` (`pdf4rag-mcp`), `pdf4rag[langchain]`, `pdf4rag[langgraph]`, `pdf4rag[llamaindex]`, `pdf4rag[haystack]`, `pdf4rag[crewai]`, `pdf4rag[pydantic-ai]`, `pdf4rag[openai-agents]`, `pdf4rag[adk]`. Zero-dependency Vector DB helpers (`to_chroma_records`, `to_qdrant_points`, `to_pinecone_records`) are included by default.
   - Linux `x86_64` (`manylinux_2_28`): embeds `libpdfium.so` (zero runtime dependencies).
   - Linux `aarch64`, macOS (`arm64`, `x86_64`), Windows (`x64`): pulls `pypdfium2` automatically.
 - Rust CLI (Rust >= 1.88): `cargo build --release` (on non-`x86_64`-Linux hosts, install `pypdfium2` or set `PDFIUM_LIB_PATH`).
