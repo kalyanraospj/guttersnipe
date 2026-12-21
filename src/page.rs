@@ -19,6 +19,7 @@
 //! column could only be recovered by partitioning a slice's width, which broke
 //! down the moment anything full-width sat between the columns.
 
+pub use crate::geometry::LineSpan;
 use crate::geometry::{
     self, clip_bbox, dedup_overlapping, intersection_area, is_inside, merge_nearby_boxes,
     merge_tiled_image_slices, BBox, VectorElement, IMAGE_CLUSTER_TOL, IMAGE_TILE_EDGE_TOL,
@@ -154,6 +155,9 @@ pub struct DocumentBlock {
     /// Relative asset path (e.g. `"extracted_assets/page_1_img_1.png"`) when `kind == "figure"`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub image_path: Option<String>,
+    /// Per-line bounding boxes and Unicode `char` offsets inside `text` (prose blocks only).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub lines: Vec<LineSpan>,
 }
 
 /// Per-page result, field-compatible with the Python result dict (serialized
@@ -194,6 +198,12 @@ pub struct PageResult {
     /// `DocumentBlock` or JSON document schema.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub summary_spans: Vec<(usize, usize)>,
+    /// Page width in PDF points.
+    #[serde(default)]
+    pub page_width: f64,
+    /// Page height in PDF points.
+    #[serde(default)]
+    pub page_height: f64,
 }
 
 impl PageResult {
@@ -266,6 +276,10 @@ pub struct LocalParse {
     pub blocks: Vec<DocumentBlock>,
     /// Compact heading metadata in reading order for orchestrator normalization.
     pub heading_styles: Vec<HeadingStyleMeta>,
+    /// Page width in PDF points.
+    pub page_width: f64,
+    /// Page height in PDF points.
+    pub page_height: f64,
 }
 
 /// Determine whether a box is a full-page decoration (border frame or separator
@@ -741,6 +755,7 @@ fn make_table_block(
             html: crate::markdown::table_to_html(spanned),
         }),
         image_path: None,
+        lines: Vec::new(),
     }
 }
 
@@ -762,6 +777,7 @@ fn prose_to_document_blocks(pblocks: Vec<crate::structure::ProseBlock>) -> Vec<D
             ordered: pb.ordered,
             table: None,
             image_path: None,
+            lines: pb.lines,
         })
         .collect()
 }
@@ -1922,6 +1938,7 @@ pub(crate) fn parse_page_local(
                             ordered: None,
                             table: None,
                             image_path: None,
+                            lines: Vec::new(),
                         });
                     }
                     elements.push(fig_md);
@@ -2002,6 +2019,7 @@ pub(crate) fn parse_page_local(
                                 ordered: None,
                                 table: None,
                                 image_path: Some(rel),
+                                lines: Vec::new(),
                             });
                         }
                         elements.push(fig_md);
@@ -2040,6 +2058,8 @@ pub(crate) fn parse_page_local(
         page_bitmap,
         blocks: doc_blocks,
         heading_styles,
+        page_width,
+        page_height,
     })
 }
 

@@ -136,7 +136,7 @@ pub fn llm_disabled() -> bool {
 /// worker thread in turn (`OnceLock` re-runs a panicking init). A failure is not
 /// cached, so the next call tries again; two threads racing to build is harmless,
 /// the loser's client is simply dropped.
-fn client() -> Result<&'static reqwest::blocking::Client, reqwest::Error> {
+pub(crate) fn client() -> Result<&'static reqwest::blocking::Client, reqwest::Error> {
     static CLIENT: OnceLock<reqwest::blocking::Client> = OnceLock::new();
     if let Some(client) = CLIENT.get() {
         return Ok(client);
@@ -185,7 +185,7 @@ pub(crate) fn backoff_for(
 
 /// Sub-millisecond clock noise as a jitter source, avoiding a `rand` dependency.
 /// Spreads a wave of retrying threads over 250 ms.
-fn jitter() -> Duration {
+pub(crate) fn jitter() -> Duration {
     let nanos = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |d| u64::from(d.subsec_nanos()));

@@ -62,6 +62,45 @@ impl BBox {
     }
 }
 
+/// Character range and top-down PDF bounding box for one extracted text line
+/// inside a [`crate::page::DocumentBlock`].
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct LineSpan {
+    /// Bounding box in top-down PDF points `[x0, top, x1, bottom]`.
+    pub bbox: [f64; 4],
+    /// Inclusive Unicode scalar (`char`) start offset inside `DocumentBlock::text`.
+    pub char_start: usize,
+    /// Exclusive Unicode scalar (`char`) end offset inside `DocumentBlock::text`.
+    pub char_end: usize,
+}
+
+/// Normalize a top-down PDF bounding box `[x0, top, x1, bottom]` into clamped
+/// `[0.0, 1.0]` coordinates relative to `(page_width, page_height)`.
+///
+/// Returns `[0.0; 4]` when either page dimension is non-positive or non-finite.
+pub fn normalize_bbox(bbox: [f64; 4], page_width: f64, page_height: f64) -> [f64; 4] {
+    if page_width <= 0.0
+        || page_height <= 0.0
+        || !page_width.is_finite()
+        || !page_height.is_finite()
+    {
+        return [0.0; 4];
+    }
+    let norm = |v: f64, max: f64| {
+        if !v.is_finite() {
+            0.0
+        } else {
+            (v / max).clamp(0.0, 1.0)
+        }
+    };
+    [
+        norm(bbox[0], page_width),
+        norm(bbox[1], page_height),
+        norm(bbox[2], page_width),
+        norm(bbox[3], page_height),
+    ]
+}
+
 /// Intersection area of two boxes (0 when they don't overlap).
 /// Mirrors `get_intersection_area` in pdf_parser.py.
 pub fn intersection_area(a: &BBox, b: &BBox) -> f64 {
@@ -194,23 +233,44 @@ pub fn merge_nearby_boxes(boxes: &[BBox], threshold: f64) -> Vec<BBox> {
         return boxes.to_vec();
     }
     let mut merged: Vec<BBox> = boxes.to_vec();
-    // Tombstones rather than `Vec::remove`, which would shift every later element
-    // and make a dense grid O(n^3).
+    // Tombstones preserve first-seen order; sweep-sorted indices prune the inner
+    // loop whenever `other.x0 > cur.x1 + threshold` (near-O(n log n) on dense grids).
     let mut alive = vec![true; merged.len()];
+    let mut by_x0: Vec<usize> = (0..merged.len()).collect();
     let mut merged_any = true;
     while merged_any {
         merged_any = false;
-        for i in 0..merged.len() {
+        by_x0.retain(|&idx| alive[idx]);
+        by_x0.sort_by(|&a, &b| {
+            merged[a]
+                .x0
+                .total_cmp(&merged[b].x0)
+                .then_with(|| a.cmp(&b))
+        });
+        for pos in 0..by_x0.len() {
+            let i = by_x0[pos];
             if !alive[i] {
                 continue;
             }
-            for j in (i + 1)..merged.len() {
-                if !alive[j] || distance_between_boxes(&merged[i], &merged[j]) > threshold {
+            let x_limit = merged[i].x1 + threshold;
+            for &j in &by_x0[pos + 1..] {
+                if !alive[j] {
                     continue;
                 }
-                merged[i] = merged[i].union(&merged[j]);
-                alive[j] = false;
+                if merged[j].x0 > x_limit {
+                    break;
+                }
+                if distance_between_boxes(&merged[i], &merged[j]) > threshold {
+                    continue;
+                }
+                let (keep, drop_idx) = if i < j { (i, j) } else { (j, i) };
+                let other = merged[drop_idx];
+                merged[keep] = merged[keep].union(&other);
+                alive[drop_idx] = false;
                 merged_any = true;
+                if drop_idx == i {
+                    break;
+                }
             }
         }
     }
@@ -312,32 +372,49 @@ pub fn cluster_bboxes(elements: &[VectorElement], threshold: f64) -> Vec<Cluster
         })
         .collect();
 
-    // Absorbed clusters are tombstoned rather than removed: `Vec::remove` shifts
-    // every later element, which made a vector-heavy page O(n^3). Marking keeps
-    // the pass O(n^2) and preserves first-seen order, which callers rely on.
+    // Absorbed clusters are tombstoned to preserve first-seen order; sweep-sorted
+    // indices prune non-overlapping x-ranges (near-O(n log n) on vector-heavy pages).
     let mut alive = vec![true; clusters.len()];
+    let mut by_x0: Vec<usize> = (0..clusters.len()).collect();
     let mut merged_any = true;
     while merged_any {
         merged_any = false;
-        for i in 0..clusters.len() {
+        by_x0.retain(|&idx| alive[idx]);
+        by_x0.sort_by(|&a, &b| {
+            clusters[a]
+                .bbox
+                .x0
+                .total_cmp(&clusters[b].bbox.x0)
+                .then_with(|| a.cmp(&b))
+        });
+        for pos in 0..by_x0.len() {
+            let i = by_x0[pos];
             if !alive[i] {
                 continue;
             }
-            for j in (i + 1)..clusters.len() {
+            let x_limit = clusters[i].bbox.x1 + threshold;
+            for &j in &by_x0[pos + 1..] {
                 if !alive[j] {
                     continue;
+                }
+                if clusters[j].bbox.x0 > x_limit {
+                    break;
                 }
                 if distance_between_boxes(&clusters[i].bbox, &clusters[j].bbox) > threshold {
                     continue;
                 }
-                let cj = clusters[j].clone();
-                let ci = &mut clusters[i];
+                let (keep, drop_idx) = if i < j { (i, j) } else { (j, i) };
+                let cj = clusters[drop_idx].clone();
+                let ci = &mut clusters[keep];
                 ci.bbox = ci.bbox.union(&cj.bbox);
                 ci.curve_count += cj.curve_count;
                 ci.line_count += cj.line_count;
                 ci.has_large_element |= cj.has_large_element;
-                alive[j] = false;
+                alive[drop_idx] = false;
                 merged_any = true;
+                if drop_idx == i {
+                    break;
+                }
             }
         }
     }
@@ -807,6 +884,26 @@ mod tests {
             runs.len(),
             1,
             "inverted span must not create bogus gutters: {runs:?}"
+        );
+    }
+
+    #[test]
+    fn test_normalize_bbox_clamps_and_handles_degenerate_pages() {
+        assert_eq!(
+            normalize_bbox([100.0, 200.0, 300.0, 400.0], 500.0, 800.0),
+            [0.2, 0.25, 0.6, 0.5]
+        );
+        assert_eq!(
+            normalize_bbox([-10.0, -5.0, 700.0, 900.0], 612.0, 792.0),
+            [0.0, 0.0, 1.0, 1.0]
+        );
+        assert_eq!(
+            normalize_bbox([10.0, 20.0, 30.0, 40.0], 0.0, 792.0),
+            [0.0; 4]
+        );
+        assert_eq!(
+            normalize_bbox([10.0, 20.0, 30.0, 40.0], 612.0, f64::NAN),
+            [0.0; 4]
         );
     }
 }

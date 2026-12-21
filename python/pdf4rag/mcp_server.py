@@ -16,6 +16,7 @@ Or run with zero setup via ``uvx``::
 
 from __future__ import annotations
 
+import base64
 import json
 import sys
 from pathlib import Path
@@ -141,15 +142,49 @@ def chunk_pdf_tool(
     start_page: int | None = None,
     end_page: int | None = None,
     workers: int | None = None,
+    *,
+    strategy: str = "structure",
+    chunk_size: int | None = None,
+    size_unit: str = "tokens",
+    min_chunk_size: int = 0,
+    keep_tables_atomic: bool = True,
+    pages_per_chunk: int = 1,
+    parent_size: int = 1024,
+    parent_overlap: int = 128,
+    child_size: int = 256,
+    child_overlap: int = 32,
+    similarity_threshold: float | None = None,
+    lexical_fallback: bool = True,
 ) -> dict[str, Any]:
-    """Extract atomic RAG chunks with heading paths and bounding boxes."""
-    if max_tokens < 1:
+    """Extract configurable RAG chunks with heading paths and line-accurate highlights."""
+    if chunk_size is None and max_tokens < 1:
         raise ValueError("max_tokens must be >= 1")
+    if chunk_size is not None and chunk_size < 1:
+        raise ValueError("chunk_size must be >= 1")
     if overlap < 0:
         raise ValueError("overlap must be >= 0")
 
     res = _parse_local(path, plain=False, workers=workers)
-    chunks = res.chunks(max_tokens=max_tokens, overlap=overlap)
+    chunk_kwargs: dict[str, Any] = {
+        "overlap": overlap,
+        "strategy": strategy,
+        "size_unit": size_unit,
+        "min_chunk_size": min_chunk_size,
+        "keep_tables_atomic": keep_tables_atomic,
+        "pages_per_chunk": pages_per_chunk,
+        "parent_size": parent_size,
+        "parent_overlap": parent_overlap,
+        "child_size": child_size,
+        "child_overlap": child_overlap,
+        "similarity_threshold": similarity_threshold,
+        "lexical_fallback": lexical_fallback,
+    }
+    if chunk_size is not None:
+        chunk_kwargs["chunk_size"] = chunk_size
+    else:
+        chunk_kwargs["max_tokens"] = max_tokens
+
+    chunks = res.chunks(**chunk_kwargs)
 
     if start_page is not None or end_page is not None:
         lo = start_page or 1
@@ -160,24 +195,115 @@ def chunk_pdf_tool(
             if c["pages"][1] >= lo and c["pages"][0] <= hi
         ]
 
+    formatted_chunks = []
+    for c in chunks:
+        entry: dict[str, Any] = {
+            "index": c["index"],
+            "id": c["id"],
+            "strategy": c["strategy"],
+            "pages": list(c["pages"]),
+            "heading_path": c["heading_path"],
+            "approx_tokens": c["approx_tokens"],
+            "markdown": c["markdown"],
+            "bboxes": [
+                {"page": b["page"], "kind": b["kind"], "bbox": b["bbox"]}
+                for b in c["blocks"]
+            ],
+            "highlights": c["highlights"],
+        }
+        if "role" in c:
+            entry["role"] = c["role"]
+        if "parent_id" in c:
+            entry["parent_id"] = c["parent_id"]
+        if "child_ids" in c:
+            entry["child_ids"] = c["child_ids"]
+        formatted_chunks.append(entry)
+
     return {
         "path": str(Path(path)),
         "total_pages": len(res.pages),
-        "chunk_count": len(chunks),
-        "chunks": [
-            {
-                "index": c["index"],
-                "pages": list(c["pages"]),
-                "heading_path": c["heading_path"],
-                "approx_tokens": c["approx_tokens"],
-                "markdown": c["markdown"],
-                "bboxes": [
-                    {"page": b["page"], "kind": b["kind"], "bbox": b["bbox"]}
-                    for b in c["blocks"]
-                ],
-            }
-            for c in chunks
-        ],
+        "page_sizes": [list(ps) for ps in res.page_sizes],
+        "chunk_count": len(formatted_chunks),
+        "chunks": formatted_chunks,
+    }
+
+
+def highlight_chunk_tool(
+    path: str,
+    chunk_index: int | None = None,
+    highlights: list[dict[str, Any]] | None = None,
+    *,
+    strategy: str = "structure",
+    chunk_size: int | None = None,
+    max_tokens: int = 384,
+    overlap: int = 0,
+    size_unit: str = "tokens",
+    dpi: int = 150,
+    color: str | None = None,
+    crop_margin_pt: float | None = None,
+    save_dir: str | None = None,
+    workers: int | None = None,
+) -> dict[str, Any]:
+    """Render yellow-highlighted PDF page PNGs for a chunk or explicit highlight spans."""
+    if chunk_index is None and highlights is None:
+        raise ValueError("either chunk_index or highlights must be provided")
+
+    prefix = "highlight"
+    if highlights is not None:
+        spans = highlights
+        rendered = pdf4rag.highlight_pdf(
+            path,
+            spans,
+            dpi=dpi,
+            color=color,
+            crop_margin_pt=crop_margin_pt,
+            save_dir=save_dir,
+            prefix=prefix,
+        )
+    else:
+        assert chunk_index is not None
+        res = _parse_local(path, plain=False, workers=workers)
+        chunk_kwargs: dict[str, Any] = {
+            "overlap": overlap,
+            "strategy": strategy,
+            "size_unit": size_unit,
+        }
+        if chunk_size is not None:
+            chunk_kwargs["chunk_size"] = chunk_size
+        else:
+            chunk_kwargs["max_tokens"] = max_tokens
+        chunks = res.chunks(**chunk_kwargs)
+        if chunk_index < 0 or chunk_index >= len(chunks):
+            raise IndexError(
+                f"chunk_index {chunk_index} out of range (total chunks: {len(chunks)})"
+            )
+        selected = chunks[chunk_index]
+        spans = selected["highlights"]
+        prefix = f"chunk_{chunk_index}"
+        rendered = res.highlight_chunk(
+            selected,
+            dpi=dpi,
+            color=color,
+            crop_margin_pt=crop_margin_pt,
+            save_dir=save_dir,
+            prefix=prefix,
+        )
+
+    pages_out = []
+    for page_num, png_bytes in sorted(rendered.items()):
+        item: dict[str, Any] = {
+            "page": page_num,
+            "png_base64": base64.b64encode(png_bytes).decode("ascii"),
+        }
+        if save_dir is not None:
+            item["saved_path"] = str(Path(save_dir) / f"{prefix}_page_{page_num}.png")
+        pages_out.append(item)
+
+    return {
+        "path": str(Path(path)),
+        "dpi": dpi,
+        "highlights": spans,
+        "pages": pages_out,
     }
 
 
@@ -264,8 +390,20 @@ def create_server() -> Any:
         overlap: int = 0,
         start_page: int | None = None,
         end_page: int | None = None,
+        strategy: str = "structure",
+        chunk_size: int | None = None,
+        size_unit: str = "tokens",
+        min_chunk_size: int = 0,
+        keep_tables_atomic: bool = True,
+        pages_per_chunk: int = 1,
+        parent_size: int = 1024,
+        parent_overlap: int = 128,
+        child_size: int = 256,
+        child_overlap: int = 32,
+        similarity_threshold: float | None = None,
+        lexical_fallback: bool = True,
     ) -> str:
-        """Split a local PDF into RAG-ready chunks with heading paths and bounding boxes."""
+        """Split a local PDF into configurable RAG chunks with line-accurate highlights."""
         return json.dumps(
             chunk_pdf_tool(
                 path,
@@ -273,6 +411,52 @@ def create_server() -> Any:
                 overlap=overlap,
                 start_page=start_page,
                 end_page=end_page,
+                strategy=strategy,
+                chunk_size=chunk_size,
+                size_unit=size_unit,
+                min_chunk_size=min_chunk_size,
+                keep_tables_atomic=keep_tables_atomic,
+                pages_per_chunk=pages_per_chunk,
+                parent_size=parent_size,
+                parent_overlap=parent_overlap,
+                child_size=child_size,
+                child_overlap=child_overlap,
+                similarity_threshold=similarity_threshold,
+                lexical_fallback=lexical_fallback,
+            ),
+            ensure_ascii=False,
+        )
+
+    @mcp.tool()
+    def highlight_chunk(
+        path: str,
+        chunk_index: int | None = None,
+        highlights: list[dict[str, Any]] | None = None,
+        strategy: str = "structure",
+        chunk_size: int | None = None,
+        max_tokens: int = 384,
+        overlap: int = 0,
+        size_unit: str = "tokens",
+        dpi: int = 150,
+        color: str | None = None,
+        crop_margin_pt: float | None = None,
+        save_dir: str | None = None,
+    ) -> str:
+        """Render yellow-highlighted PNG(s) showing the exact source lines for a PDF chunk."""
+        return json.dumps(
+            highlight_chunk_tool(
+                path,
+                chunk_index=chunk_index,
+                highlights=highlights,
+                strategy=strategy,
+                chunk_size=chunk_size,
+                max_tokens=max_tokens,
+                overlap=overlap,
+                size_unit=size_unit,
+                dpi=dpi,
+                color=color,
+                crop_margin_pt=crop_margin_pt,
+                save_dir=save_dir,
             ),
             ensure_ascii=False,
         )

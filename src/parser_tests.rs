@@ -265,7 +265,7 @@ fn stitch_input() -> HashMap<usize, PageResult> {
 
 #[test]
 fn stitch_marks_pages_and_explains_the_missing_ones() {
-    let (doc, pages, _) = stitch(stitch_input(), 3, "doc", false);
+    let (doc, pages, _, _) = stitch(stitch_input(), 3, "doc", false);
     assert_eq!(
         doc,
         "<!-- PAGE_ID: doc_page_1 -->\n\nBody one\n\n---\n\n\
@@ -280,7 +280,7 @@ fn stitch_marks_pages_and_explains_the_missing_ones() {
 
 #[test]
 fn stitch_in_plain_mode_drops_only_the_markers() {
-    let (doc, _, _) = stitch(stitch_input(), 2, "doc", true);
+    let (doc, _, _, _) = stitch(stitch_input(), 2, "doc", true);
     assert_eq!(
         doc,
         "Body one\n\n---\n\n<!-- Failed to parse page 2: bad glyphs -->"
@@ -392,6 +392,7 @@ fn stitch_normalizes_headings_across_pages_and_syncs_blocks() {
             ordered: None,
             table: None,
             image_path: None,
+            lines: Vec::new(),
         },
         DocumentBlock {
             page: 1,
@@ -403,6 +404,7 @@ fn stitch_normalizes_headings_across_pages_and_syncs_blocks() {
             ordered: None,
             table: None,
             image_path: None,
+            lines: Vec::new(),
         },
     ];
     p1.heading_styles = vec![
@@ -435,6 +437,7 @@ fn stitch_normalizes_headings_across_pages_and_syncs_blocks() {
         ordered: None,
         table: None,
         image_path: None,
+        lines: Vec::new(),
     }];
     p2.heading_styles = vec![HeadingStyleMeta {
         raw_level: 3,
@@ -445,7 +448,7 @@ fn stitch_normalizes_headings_across_pages_and_syncs_blocks() {
     }];
 
     let input = HashMap::from([(1, p1), (2, p2)]);
-    let (doc_md, pages, blocks) = stitch(input, 2, "filing", true);
+    let (doc_md, pages, _, blocks) = stitch(input, 2, "filing", true);
     assert_eq!(pages[0].1, "# Title\n\n## Statements\n\nBody one");
     assert_eq!(pages[1].1, "## Risk Factors\n\nBody two");
     assert!(doc_md.contains("## Statements") && doc_md.contains("## Risk Factors"));
@@ -520,6 +523,7 @@ fn normalize_document_headings_skips_llm_summary_headings() {
             ordered: None,
             table: None,
             image_path: None,
+            lines: Vec::new(),
         },
         DocumentBlock {
             page: 1,
@@ -531,6 +535,7 @@ fn normalize_document_headings_skips_llm_summary_headings() {
             ordered: None,
             table: None,
             image_path: Some("extracted_assets/page_1_img_1.png".to_string()),
+            lines: Vec::new(),
         },
         DocumentBlock {
             page: 1,
@@ -542,6 +547,7 @@ fn normalize_document_headings_skips_llm_summary_headings() {
             ordered: None,
             table: None,
             image_path: None,
+            lines: Vec::new(),
         },
     ];
     let md = format!(
@@ -553,7 +559,7 @@ fn normalize_document_headings_skips_llm_summary_headings() {
     assert!(!finalized.summary_spans.is_empty());
 
     let input = HashMap::from([(1, finalized)]);
-    let (_doc_md, pages, blocks) = stitch(input, 1, "report", true);
+    let (_doc_md, pages, _, blocks) = stitch(input, 1, "report", true);
     assert_eq!(
         pages[0].1,
         "# Top Title\n\n![Fig 1](extracted_assets/page_1_img_1.png)\n\n### Summary Heading\n\nUpward trend.\n\n## Second Section"
@@ -591,7 +597,7 @@ fn normalize_document_headings_without_blocks() {
     assert!(pr.blocks.is_empty());
 
     let input = HashMap::from([(1, pr)]);
-    let (doc_md, pages, blocks) = stitch(input, 1, "doc", true);
+    let (doc_md, pages, _, blocks) = stitch(input, 1, "doc", true);
     assert!(blocks.is_empty());
     assert_eq!(pages[0].1, "# Main Title\n\n## Subsection\n\nBody text");
     assert_eq!(doc_md, "# Main Title\n\n## Subsection\n\nBody text");

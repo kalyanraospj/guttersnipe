@@ -64,6 +64,10 @@ pub enum Error {
     /// JSON serialization failed.
     #[error("json serialization failed: {0}")]
     Json(String),
+
+    /// An embedding request or callback failed.
+    #[error("embedding failed: {0}")]
+    Embedding(String),
 }
 
 impl Error {

@@ -262,3 +262,57 @@ fn test_bold_alphanumeric_runs_keep_trailing_punctuation() {
         "**Filtered task names.** Continue here."
     );
 }
+
+#[test]
+fn test_join_lines_tracked_offsets_plain_and_hyphenated() {
+    let slice = |s: &str, start: usize, end: usize| -> String {
+        s.chars().skip(start).take(end - start).collect()
+    };
+
+    // Plain multi-line with multi-byte UTF-8.
+    let lines = vec![
+        mkline("Café résumé", &[false, false]),
+        mkline("Second line", &[false, false]),
+    ];
+    let (joined, spans) = join_lines_tracked(&lines);
+    assert_eq!(joined, "Café résumé\nSecond line");
+    assert_eq!(spans.len(), 2);
+    assert_eq!(
+        slice(&joined, spans[0].char_start, spans[0].char_end),
+        "Café résumé"
+    );
+    assert_eq!(
+        slice(&joined, spans[1].char_start, spans[1].char_end),
+        "Second line"
+    );
+
+    // Soft-hyphen rejoined word drops hyphen from line 0 span end.
+    let mut h1 = mkline("we investi-", &[false, false]);
+    h1.hyphenated = true;
+    let h2 = mkline("gate the result", &[false, false, false]);
+    let (hjoined, hspans) = join_lines_tracked(&[h1, h2]);
+    assert_eq!(hjoined, "we investigate the result");
+    assert_eq!(
+        slice(&hjoined, hspans[0].char_start, hspans[0].char_end),
+        "we investi"
+    );
+    assert_eq!(
+        slice(&hjoined, hspans[1].char_start, hspans[1].char_end),
+        "gate the result"
+    );
+
+    // Compound hyphen kept intact.
+    let mut c1 = mkline("self-", &[false]);
+    c1.hyphenated = true;
+    let c2 = mkline("contained module", &[false, false]);
+    let (cjoined, cspans) = join_lines_tracked(&[c1, c2]);
+    assert_eq!(cjoined, "self-contained module");
+    assert_eq!(
+        slice(&cjoined, cspans[0].char_start, cspans[0].char_end),
+        "self-"
+    );
+    assert_eq!(
+        slice(&cjoined, cspans[1].char_start, cspans[1].char_end),
+        "contained module"
+    );
+}

@@ -9,8 +9,15 @@
 //! collects per-page JSON results, stitches them with `\n\n---\n\n`, and writes
 //! the Markdown with `<!-- PAGE_ID: {stem}_page_{n} -->` markers.
 
+pub use crate::chunking::{
+    chunk_blocks, chunk_blocks_with_page_sizes, chunk_document, ChunkConfig, ChunkStrategy,
+    DocumentChunk, Embedder, HighlightSpan, SizeUnit, DEFAULT_MAX_CHUNK_TOKENS,
+};
 use crate::error::Error;
 use crate::geometry::plan_chunks;
+use crate::highlight::{
+    highlight_chunks, highlight_pdf, HighlightOptions, HighlightedPage, PdfSource,
+};
 use crate::llm::{call_vision_fallback, BBoxNorm, LlmConfig};
 use crate::page::{
     is_scanned_candidate, parse_page_local, DocumentBlock, PageOptions, PageResult, PendingSummary,
@@ -29,9 +36,6 @@ pub const DEFAULT_RESOLUTION: u32 = 300;
 
 /// Default document-wide budget of LLM requests in flight.
 pub const DEFAULT_LLM_CONCURRENCY: usize = 8;
-
-/// Default approximate token budget per semantic chunk (~4 chars/token).
-pub const DEFAULT_MAX_CHUNK_TOKENS: usize = 384;
 
 /// Options for a full-document parse.
 ///
@@ -418,10 +422,13 @@ fn process_loaded_range(
                 }
             };
 
+            let (page_w, page_h) = (page.width().value as f64, page.height().value as f64);
             let local = parse_page_local(&page, page_num, &page_opts);
             let mut result = PageResult {
                 page_num,
                 elapsed_local: t_local.elapsed().as_secs_f64(),
+                page_width: page_w,
+                page_height: page_h,
                 ..PageResult::default()
             };
 
@@ -691,13 +698,14 @@ fn finalize(draft: Draft) -> PageResult {
                     result.blocks = vec![DocumentBlock {
                         page: result.page_num,
                         kind: "ocr".to_string(),
-                        bbox: [0.0, 0.0, 0.0, 0.0],
+                        bbox: [0.0, 0.0, result.page_width, result.page_height],
                         text: ocr_md.clone(),
                         markdown: ocr_md,
                         level: None,
                         ordered: None,
                         table: None,
                         image_path: None,
+                        lines: Vec::new(),
                     }];
                 }
                 result.image_summaries_count = count;
@@ -908,29 +916,6 @@ pub struct Metrics {
     pub total_image_summaries: usize,
 }
 
-/// A RAG-ready semantic chunk assembled from reading-order [`DocumentBlock`]s.
-///
-/// Chunks keep tables intact, respect section heading boundaries, propagate the
-/// active `heading_path`, and optionally overlap trailing prose blocks across
-/// adjacent chunks.
-#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
-pub struct DocumentChunk {
-    /// 0-based sequential chunk index.
-    pub index: usize,
-    /// Inclusive 1-based page range `(start_page, end_page)` covered by this chunk.
-    pub pages: (usize, usize),
-    /// Active heading hierarchy leading into this chunk.
-    pub heading_path: Vec<String>,
-    /// Plain searchable text joined from constituent blocks.
-    pub text: String,
-    /// Markdown rendering joined from constituent blocks.
-    pub markdown: String,
-    /// Approximate token count (`markdown.chars().count().div_ceil(4)`).
-    pub approx_tokens: usize,
-    /// Constituent [`DocumentBlock`]s belonging to this chunk.
-    pub blocks: Vec<DocumentBlock>,
-}
-
 /// Structured JSON document export (`--format json` / Python `result.to_json()`).
 #[derive(Debug, Clone, serde::Serialize)]
 pub struct JsonDocumentOutput<'a> {
@@ -938,127 +923,14 @@ pub struct JsonDocumentOutput<'a> {
     pub total_pages: usize,
     /// Aggregated parse metrics.
     pub metrics: &'a Metrics,
+    /// Per-page dimensions `(width, height)` in PDF points, indexed by `page - 1`.
+    pub page_sizes: &'a [(f64, f64)],
     /// Page identifiers and Markdown bodies `(page_id, markdown)`.
     pub pages: &'a [(String, String)],
     /// All structured elements in reading order (`heading`, `paragraph`, `list_item`, `table`, `figure`, `ocr`).
     pub blocks: &'a [DocumentBlock],
     /// Semantic RAG chunks derived from `blocks`.
     pub chunks: Vec<DocumentChunk>,
-}
-
-/// Group reading-order [`DocumentBlock`]s into semantic RAG chunks bounded by
-/// `max_tokens` (~4 chars/token) with optional `overlap_blocks` carry-over.
-/// Tables are never split across chunk boundaries.
-pub fn chunk_blocks(
-    blocks: &[DocumentBlock],
-    max_tokens: usize,
-    overlap_blocks: usize,
-) -> Vec<DocumentChunk> {
-    if blocks.is_empty() {
-        return Vec::new();
-    }
-    let max_chars = max_tokens.max(16).saturating_mul(4);
-    let mut chunks: Vec<DocumentChunk> = Vec::new();
-    let mut heading_stack: Vec<(usize, String)> = Vec::new();
-    let mut cur_blocks: Vec<DocumentBlock> = Vec::new();
-    let mut cur_heading_path: Vec<String> = Vec::new();
-    let mut cur_chars = 0usize;
-
-    let flush = |chunks: &mut Vec<DocumentChunk>,
-                 cur_blocks: &mut Vec<DocumentBlock>,
-                 heading_path: &[String]| {
-        if cur_blocks.is_empty() {
-            return;
-        }
-        let start_page = cur_blocks.iter().map(|b| b.page).min().unwrap_or(1);
-        let end_page = cur_blocks
-            .iter()
-            .map(|b| b.page)
-            .max()
-            .unwrap_or(start_page);
-        let markdown = cur_blocks
-            .iter()
-            .map(|b| b.markdown.as_str())
-            .filter(|s| !s.is_empty())
-            .collect::<Vec<_>>()
-            .join("\n\n");
-        let text = cur_blocks
-            .iter()
-            .map(|b| b.text.as_str())
-            .filter(|s| !s.is_empty())
-            .collect::<Vec<_>>()
-            .join("\n\n");
-        let approx_tokens = markdown.chars().count().div_ceil(4);
-        chunks.push(DocumentChunk {
-            index: chunks.len(),
-            pages: (start_page, end_page),
-            heading_path: heading_path.to_vec(),
-            text,
-            markdown,
-            approx_tokens,
-            blocks: std::mem::take(cur_blocks),
-        });
-    };
-
-    for b in blocks {
-        let b_chars = b.markdown.chars().count().max(b.text.chars().count());
-        if b.kind == "heading" {
-            if cur_blocks.iter().any(|x| x.kind != "heading") {
-                flush(&mut chunks, &mut cur_blocks, &cur_heading_path);
-                cur_chars = 0;
-            }
-            let lvl = b.level.unwrap_or(1);
-            while heading_stack.last().is_some_and(|(l, _)| *l >= lvl) {
-                heading_stack.pop();
-            }
-            heading_stack.push((lvl, b.text.clone()));
-            if cur_blocks.is_empty() {
-                cur_heading_path = heading_stack.iter().map(|(_, t)| t.clone()).collect();
-            }
-            cur_chars += b_chars + 2;
-            cur_blocks.push(b.clone());
-            continue;
-        }
-
-        let has_body = cur_blocks.iter().any(|x| x.kind != "heading");
-        if !cur_blocks.is_empty() && has_body && cur_chars + b_chars > max_chars {
-            let mut overlap: Vec<DocumentBlock> = Vec::new();
-            if overlap_blocks > 0 {
-                let mut ov_chars = 0usize;
-                for prev in cur_blocks.iter().rev() {
-                    if overlap.len() >= overlap_blocks {
-                        break;
-                    }
-                    if prev.kind == "table" || prev.kind == "heading" {
-                        break;
-                    }
-                    let pc = prev.markdown.chars().count().max(prev.text.chars().count());
-                    if ov_chars + pc > max_chars / 2 {
-                        break;
-                    }
-                    ov_chars += pc + 2;
-                    overlap.push(prev.clone());
-                }
-                overlap.reverse();
-            }
-            flush(&mut chunks, &mut cur_blocks, &cur_heading_path);
-            cur_heading_path = heading_stack.iter().map(|(_, t)| t.clone()).collect();
-            cur_chars = overlap
-                .iter()
-                .map(|x| x.markdown.chars().count().max(x.text.chars().count()) + 2)
-                .sum();
-            cur_blocks = overlap;
-        }
-
-        if cur_blocks.is_empty() {
-            cur_heading_path = heading_stack.iter().map(|(_, t)| t.clone()).collect();
-        }
-        cur_chars += b_chars + 2;
-        cur_blocks.push(b.clone());
-    }
-
-    flush(&mut chunks, &mut cur_blocks, &cur_heading_path);
-    chunks
 }
 
 /// Everything a completed parse hands back.
@@ -1074,19 +946,91 @@ pub struct ParseOutcome {
     pub metrics: Metrics,
     /// Every page's final Markdown as `(page_id, markdown)`, in page order.
     pub pages: Vec<(String, String)>,
+    /// Per-page dimensions `(width, height)` in PDF points, indexed by `page - 1`.
+    pub page_sizes: Vec<(f64, f64)>,
     /// The assembled document, exactly as written to the output file.
     pub markdown: String,
     /// Structured elements extracted in reading order across all pages.
     pub blocks: Vec<DocumentBlock>,
+    /// Original PDF location or bytes for on-demand highlight rendering.
+    pub source: Option<PdfSource>,
 }
 
 impl ParseOutcome {
-    /// Build semantic RAG chunks from [`Self::blocks`].
+    /// Build semantic RAG chunks from [`Self::blocks`] using legacy structure defaults.
     pub fn chunks(&self, max_tokens: usize, overlap_blocks: usize) -> Vec<DocumentChunk> {
-        chunk_blocks(&self.blocks, max_tokens, overlap_blocks)
+        chunk_blocks_with_page_sizes(&self.blocks, &self.page_sizes, max_tokens, overlap_blocks)
     }
 
-    /// Serialize the full document payload (metrics, pages, blocks, and RAG chunks) as JSON.
+    /// Build configurable RAG chunks with line-accurate PDF source highlights.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::InvalidOption`] for invalid config values or [`Error::Embedding`]
+    /// if an explicit semantic embedder fails.
+    pub fn chunks_with(
+        &self,
+        config: &ChunkConfig,
+        embedder: Option<&dyn Embedder>,
+    ) -> Result<Vec<DocumentChunk>, Error> {
+        chunk_document(&self.blocks, &self.page_sizes, config, embedder)
+    }
+
+    /// Render yellow-highlighted PNG pages for a single chunk.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::InvalidOption`] if no PDF source is attached or options are invalid.
+    pub fn highlight_chunk(
+        &self,
+        chunk: &DocumentChunk,
+        opts: &HighlightOptions,
+    ) -> Result<Vec<HighlightedPage>, Error> {
+        self.highlight_spans(&chunk.highlights, opts)
+    }
+
+    /// Render yellow-highlighted PNG pages for arbitrary highlight spans.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::InvalidOption`] if no PDF source is attached or options are invalid.
+    pub fn highlight_spans(
+        &self,
+        spans: &[HighlightSpan],
+        opts: &HighlightOptions,
+    ) -> Result<Vec<HighlightedPage>, Error> {
+        let source = self.source.as_ref().ok_or_else(|| {
+            Error::InvalidOption(
+                "no PDF source attached to ParseOutcome; call pdf4rag::highlight_pdf instead"
+                    .to_string(),
+            )
+        })?;
+        highlight_pdf(source, spans, opts)
+    }
+
+    /// Render yellow-highlighted PNG pages for multiple chunks from a single
+    /// PDFium bind and document open.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::InvalidOption`] if no PDF source is attached or options are invalid.
+    pub fn highlight_chunks(
+        &self,
+        chunks: &[&DocumentChunk],
+        opts: &HighlightOptions,
+    ) -> Result<Vec<Vec<HighlightedPage>>, Error> {
+        let source = self.source.as_ref().ok_or_else(|| {
+            Error::InvalidOption(
+                "no PDF source attached to ParseOutcome; call pdf4rag::highlight_chunks instead"
+                    .to_string(),
+            )
+        })?;
+        let groups: Vec<&[HighlightSpan]> =
+            chunks.iter().map(|c| c.highlights.as_slice()).collect();
+        highlight_chunks(source, &groups, opts)
+    }
+
+    /// Serialize the full document payload (metrics, page sizes, pages, blocks, and RAG chunks) as JSON.
     ///
     /// # Errors
     ///
@@ -1095,9 +1039,31 @@ impl ParseOutcome {
         let payload = JsonDocumentOutput {
             total_pages: self.pages.len(),
             metrics: &self.metrics,
+            page_sizes: &self.page_sizes,
             pages: &self.pages,
             blocks: &self.blocks,
             chunks: self.chunks(max_tokens, overlap_blocks),
+        };
+        serde_json::to_string(&payload).map_err(|e| Error::Json(e.to_string()))
+    }
+
+    /// Serialize the full document payload using configurable chunking options.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::InvalidOption`], [`Error::Embedding`], or [`Error::Json`].
+    pub fn to_json_with(
+        &self,
+        config: &ChunkConfig,
+        embedder: Option<&dyn Embedder>,
+    ) -> Result<String, Error> {
+        let payload = JsonDocumentOutput {
+            total_pages: self.pages.len(),
+            metrics: &self.metrics,
+            page_sizes: &self.page_sizes,
+            pages: &self.pages,
+            blocks: &self.blocks,
+            chunks: self.chunks_with(config, embedder)?,
         };
         serde_json::to_string(&payload).map_err(|e| Error::Json(e.to_string()))
     }
@@ -1180,6 +1146,7 @@ pub fn parse_pdf_bytes(
         effective_plain,
         opts,
         start_time,
+        Some(PdfSource::Bytes(Arc::from(bytes))),
     )
 }
 
@@ -1276,6 +1243,7 @@ pub fn parse_pdf(
         effective_plain,
         opts,
         start_time,
+        Some(PdfSource::Path(pdf_path.to_path_buf())),
     )
 }
 
@@ -1292,10 +1260,11 @@ fn finalize_outcome(
     effective_plain: bool,
     opts: &ParseOptions,
     start_time: Instant,
+    source: Option<PdfSource>,
 ) -> Result<ParseOutcome, Error> {
     eprintln!("[*] Stitching parsed streams...");
     let Collector { results, metrics } = collected;
-    let (final_output, pages, blocks) =
+    let (final_output, pages, page_sizes, blocks) =
         stitch(results, total_pages, doc_stem(doc_path), effective_plain);
     if opts.write_files {
         if let Some(parent) = output_md_path.parent() {
@@ -1316,13 +1285,16 @@ fn finalize_outcome(
         total_pages,
         &metrics,
         elapsed,
+        opts.write_files,
     );
 
     Ok(ParseOutcome {
         metrics,
         pages,
+        page_sizes,
         markdown: final_output,
         blocks,
+        source,
     })
 }
 
@@ -1496,25 +1468,33 @@ pub(crate) fn normalize_document_headings(
 /// copied once into the file text. The earlier `format!` per page plus
 /// `Vec::join` copied the whole document twice more, which on a 16k-page input
 /// is hundreds of megabytes of transient allocation.
+type StitchedDoc = (
+    String,
+    Vec<(String, String)>,
+    Vec<(f64, f64)>,
+    Vec<DocumentBlock>,
+);
+
 fn stitch(
     mut results: HashMap<usize, PageResult>,
     total_pages: usize,
     stem: &str,
     plain: bool,
-) -> (String, Vec<(String, String)>, Vec<DocumentBlock>) {
+) -> StitchedDoc {
     normalize_document_headings(&mut results, total_pages);
     // Bodies, plus a separator and a PAGE_ID marker's worth per page.
     let capacity = results.values().map(|r| r.markdown.len()).sum::<usize>()
         + total_pages * (PAGE_SEPARATOR.len() + stem.len() + 32);
     let mut out = String::with_capacity(capacity);
     let mut pages: Vec<(String, String)> = Vec::with_capacity(total_pages);
+    let mut page_sizes: Vec<(f64, f64)> = Vec::with_capacity(total_pages);
     let mut blocks: Vec<DocumentBlock> = Vec::new();
     for idx in 1..=total_pages {
         let page_id = format!("{stem}_page_{idx}");
-        let (body, ok) = match results.remove(&idx) {
+        let (body, ok, size) = match results.remove(&idx) {
             Some(r) if r.success => {
                 blocks.extend(r.blocks);
-                (r.markdown, true)
+                (r.markdown, true, (r.page_width, r.page_height))
             }
             Some(r) => (
                 format!(
@@ -1522,12 +1502,14 @@ fn stitch(
                     r.error.unwrap_or_default()
                 ),
                 false,
+                (r.page_width, r.page_height),
             ),
             None => (
                 format!(
                     "<!-- Page {idx} omitted from build sequence due to complete worker loss -->"
                 ),
                 false,
+                (0.0, 0.0),
             ),
         };
         if idx > 1 {
@@ -1542,8 +1524,9 @@ fn stitch(
         }
         out.push_str(&body);
         pages.push((page_id, body));
+        page_sizes.push(size);
     }
-    (out, pages, blocks)
+    (out, pages, page_sizes, blocks)
 }
 
 /// Every page result gathered so far, keyed by page number, and their rollup.
@@ -1994,6 +1977,7 @@ fn print_summary(
     total_pages: usize,
     metrics: &Metrics,
     elapsed: f64,
+    write_files: bool,
 ) {
     let scanned = metrics.pages_scanned;
     let scanned_pct = if total_pages > 0 {
@@ -2022,8 +2006,12 @@ fn print_summary(
         );
     }
     eprintln!("  - Input PDF:      {}", pdf_path.display());
-    eprintln!("  - Saved Markdown:  {}", output_md_path.display());
-    eprintln!("  - Asset Directory: {}", assets_dir.display());
+    if write_files {
+        eprintln!("  - Saved Markdown:  {}", output_md_path.display());
+        eprintln!("  - Asset Directory: {}", assets_dir.display());
+    } else {
+        eprintln!("  - Saved Markdown:  (in-memory; write_files=false)");
+    }
     eprintln!(
         "  - Pages Parsing:   {total_pages} processed with {} layout failures.",
         metrics.failures
@@ -2452,7 +2440,7 @@ fn finalize_batch_job(
     effective_plain: bool,
 ) -> Result<ParseOutcome, Error> {
     let Collector { results, metrics } = collected;
-    let (final_output, pages, blocks) = stitch(
+    let (final_output, pages, page_sizes, blocks) = stitch(
         results,
         total_pages,
         doc_stem(job.pdf_path),
@@ -2477,12 +2465,15 @@ fn finalize_batch_job(
         total_pages,
         &metrics,
         elapsed,
+        opts.write_files,
     );
     Ok(ParseOutcome {
         metrics,
         pages,
+        page_sizes,
         markdown: final_output,
         blocks,
+        source: Some(PdfSource::Path(job.pdf_path.to_path_buf())),
     })
 }
 
@@ -2735,6 +2726,7 @@ mod chunk_tests {
                 html: "<table></table>".to_string(),
             }),
             image_path: None,
+            lines: Vec::new(),
         }
     }
 

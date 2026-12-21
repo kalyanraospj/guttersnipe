@@ -46,6 +46,11 @@ class Pdf4RagLoader(_BaseLoader):  # type: ignore[valid-type,misc]
         mode: LoadMode = "chunks",
         max_tokens: int = 384,
         overlap: int = 0,
+        chunk_strategy: str = "structure",
+        chunk_size: int | None = None,
+        size_unit: str = "tokens",
+        chunk_config: dict[str, Any] | None = None,
+        embed_fn: Any = None,
         workers: int | None = None,
         plain: bool = False,
         include_bboxes: bool = True,
@@ -68,6 +73,11 @@ class Pdf4RagLoader(_BaseLoader):  # type: ignore[valid-type,misc]
         self.mode: LoadMode = mode
         self.max_tokens = max_tokens
         self.overlap = overlap
+        self.chunk_strategy = chunk_strategy
+        self.chunk_size = chunk_size
+        self.size_unit = size_unit
+        self.chunk_config = dict(chunk_config or {})
+        self.embed_fn = embed_fn
         self.workers = workers
         self.plain = plain
         self.include_bboxes = include_bboxes
@@ -135,24 +145,47 @@ class Pdf4RagLoader(_BaseLoader):  # type: ignore[valid-type,misc]
                         },
                     )
             else:
-                chunks = res.chunks(max_tokens=self.max_tokens, overlap=self.overlap)
+                chunk_kwargs: dict[str, Any] = {
+                    "strategy": self.chunk_strategy,
+                    "size_unit": self.size_unit,
+                    "overlap": self.overlap,
+                    **self.chunk_config,
+                }
+                if self.chunk_size is not None:
+                    chunk_kwargs["chunk_size"] = self.chunk_size
+                else:
+                    chunk_kwargs.setdefault("max_tokens", self.max_tokens)
+                if self.embed_fn is not None:
+                    chunk_kwargs["embed_fn"] = self.embed_fn
+                chunks = res.chunks(**chunk_kwargs)
+                page_sizes = [list(ps) for ps in res.page_sizes]
                 for chunk in chunks:
                     page_start, page_end = chunk["pages"]
                     meta: dict[str, Any] = {
                         "source": source,
                         "chunk_index": chunk["index"],
+                        "chunk_id": chunk["id"],
+                        "strategy": chunk["strategy"],
                         "page": page_start,
                         "page_start": page_start,
                         "page_end": page_end,
                         "total_pages": total_pages,
+                        "page_sizes": page_sizes,
                         "heading_path": chunk["heading_path"],
                         "approx_tokens": chunk["approx_tokens"],
                     }
+                    if "role" in chunk:
+                        meta["role"] = chunk["role"]
+                    if "parent_id" in chunk:
+                        meta["parent_id"] = chunk["parent_id"]
+                    if "child_ids" in chunk:
+                        meta["child_ids"] = chunk["child_ids"]
                     if self.include_bboxes:
                         meta["bboxes"] = [
                             {"page": b["page"], "kind": b["kind"], "bbox": b["bbox"]}
                             for b in chunk["blocks"]
                         ]
+                        meta["highlights"] = chunk["highlights"]
                     yield doc_cls(page_content=chunk["markdown"], metadata=meta)
 
     def load(self) -> list[Any]:

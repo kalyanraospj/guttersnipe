@@ -4,7 +4,14 @@
 //! is not thread-safe and must be confined to one instance per process).
 
 use anyhow::Context;
-use clap::Parser;
+use clap::{ArgAction, Parser};
+use pdf4rag::chunking::{
+    ChunkConfig, ChunkStrategy, SizeUnit, DEFAULT_CHILD_OVERLAP, DEFAULT_CHILD_SIZE,
+    DEFAULT_PARENT_OVERLAP, DEFAULT_PARENT_SIZE, DEFAULT_SPATIAL_GAP_PT,
+};
+use pdf4rag::highlight::{
+    parse_highlight_color, save_highlighted_pages, HighlightOptions, DEFAULT_HIGHLIGHT_DPI,
+};
 use pdf4rag::parser::{
     parse_pdf, process_page_range, resolve_output_paths_with, run_batch_worker_loop,
     run_persistent_worker_loop, ParseOptions, DEFAULT_LLM_CONCURRENCY, DEFAULT_MAX_CHUNK_TOKENS,
@@ -12,6 +19,7 @@ use pdf4rag::parser::{
 };
 use pdf4rag::LlmConfig;
 use std::path::{Path, PathBuf};
+use std::str::FromStr;
 
 #[derive(clap::ValueEnum, Debug, Clone, Copy, PartialEq, Eq)]
 enum OutputFormat {
@@ -110,9 +118,112 @@ struct Args {
     #[arg(long, default_value_t = DEFAULT_MAX_CHUNK_TOKENS)]
     max_chunk_tokens: usize,
 
-    /// Trailing prose blocks carried over as overlap between consecutive RAG chunks.
+    /// Trailing prose blocks carried over as overlap between consecutive RAG chunks
+    /// (or overlap in `--chunk-size-unit` when `--chunk-size` or a non-default strategy is set).
     #[arg(long, default_value_t = 0)]
     chunk_overlap: usize,
+
+    /// Chunking strategy: `structure`, `fixed`, `recursive`, `sentence`, `page`,
+    /// `layout`, `parent_child` (`parent-child`), or `semantic`.
+    #[arg(long, default_value = "structure")]
+    chunk_strategy: String,
+
+    /// Target chunk size measured in `--chunk-size-unit`. Overrides `--max-chunk-tokens` when set.
+    #[arg(long)]
+    chunk_size: Option<usize>,
+
+    /// Unit for `--chunk-size`, `--chunk-overlap`, and `--min-chunk-size`:
+    /// `tokens`, `chars`, `words`, `sentences`, or `pages`.
+    #[arg(long, default_value = "tokens")]
+    chunk_size_unit: String,
+
+    /// Minimum chunk size; undersized trailing chunks merge into their neighbor when safe.
+    #[arg(long, default_value_t = 0)]
+    min_chunk_size: usize,
+
+    /// Keep table blocks atomic (never split across chunks).
+    #[arg(long, default_value_t = true, action = ArgAction::Set)]
+    keep_tables_atomic: bool,
+
+    /// Keep figure blocks atomic (never split across chunks).
+    #[arg(long, default_value_t = true, action = ArgAction::Set)]
+    keep_figures_atomic: bool,
+
+    /// Prepend active heading breadcrumb to each chunk's text and markdown.
+    #[arg(long)]
+    prepend_heading_path: bool,
+
+    /// Comma-separated custom delimiters for `--chunk-strategy recursive` (supports `\n`).
+    #[arg(long)]
+    separators: Option<String>,
+
+    /// Number of pages per chunk for `--chunk-strategy page`.
+    #[arg(long, default_value_t = 1)]
+    pages_per_chunk: usize,
+
+    /// Overlapping pages between consecutive chunks for `--chunk-strategy page`.
+    #[arg(long, default_value_t = 0)]
+    page_overlap: usize,
+
+    /// Vertical gap in PDF points triggering a split in `--chunk-strategy layout`.
+    #[arg(long, default_value_t = DEFAULT_SPATIAL_GAP_PT)]
+    spatial_gap_pt: f64,
+
+    /// Parent chunk size for `--chunk-strategy parent_child`.
+    #[arg(long, default_value_t = DEFAULT_PARENT_SIZE)]
+    parent_size: usize,
+
+    /// Parent chunk overlap for `--chunk-strategy parent_child`.
+    #[arg(long, default_value_t = DEFAULT_PARENT_OVERLAP)]
+    parent_overlap: usize,
+
+    /// Child chunk size for `--chunk-strategy parent_child`.
+    #[arg(long, default_value_t = DEFAULT_CHILD_SIZE)]
+    child_size: usize,
+
+    /// Child chunk overlap for `--chunk-strategy parent_child`.
+    #[arg(long, default_value_t = DEFAULT_CHILD_OVERLAP)]
+    child_overlap: usize,
+
+    /// Cosine-similarity break threshold `(0.0, 1.0]` for `--chunk-strategy semantic`.
+    #[arg(long)]
+    similarity_threshold: Option<f64>,
+
+    /// Similarity percentile cutoff `(0.0, 100.0)` for `--chunk-strategy semantic`.
+    #[arg(long)]
+    similarity_percentile: Option<f64>,
+
+    /// Sliding context window radius for `--chunk-strategy semantic`.
+    #[arg(long, default_value_t = 1)]
+    buffer_size: usize,
+
+    /// OpenAI-compatible embedding model id for `--chunk-strategy semantic`.
+    #[arg(long)]
+    embedding_model: Option<String>,
+
+    /// Allow falling back to deterministic pure-Rust TF-IDF embeddings when no endpoint is configured.
+    #[arg(long)]
+    lexical_fallback: bool,
+
+    /// Directory to write yellow-highlighted PDF page PNGs for chunk source traceability.
+    #[arg(long)]
+    highlight_dir: Option<PathBuf>,
+
+    /// Which chunk indices to highlight: `all` or comma-separated 0-based indices (e.g. `0,2,5`).
+    #[arg(long, default_value = "all")]
+    highlight_chunks: String,
+
+    /// Render DPI for highlighted page PNGs (`36..=600`).
+    #[arg(long, default_value_t = DEFAULT_HIGHLIGHT_DPI)]
+    highlight_dpi: u32,
+
+    /// Highlight tint color (`#RRGGBB`, `#RRGGBBAA`, `R,G,B`, or `R,G,B,A`).
+    #[arg(long, default_value = "#FFE60060")]
+    highlight_color: String,
+
+    /// Optional crop margin in PDF points around highlighted spans.
+    #[arg(long)]
+    highlight_crop_margin: Option<f64>,
 
     // --- Hidden worker-mode flags (used internally for parallelism) ---
     #[arg(long, hide = true)]
@@ -155,12 +266,103 @@ fn main() {
 
 /// Reject argument values that would otherwise produce nonsense downstream
 /// rather than an error.
+fn build_chunk_config(args: &Args) -> anyhow::Result<ChunkConfig> {
+    let strategy = ChunkStrategy::from_str(&args.chunk_strategy)?;
+    let size_unit = SizeUnit::from_str(&args.chunk_size_unit)?;
+    let legacy_structure = args.chunk_size.is_none()
+        && strategy == ChunkStrategy::Structure
+        && size_unit == SizeUnit::Tokens;
+    let mut cfg = ChunkConfig {
+        strategy,
+        chunk_size: args.chunk_size.unwrap_or(args.max_chunk_tokens),
+        size_unit,
+        chunk_overlap: if legacy_structure {
+            0
+        } else {
+            args.chunk_overlap
+        },
+        min_chunk_size: args.min_chunk_size,
+        keep_tables_atomic: args.keep_tables_atomic,
+        keep_figures_atomic: args.keep_figures_atomic,
+        include_heading_path: true,
+        prepend_heading_path: args.prepend_heading_path,
+        overlap_blocks: legacy_structure.then_some(args.chunk_overlap),
+        pages_per_chunk: args.pages_per_chunk,
+        page_overlap: args.page_overlap,
+        spatial_gap_pt: args.spatial_gap_pt,
+        parent_size: args.parent_size,
+        parent_overlap: args.parent_overlap,
+        child_size: args.child_size,
+        child_overlap: args.child_overlap,
+        similarity_threshold: args.similarity_threshold,
+        similarity_percentile: args.similarity_percentile,
+        buffer_size: args.buffer_size,
+        lexical_fallback: args.lexical_fallback,
+        embedding_base_url: args.base_url.clone(),
+        embedding_api_key: args.api_key.clone(),
+        embedding_model: args.embedding_model.clone(),
+        ..ChunkConfig::default()
+    };
+    if let Some(seps) = &args.separators {
+        let parsed: Vec<String> = seps
+            .split(',')
+            .map(|s| s.replace("\\n", "\n").replace("\\t", "\t"))
+            .filter(|s| !s.is_empty())
+            .collect();
+        if !parsed.is_empty() {
+            cfg.separators = parsed;
+        }
+    }
+    cfg.validate()?;
+    Ok(cfg)
+}
+
+fn build_highlight_options(args: &Args) -> anyhow::Result<HighlightOptions> {
+    let color = parse_highlight_color(&args.highlight_color)?;
+    let opts = HighlightOptions {
+        dpi: args.highlight_dpi,
+        color,
+        crop_margin_pt: args.highlight_crop_margin,
+        ..HighlightOptions::default()
+    };
+    opts.validate()?;
+    Ok(opts)
+}
+
+fn select_chunk_indices(spec: &str, total: usize) -> anyhow::Result<Vec<usize>> {
+    let trimmed = spec.trim();
+    if trimmed.eq_ignore_ascii_case("all") {
+        return Ok((0..total).collect());
+    }
+    let mut out = Vec::new();
+    for part in trimmed.split(',') {
+        let p = part.trim();
+        if p.is_empty() {
+            continue;
+        }
+        let idx = p
+            .parse::<usize>()
+            .with_context(|| format!("invalid chunk index {p:?} in --highlight-chunks"))?;
+        if idx >= total {
+            anyhow::bail!("--highlight-chunks index {idx} out of range (total chunks: {total})");
+        }
+        out.push(idx);
+    }
+    Ok(out)
+}
+
 fn validate(args: &Args) -> anyhow::Result<()> {
     if args.resolution == 0 {
         anyhow::bail!("--resolution must be at least 1 DPI");
     }
     if args.llm_concurrency == 0 {
         anyhow::bail!("--llm-concurrency must be at least 1 (use --no-llm to disable the LLM)");
+    }
+    if !args.worker {
+        let _ = build_chunk_config(args)?;
+        if args.highlight_dir.is_some() {
+            let _ = build_highlight_options(args)?;
+        }
     }
     Ok(())
 }
@@ -278,6 +480,7 @@ fn run_orchestrator(args: &Args) -> anyhow::Result<()> {
 
     // Resolve once in the parent; workers get the result via the environment.
     // Absence is non-fatal: the local path degrades gracefully without an LLM.
+    let need_blocks = args.format == OutputFormat::Json || args.highlight_dir.is_some();
     let opts = ParseOptions {
         resolution: args.resolution,
         llm: resolve_llm(args),
@@ -286,10 +489,11 @@ fn run_orchestrator(args: &Args) -> anyhow::Result<()> {
         llm_concurrency: args.llm_concurrency,
         plain: args.plain,
         write_files: args.format == OutputFormat::Markdown,
-        include_blocks: args.format == OutputFormat::Json,
+        include_blocks: need_blocks,
     };
 
     let outcome = parse_pdf(&input_path, &output_md_path, &assets_dir, &opts)?;
+    let chunk_cfg = build_chunk_config(args)?;
     if args.format == OutputFormat::Json {
         let json_path = match &args.output {
             Some(_) => output_md_path,
@@ -301,9 +505,20 @@ fn run_orchestrator(args: &Args) -> anyhow::Result<()> {
                     .with_context(|| format!("creating {}", parent.display()))?;
             }
         }
-        let json_text = outcome.to_json(args.max_chunk_tokens, args.chunk_overlap)?;
+        let json_text = outcome.to_json_with(&chunk_cfg, None)?;
         std::fs::write(&json_path, json_text)
             .with_context(|| format!("writing JSON output to {}", json_path.display()))?;
+    }
+
+    if let Some(highlight_dir) = &args.highlight_dir {
+        let hl_opts = build_highlight_options(args)?;
+        let chunks = outcome.chunks_with(&chunk_cfg, None)?;
+        let indices = select_chunk_indices(&args.highlight_chunks, chunks.len())?;
+        let selected: Vec<_> = indices.iter().map(|&idx| &chunks[idx]).collect();
+        let batch = outcome.highlight_chunks(&selected, &hl_opts)?;
+        for (idx, rendered) in indices.into_iter().zip(batch) {
+            save_highlighted_pages(&rendered, highlight_dir, &format!("chunk_{idx}"))?;
+        }
     }
 
     // A run in which nothing parsed is a failed run, not a successful one that

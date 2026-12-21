@@ -15,6 +15,7 @@
 //! which [`crate::pdf::extract_chars`] does not read, so [`crate::text::Char`]
 //! has no italic field to work from.
 
+use crate::geometry::LineSpan;
 use crate::text::Line;
 use std::borrow::Cow;
 
@@ -39,6 +40,12 @@ use std::borrow::Cow;
 /// reimplementing the hyphen rule.
 pub(crate) fn join_lines(lines: &[Line]) -> String {
     join_lines_with(lines, |_, l| Cow::Borrowed(&l.text))
+}
+
+/// Like [`join_lines`], also returning per-line [`LineSpan`]s with Unicode scalar
+/// (`char`) offsets into the joined string.
+pub(crate) fn join_lines_tracked(lines: &[Line]) -> (String, Vec<LineSpan>) {
+    join_lines_with_spans(lines, |_, l| Cow::Borrowed(&l.text))
 }
 
 /// [`join_lines`] over caller-rendered line text. `text_of` receives each line's
@@ -84,6 +91,56 @@ where
         prev_hyphenated = line.hyphenated;
     }
     out
+}
+
+/// Like [`join_lines_with`], also returning per-line [`LineSpan`]s with Unicode
+/// scalar (`char`) offsets into the joined string.
+pub(crate) fn join_lines_with_spans<'a, F>(lines: &'a [Line], text_of: F) -> (String, Vec<LineSpan>)
+where
+    F: Fn(usize, &'a Line) -> Cow<'a, str>,
+{
+    let mut out = String::new();
+    let mut spans: Vec<LineSpan> = Vec::with_capacity(lines.len());
+    let mut char_len = 0usize;
+    let mut prev_hyphenated = false;
+    for (i, line) in lines.iter().enumerate() {
+        let text = text_of(i, line);
+        let next_is_lowercase = text.chars().next().is_some_and(char::is_lowercase);
+        if prev_hyphenated && out.ends_with('-') && next_is_lowercase {
+            let prev_word = out
+                .strip_suffix('-')
+                .and_then(|s| s.rsplit(|c: char| !c.is_alphabetic()).next())
+                .unwrap_or("");
+            let keep_compound_hyphen = (prev_word.eq_ignore_ascii_case("self")
+                && text.chars().take_while(|c| c.is_lowercase()).count() >= 2)
+                || (prev_word.eq_ignore_ascii_case("non")
+                    && text.chars().take_while(|c| c.is_lowercase()).count() >= 4
+                    && !text.starts_with("etheless"));
+            if !keep_compound_hyphen {
+                out.pop();
+                char_len = char_len.saturating_sub(1);
+                if let Some(prev_span) = spans.last_mut() {
+                    if prev_span.char_end > prev_span.char_start {
+                        prev_span.char_end -= 1;
+                    }
+                }
+            }
+        } else if !out.is_empty() {
+            out.push('\n');
+            char_len += 1;
+        }
+        let char_start = char_len;
+        let added_chars = text.chars().count();
+        out.push_str(&text);
+        char_len += added_chars;
+        spans.push(LineSpan {
+            bbox: [line.x0, line.top, line.x1, line.bottom],
+            char_start,
+            char_end: char_len,
+        });
+        prev_hyphenated = line.hyphenated;
+    }
+    (out, spans)
 }
 
 /// Characters that change meaning inside a line of Markdown.

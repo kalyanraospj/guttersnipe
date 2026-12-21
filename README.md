@@ -48,7 +48,7 @@
 - **Layout recovery:** recursive XY-cut multi-column reading order, non-zero `CropBox` & off-page glyph clipping, arbitrary-angle (`0°–360°`) rotated text.
 - **Tables:** ruled (`lines`), **booktabs** (3-rule, no vertical lines), **zebra-striped**, and **borderless** tables — with empty spacer compaction, broken-hairline cell recovery, and semantic `colspan`/`rowspan` HTML & JSON output.
 - **Structure:** font-size & font-weight/name heading hierarchy (`#`–`######`), wrapped multi-line heading merging, caption/prose false-positive vetoes, nested bullet/ordered lists, bold run-in emphasis, and soft-hyphen word rejoining.
-- **RAG-ready output:** `--format json` and `result.chunks()` emit `[x0, top, x1, bottom]` bounding boxes, atomic tables, and propagated `heading_path` metadata, plus zero-disk `parse_bytes()`.
+- **Configurable RAG chunking & PDF source traceability:** 8 built-in strategies (`structure`, `fixed`, `recursive`, `sentence`, `page`, `layout`, `parent_child`, `semantic`), line-accurate `highlights` (`page`, `bbox`, normalized `bbox_norm`), on-demand yellow-highlighted page PNGs (`highlight_chunk` / `highlight_chunks` / `--highlight-dir`), and zero-disk `parse_bytes()`.
 - **Optional Vision LLM fallback:** route only low-text/scanned pages or figure crops to any OpenAI-compatible endpoint (`OpenAI`, `Gemini`, `Ollama`, `vLLM`) with SHA-256 content-addressed caching.
 
 ---
@@ -77,7 +77,8 @@ import pdf4rag
 result = pdf4rag.parse("paper.pdf", output_dir="out/", workers=4)
 print(result.markdown[:500])
 
-chunks = result.chunks(max_tokens=384, overlap=0)
+chunks = result.chunks(strategy="sentence", chunk_size=3, size_unit="sentences")
+pngs = result.highlight_chunk(chunks[0], dpi=150, save_dir="out/highlights")  # {page: png_bytes}
 doc_json = json.loads(result.to_json(max_tokens=384))
 
 # Zero-disk in-memory parse for APIs & serverless functions
@@ -334,7 +335,7 @@ PEP 561 typed ([`python/pdf4rag/_pdf4rag.pyi`](python/pdf4rag/_pdf4rag.pyi), `py
 - `parse(input, output=None, output_dir=None, workers=None, resolution=None, model=None, api_key=None, image_summary=True, llm_concurrency=None, base_url=None, plain=False, write_files=True, include_blocks=True) -> ParseResult`
 - `parse_bytes(data, name="document.pdf", ..., write_files=False, include_blocks=True) -> ParseResult`
 - `parse_batch(inputs, output_dir=None, ..., write_files=True, include_blocks=True) -> list[ParseResult]`
-- `ParseResult`: `markdown`, `pages`, `blocks`, `chunks(max_tokens=384, overlap=0)`, `to_json(max_tokens=384, overlap=0)`, `output_md_path`, `output_dir`, `assets_dir`, `pages_scanned`, `local_secs`, `fallback_secs`, `cache_hits`, `cache_misses`, `failures`, `total_image_summaries`.
+- `ParseResult`: `markdown`, `pages`, `page_sizes`, `blocks`, `chunks(strategy="structure", chunk_size=384, ...)`, `highlight_chunk(chunk, dpi=150, ...)`, `highlight_chunks(chunks, dpi=150, ...)`, `to_json(...)`, `output_md_path`, `output_dir`, `assets_dir`, `pages_scanned`, `local_secs`, `fallback_secs`, `cache_hits`, `cache_misses`, `failures`, `total_image_summaries`.
 - Exceptions: `FileNotFoundError`, `ValueError`, `RuntimeError`.
 
 **Vision LLM endpoints** (`POST {base_url}/chat/completions`, all 3 vars required):

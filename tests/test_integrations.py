@@ -15,6 +15,7 @@ from pdf4rag.integrations.llamaindex import Pdf4RagReader
 from pdf4rag.mcp_server import (
     chunk_pdf_tool,
     extract_tables_tool,
+    highlight_chunk_tool,
     inspect_pdf_tool,
     parse_pdf_tool,
 )
@@ -94,13 +95,32 @@ def test_mcp_tools_end_to_end(tmp_path: Path) -> None:
     assert truncated["truncated"] is True
     assert len(truncated["markdown"]) == 20
 
-    # Chunks with bounding boxes & heading paths
+    # Chunks with bounding boxes, highlights, page_sizes & heading paths
     chunked = chunk_pdf_tool(str(pdf), max_tokens=256, overlap=0, workers=1)
     assert chunked["chunk_count"] >= 1
+    assert len(chunked["page_sizes"]) == 2
     first = chunked["chunks"][0]
     assert "heading_path" in first
+    assert first["id"] == "chunk_0"
+    assert first["strategy"] == "structure"
     assert len(first["bboxes"]) >= 1
     assert len(first["bboxes"][0]["bbox"]) == 4
+    assert len(first["highlights"]) >= 1
+    assert all(0.0 <= v <= 1.0 for v in first["highlights"][0]["bbox_norm"])
+
+    # Configurable strategy via MCP chunk_pdf_tool
+    paged = chunk_pdf_tool(str(pdf), strategy="page", pages_per_chunk=1, workers=1)
+    assert paged["chunk_count"] == 2
+
+    # Highlight rendering via MCP highlight_chunk_tool
+    hl_dir = tmp_path / "mcp_hl"
+    hl = highlight_chunk_tool(str(pdf), chunk_index=0, dpi=72, save_dir=str(hl_dir), workers=1)
+    assert len(hl["pages"]) >= 1
+    import base64
+
+    png_bytes = base64.b64decode(hl["pages"][0]["png_base64"])
+    assert png_bytes.startswith(b"\x89PNG\r\n\x1a\n")
+    assert Path(hl["pages"][0]["saved_path"]).exists()
 
     # Table extraction
     tables = extract_tables_tool(str(pdf), workers=1)
@@ -127,12 +147,22 @@ def test_langchain_loader_modes_and_batch(tmp_path: Path) -> None:
     pdf1 = _make_rich_pdf(tmp_path / "a.pdf")
     pdf2 = _make_rich_pdf(tmp_path / "b.pdf")
 
-    # Chunks mode (default)
-    docs = Pdf4RagLoader(pdf1, mode="chunks", workers=1, document_cls=_DummyLangChainDoc).load()
-    assert len(docs) >= 1
+    # Chunks mode (default) with traceability metadata
+    docs = Pdf4RagLoader(
+        pdf1,
+        mode="chunks",
+        chunk_strategy="page",
+        workers=1,
+        document_cls=_DummyLangChainDoc,
+    ).load()
+    assert len(docs) == 2
     assert docs[0].metadata["source"] == str(pdf1)
     assert docs[0].metadata["total_pages"] == 2
+    assert docs[0].metadata["strategy"] == "page"
+    assert docs[0].metadata["chunk_id"] == "chunk_0"
+    assert len(docs[0].metadata["page_sizes"]) == 2
     assert "bboxes" in docs[0].metadata
+    assert len(docs[0].metadata["highlights"]) >= 1
 
     # Pages mode
     page_docs = Pdf4RagLoader(pdf1, mode="pages", workers=1, document_cls=_DummyLangChainDoc).load()
@@ -157,13 +187,18 @@ def test_langchain_loader_modes_and_batch(tmp_path: Path) -> None:
 def test_llamaindex_reader_modes_and_extra_info(tmp_path: Path) -> None:
     pdf = _make_rich_pdf(tmp_path / "llama.pdf")
 
-    chunks = Pdf4RagReader(mode="chunks", workers=1, document_cls=_DummyLlamaDoc).load_data(
-        pdf, extra_info={"tenant": "acme"}
-    )
-    assert len(chunks) >= 1
+    chunks = Pdf4RagReader(
+        mode="chunks",
+        chunk_strategy="page",
+        workers=1,
+        document_cls=_DummyLlamaDoc,
+    ).load_data(pdf, extra_info={"tenant": "acme"})
+    assert len(chunks) == 2
     assert chunks[0].metadata["tenant"] == "acme"
     assert chunks[0].metadata["file_name"] == "llama.pdf"
     assert chunks[0].metadata["total_pages"] == 2
+    assert chunks[0].metadata["strategy"] == "page"
+    assert len(chunks[0].metadata["highlights"]) >= 1
 
     pages = Pdf4RagReader(mode="pages", workers=1, document_cls=_DummyLlamaDoc).load_data(pdf)
     assert len(pages) == 2

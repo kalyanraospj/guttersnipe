@@ -7,10 +7,19 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-21
+
 ### Added
 
-- **MCP server (`pdf4rag-mcp` / `pip install "pdf4rag[mcp]"`)**: exposes `inspect_pdf`, `parse_pdf`, `chunk_pdf`, and `extract_tables` over stdio for Claude Desktop, Cursor, Windsurf, and MCP-compatible agents.
-- **LangChain & LlamaIndex integrations (`pdf4rag.integrations`)**: added `Pdf4RagLoader` (`pip install "pdf4rag[langchain]"`) and `Pdf4RagReader` (`pip install "pdf4rag[llamaindex]"`) supporting `chunks`, `pages`, and `single` modes with heading paths and bounding-box metadata.
+- **Configurable 8-strategy RAG chunking engine (`src/chunking.rs`)**: supports `structure`, `fixed`, `recursive`, `sentence`, `page`, `layout`, `parent_child`, and `semantic` strategies with selectable size units (`tokens`, `chars`, `words`, `sentences`, `pages`), overlap, minimum chunk size, atomic table/figure controls, heading-path breadcrumbs, and pluggable semantic embeddings (Python `embed_fn`, OpenAI-compatible `/v1/embeddings` with shared TLS client & retry/backoff, and offline pure-Rust TF-IDF lexical fallback with stopwords & sublinear TF).
+- **Line-accurate PDF source traceability & yellow-highlight PNG renderer (`src/highlight.rs`)**: records parse-time `LineSpan` character offsets and `page_sizes` (`Vec<(f64, f64)>`), attaches `highlights` (`page`, top-down PDF `bbox`, normalized `[0, 1]` `bbox_norm`, `block_index`, `kind`) to every chunk, and renders on-demand multiply-blended yellow-highlighted page PNGs via `highlight_pdf`, `highlight_chunks` (single PDFium open per batch), `ParseResult.highlight_chunk(...)`, `ParseResult.highlight_chunks(...)`, CLI `--highlight-dir` / `--highlight-chunks` / `--highlight-dpi` / `--highlight-color` / `--highlight-crop-margin`, and MCP `highlight_chunk`.
+- **MCP server (`pdf4rag-mcp` / `pip install "pdf4rag[mcp]"`)**: exposes `inspect_pdf`, `parse_pdf`, `chunk_pdf` (all 8 strategies + `highlights` + `page_sizes`), `highlight_chunk`, and `extract_tables` over stdio for Claude Desktop, Cursor, Windsurf, and MCP-compatible agents.
+- **LangChain & LlamaIndex integrations (`pdf4rag.integrations`)**: added `Pdf4RagLoader` (`pip install "pdf4rag[langchain]"`) and `Pdf4RagReader` (`pip install "pdf4rag[llamaindex]"`) supporting `chunks`, `pages`, and `single` modes with configurable `chunk_strategy`, `chunk_size`, `size_unit`, `chunk_config`, `embed_fn`, `page_sizes`, and line-accurate `highlights` metadata.
+
+### Changed
+
+- **Performance optimizations**: skipped redundant `ch.font_name()` FFI calls on whitespace/non-alphanumeric glyphs, zero-alloc `classify_path`, sweep-line `edges_to_intersections`, `x0` sweep-pruned `merge_nearby_boxes` / `cluster_bboxes`, union-bbox highlight mask + 256-entry multiply LUT + `PdfRenderConfig::clip` on cropped highlights + fast PNG encoding + single-open batch `highlight_chunks` (3.16×–4.48× faster batch highlight rendering; 1.43× faster 100-page single-worker parse).
+- **Accuracy improvements**: guarded `split_sentences_ranges` against single-letter author initials (`M.`, `R.`, `K.`) and dotted acronyms (`U.S.`, `Ph.D.`), paired headings with their body in `semantic`, added interior tiny-chunk merging, and added horizontal-gutter column detection plus table-caption-above pairing in `layout`.
 
 ## [0.4.0] - 2026-12-21
 

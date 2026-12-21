@@ -28,9 +28,10 @@
 //! plus first-line indent for the typesetters (LaTeX, books) that mark
 //! paragraphs by indent with no extra leading.
 
-use crate::geometry::BBox;
+use crate::geometry::{BBox, LineSpan};
 use crate::inline::{
-    defuse_block_openers, emphasized_from, escape_inline, join_lines, join_lines_with,
+    defuse_block_openers, emphasized_from, escape_inline, join_lines, join_lines_tracked,
+    join_lines_with,
 };
 use crate::lists::{self, Marker, Segment};
 use crate::text::{extract_lines, modal_size, usable_size, Char, Line, TextTolerance};
@@ -671,6 +672,8 @@ pub struct ProseBlock {
     pub text: String,
     /// Rendered Markdown for this block.
     pub markdown: String,
+    /// Per-line bounding boxes and Unicode `char` offsets inside `text`.
+    pub lines: Vec<LineSpan>,
 }
 
 fn build_blocks(lines: &[Line], kept: &[usize], style: BodyStyle) -> Vec<Block> {
@@ -715,6 +718,25 @@ pub fn lines_to_blocks(lines: &[Line], style: BodyStyle) -> Vec<ProseBlock> {
     lines_to_blocks_with_styles(lines, style).0
 }
 
+/// Adjust per-line char spans from `raw` after `.trim()` (and 1-to-1 `\n -> ' '`
+/// replacement), dropping any spans that become empty.
+fn adjust_line_spans(raw: &str, spans: Vec<LineSpan>, final_text: &str) -> Vec<LineSpan> {
+    let trim_lead = raw.chars().take_while(|c| c.is_whitespace()).count();
+    let max_len = final_text.chars().count();
+    spans
+        .into_iter()
+        .filter_map(|sp| {
+            let char_start = sp.char_start.saturating_sub(trim_lead).min(max_len);
+            let char_end = sp.char_end.saturating_sub(trim_lead).min(max_len);
+            (char_end > char_start).then_some(LineSpan {
+                bbox: sp.bbox,
+                char_start,
+                char_end,
+            })
+        })
+        .collect()
+}
+
 /// Extract structured prose blocks alongside compact [`HeadingStyleMeta`] for
 /// every emitted heading (in reading order).
 pub(crate) fn lines_to_blocks_with_styles(
@@ -722,11 +744,12 @@ pub(crate) fn lines_to_blocks_with_styles(
     style: BodyStyle,
 ) -> (Vec<ProseBlock>, Vec<HeadingStyleMeta>) {
     if !structure_enabled() || !usable_size(style.size) {
-        let joined = join_lines(lines);
+        let (joined, raw_spans) = join_lines_tracked(lines);
         let trimmed = joined.trim();
         if trimmed.is_empty() {
             return (Vec::new(), Vec::new());
         }
+        let line_spans = adjust_line_spans(&joined, raw_spans, trimmed);
         return (
             vec![ProseBlock {
                 kind: ProseKind::Paragraph,
@@ -735,6 +758,7 @@ pub(crate) fn lines_to_blocks_with_styles(
                 ordered: None,
                 text: trimmed.to_string(),
                 markdown: trimmed.to_string(),
+                lines: line_spans,
             }],
             Vec::new(),
         );
@@ -754,7 +778,7 @@ pub(crate) fn lines_to_blocks_with_styles(
             continue;
         };
         let range = &lines[b.start..=b.end];
-        let raw_text = join_lines(range);
+        let (raw_text, raw_spans) = join_lines_tracked(range);
         let (kind, level, ordered, text) = match &b.kind {
             Kind::Heading(h) => {
                 heading_styles.push(HeadingStyleMeta {
@@ -784,6 +808,7 @@ pub(crate) fn lines_to_blocks_with_styles(
                 raw_text.replace('\n', " ").trim().to_string(),
             ),
         };
+        let line_spans = adjust_line_spans(&raw_text, raw_spans, &text);
         out.push(ProseBlock {
             kind,
             bbox: lines_bbox(range),
@@ -791,6 +816,7 @@ pub(crate) fn lines_to_blocks_with_styles(
             ordered,
             text,
             markdown,
+            lines: line_spans,
         });
     }
     (out, heading_styles)

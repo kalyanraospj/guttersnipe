@@ -465,12 +465,15 @@ fn edges_to_intersections(
         std::collections::BTreeMap::new();
 
     for v in &vs {
-        for h in &hs {
-            if v.top <= h.top + y_tol
-                && v.bottom >= h.top - y_tol
-                && v.x0 >= h.x0 - x_tol
-                && v.x0 <= h.x1 + x_tol
-            {
+        let lo = hs.partition_point(|h| h.top < v.top - y_tol);
+        let y_hi = v.bottom + y_tol;
+        let x_lo = v.x0 - x_tol;
+        let x_hi = v.x0 + x_tol;
+        for h in &hs[lo..] {
+            if h.top > y_hi {
+                break;
+            }
+            if h.x0 <= x_hi && h.x1 >= x_lo {
                 let vertex = (v.x0.to_bits(), h.top.to_bits());
                 let entry = intersections.entry(vertex).or_insert(Intersection {
                     v_edges: Vec::new(),

@@ -3,8 +3,12 @@
 Mirrors `src/python.rs`. Every `ParseResult` attribute is read-only.
 """
 
+from collections.abc import Callable, Sequence
 import os
 from typing import Any, Final
+
+HighlightColor = str | Sequence[int]
+EmbedFn = Callable[[list[str]], list[list[float]]]
 
 class ParseResult:
     """Result of a `parse()` call: the rendered Markdown plus run metrics."""
@@ -17,8 +21,10 @@ class ParseResult:
     #: ``<!-- Failed to parse page n: ... -->`` comment the file holds.
     pages: Final[dict[str, str]]
     #: Structured document elements (``heading``, ``paragraph``, ``list_item``,
-    #: ``table``, ``figure``, ``ocr``) with ``bbox`` and table span grids.
+    #: ``table``, ``figure``, ``ocr``) with ``bbox``, optional ``lines``, and table span grids.
     blocks: Final[list[dict[str, Any]]]
+    #: Per-page dimensions ``[(width, height), ...]`` in PDF points, indexed by ``page - 1``.
+    page_sizes: Final[list[tuple[float, float]]]
     #: Path the Markdown was written to.
     output_md_path: Final[str]
     #: Directory holding the Markdown and ``extracted_assets/``.
@@ -40,13 +46,124 @@ class ParseResult:
     #: Total figure summaries produced.
     total_image_summaries: Final[int]
 
-    def chunks(self, max_tokens: int = 384, overlap: int = 0) -> list[dict[str, Any]]:
-        """Group ``blocks`` into RAG-ready semantic chunks keeping tables intact."""
+    def chunks(
+        self,
+        max_tokens: int | None = None,
+        overlap: int = 0,
+        *,
+        strategy: str = "structure",
+        chunk_size: int | None = None,
+        size_unit: str = "tokens",
+        min_chunk_size: int = 0,
+        keep_tables_atomic: bool = True,
+        keep_figures_atomic: bool = True,
+        include_heading_path: bool = True,
+        prepend_heading_path: bool = False,
+        separators: list[str] | None = None,
+        pages_per_chunk: int = 1,
+        page_overlap: int = 0,
+        spatial_gap_pt: float = 24.0,
+        column_jump_pt: float = 80.0,
+        parent_size: int = 1024,
+        parent_overlap: int = 128,
+        child_size: int = 256,
+        child_overlap: int = 32,
+        similarity_threshold: float | None = None,
+        similarity_percentile: float | None = None,
+        buffer_size: int = 1,
+        lexical_fallback: bool = False,
+        embedding_base_url: str | None = None,
+        embedding_api_key: str | None = None,
+        embedding_model: str | None = None,
+        embed_fn: EmbedFn | None = None,
+    ) -> list[dict[str, Any]]:
+        """Group ``blocks`` into configurable RAG chunks with line-accurate ``highlights``.
+
+        Legacy calls ``chunks(max_tokens=384, overlap=0)`` continue to work identically.
+        """
         ...
 
-    def to_json(self, max_tokens: int = 384, overlap: int = 0) -> str:
-        """Serialize pages, metrics, structured blocks, and RAG chunks to JSON."""
+    def highlight_chunk(
+        self,
+        chunk: dict[str, Any] | int | list[dict[str, Any]],
+        *,
+        dpi: int = 150,
+        color: HighlightColor | None = None,
+        border_color: HighlightColor | None = None,
+        padding_pt: float = 1.5,
+        merge_adjacent_lines: bool = False,
+        crop_margin_pt: float | None = None,
+        save_dir: str | os.PathLike[str] | None = None,
+        prefix: str | None = None,
+    ) -> dict[int, bytes]:
+        """Render yellow-highlighted PNG bytes keyed by 1-based page number."""
         ...
+
+    def highlight_chunks(
+        self,
+        chunks: list[dict[str, Any] | int | list[dict[str, Any]]],
+        *,
+        dpi: int = 150,
+        color: HighlightColor | None = None,
+        border_color: HighlightColor | None = None,
+        padding_pt: float = 1.5,
+        merge_adjacent_lines: bool = False,
+        crop_margin_pt: float | None = None,
+        save_dir: str | os.PathLike[str] | None = None,
+        prefix: str | None = None,
+    ) -> list[dict[int, bytes]]:
+        """Render yellow-highlighted PNG bytes for multiple chunks from a single PDFium open."""
+        ...
+
+    def to_json(
+        self,
+        max_tokens: int | None = None,
+        overlap: int = 0,
+        *,
+        strategy: str = "structure",
+        chunk_size: int | None = None,
+        size_unit: str = "tokens",
+        min_chunk_size: int = 0,
+        keep_tables_atomic: bool = True,
+        keep_figures_atomic: bool = True,
+        include_heading_path: bool = True,
+        prepend_heading_path: bool = False,
+        separators: list[str] | None = None,
+        pages_per_chunk: int = 1,
+        page_overlap: int = 0,
+        spatial_gap_pt: float = 24.0,
+        column_jump_pt: float = 80.0,
+        parent_size: int = 1024,
+        parent_overlap: int = 128,
+        child_size: int = 256,
+        child_overlap: int = 32,
+        similarity_threshold: float | None = None,
+        similarity_percentile: float | None = None,
+        buffer_size: int = 1,
+        lexical_fallback: bool = False,
+        embedding_base_url: str | None = None,
+        embedding_api_key: str | None = None,
+        embedding_model: str | None = None,
+        embed_fn: EmbedFn | None = None,
+    ) -> str:
+        """Serialize pages, page_sizes, metrics, structured blocks, and RAG chunks to JSON."""
+        ...
+
+def highlight_pdf(
+    source: str | os.PathLike[str] | bytes,
+    highlights: dict[str, Any] | list[dict[str, Any]],
+    *,
+    dpi: int = 150,
+    color: HighlightColor | None = None,
+    border_color: HighlightColor | None = None,
+    padding_pt: float = 1.5,
+    merge_adjacent_lines: bool = False,
+    crop_margin_pt: float | None = None,
+    save_dir: str | os.PathLike[str] | None = None,
+    prefix: str | None = None,
+) -> dict[int, bytes]:
+    """Render yellow-highlighted PNG bytes for a PDF path or raw bytes."""
+    ...
 
 def parse(
     input: str | os.PathLike[str],

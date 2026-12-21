@@ -43,7 +43,7 @@ if (
 ):
     _os.environ["VIRTUAL_ENV"] = _sys.prefix
 
-from ._pdf4rag import ParseResult, parse, parse_batch, parse_bytes  # noqa: E402
+from ._pdf4rag import ParseResult, highlight_pdf, parse, parse_batch, parse_bytes  # noqa: E402
 
 
 def __getattr__(name: str) -> str:
@@ -57,4 +57,4 @@ def __getattr__(name: str) -> str:
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
-__all__ = ["ParseResult", "__version__", "parse", "parse_batch", "parse_bytes"]
+__all__ = ["ParseResult", "__version__", "highlight_pdf", "parse", "parse_batch", "parse_bytes"]

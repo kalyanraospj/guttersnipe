@@ -7,18 +7,30 @@
 //! see `parser::worker_exe_path` for how the worker binary is located when
 //! this module runs inside a Python process instead of the `pdf4rag` CLI.
 
+use crate::chunking::{
+    chunk_document, validate_embeddings, ChunkConfig, ChunkStrategy, DocumentChunk, Embedder,
+    HighlightSpan, SizeUnit, DEFAULT_CHILD_OVERLAP, DEFAULT_CHILD_SIZE, DEFAULT_COLUMN_JUMP_PT,
+    DEFAULT_MAX_CHUNK_TOKENS, DEFAULT_PARENT_OVERLAP, DEFAULT_PARENT_SIZE, DEFAULT_SPATIAL_GAP_PT,
+};
 use crate::error::Error;
+use crate::geometry::normalize_bbox;
+use crate::highlight::{
+    highlight_chunks as render_highlight_chunks, highlight_pdf as render_highlight_pdf,
+    parse_highlight_color, save_highlighted_pages, HighlightOptions, PdfSource,
+    DEFAULT_HIGHLIGHT_DPI, DEFAULT_HIGHLIGHT_PADDING_PT,
+};
 use crate::llm::LlmConfig;
 use crate::page::DocumentBlock;
 use crate::parser::{
-    self, chunk_blocks, parse_pdfs_batch, resolve_output_paths_with, BatchJob, ParseOptions,
-    ParseOutcome, DEFAULT_LLM_CONCURRENCY, DEFAULT_MAX_CHUNK_TOKENS, DEFAULT_RESOLUTION,
+    self, parse_pdfs_batch, resolve_output_paths_with, BatchJob, ParseOptions, ParseOutcome,
+    DEFAULT_LLM_CONCURRENCY, DEFAULT_RESOLUTION,
 };
-use pyo3::exceptions::{PyFileNotFoundError, PyRuntimeError, PyValueError};
+use pyo3::exceptions::{PyFileNotFoundError, PyIndexError, PyRuntimeError, PyValueError};
 use pyo3::prelude::*;
-use pyo3::types::{PyDict, PyList};
+use pyo3::types::{PyBytes, PyDict, PyList};
 use std::path::PathBuf;
-use std::sync::Mutex;
+use std::str::FromStr;
+use std::sync::{Arc, Mutex};
 
 /// Result of a `parse()` call: the rendered Markdown plus the same run
 /// metrics the CLI prints in its end-of-run summary. All fields are
@@ -38,6 +50,8 @@ pub struct ParseResult {
     pages_cache: Mutex<Option<Py<PyDict>>>,
     blocks_raw: Vec<DocumentBlock>,
     blocks_cache: Mutex<Option<Py<PyList>>>,
+    page_sizes_raw: Vec<(f64, f64)>,
+    source: Option<PdfSource>,
     #[pyo3(get)]
     pub output_md_path: String,
     #[pyo3(get)]
@@ -98,28 +112,352 @@ impl ParseResult {
         Ok(unbound)
     }
 
-    /// Group structured blocks into semantic RAG chunks bounded by `max_tokens` (~4 chars/token).
-    #[pyo3(signature = (max_tokens=DEFAULT_MAX_CHUNK_TOKENS, overlap=0))]
-    fn chunks(&self, py: Python<'_>, max_tokens: usize, overlap: usize) -> PyResult<Py<PyList>> {
-        let chunks = chunk_blocks(&self.blocks_raw, max_tokens, overlap);
-        let mut items = Vec::with_capacity(chunks.len());
-        for c in &chunks {
-            let d = PyDict::new(py);
-            d.set_item("index", c.index)?;
-            d.set_item("pages", c.pages)?;
-            d.set_item("heading_path", &c.heading_path)?;
-            d.set_item("text", &c.text)?;
-            d.set_item("markdown", &c.markdown)?;
-            d.set_item("approx_tokens", c.approx_tokens)?;
-            d.set_item("blocks", block_slice_to_py_list(py, &c.blocks)?)?;
-            items.push(d);
+    /// Per-page dimensions ``[(width, height), ...]`` in PDF points, indexed by ``page - 1``.
+    #[getter]
+    fn page_sizes(&self, py: Python<'_>) -> PyResult<Py<PyList>> {
+        let mut items = Vec::with_capacity(self.page_sizes_raw.len());
+        for &(w, h) in &self.page_sizes_raw {
+            items.push((w, h));
         }
         Ok(PyList::new(py, items)?.unbind())
     }
 
-    /// Serialize pages, metrics, structured blocks, and RAG chunks to JSON.
-    #[pyo3(signature = (max_tokens=DEFAULT_MAX_CHUNK_TOKENS, overlap=0))]
-    fn to_json(&self, max_tokens: usize, overlap: usize) -> PyResult<String> {
+    /// Group structured blocks into configurable RAG chunks with line-accurate
+    /// PDF source traceability (`highlights` carrying `page`, `bbox`, `bbox_norm`).
+    ///
+    /// Legacy calls `result.chunks(max_tokens=384, overlap=0)` continue to work
+    /// unchanged.
+    #[pyo3(signature = (
+        max_tokens=None,
+        overlap=0,
+        *,
+        strategy="structure",
+        chunk_size=None,
+        size_unit="tokens",
+        min_chunk_size=0,
+        keep_tables_atomic=true,
+        keep_figures_atomic=true,
+        include_heading_path=true,
+        prepend_heading_path=false,
+        separators=None,
+        pages_per_chunk=1,
+        page_overlap=0,
+        spatial_gap_pt=DEFAULT_SPATIAL_GAP_PT,
+        column_jump_pt=DEFAULT_COLUMN_JUMP_PT,
+        parent_size=DEFAULT_PARENT_SIZE,
+        parent_overlap=DEFAULT_PARENT_OVERLAP,
+        child_size=DEFAULT_CHILD_SIZE,
+        child_overlap=DEFAULT_CHILD_OVERLAP,
+        similarity_threshold=None,
+        similarity_percentile=None,
+        buffer_size=1,
+        lexical_fallback=false,
+        embedding_base_url=None,
+        embedding_api_key=None,
+        embedding_model=None,
+        embed_fn=None
+    ))]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "one Python keyword argument per chunking option; the signature is the API"
+    )]
+    fn chunks(
+        &self,
+        py: Python<'_>,
+        max_tokens: Option<usize>,
+        overlap: usize,
+        strategy: &str,
+        chunk_size: Option<usize>,
+        size_unit: &str,
+        min_chunk_size: usize,
+        keep_tables_atomic: bool,
+        keep_figures_atomic: bool,
+        include_heading_path: bool,
+        prepend_heading_path: bool,
+        separators: Option<Vec<String>>,
+        pages_per_chunk: usize,
+        page_overlap: usize,
+        spatial_gap_pt: f64,
+        column_jump_pt: f64,
+        parent_size: usize,
+        parent_overlap: usize,
+        child_size: usize,
+        child_overlap: usize,
+        similarity_threshold: Option<f64>,
+        similarity_percentile: Option<f64>,
+        buffer_size: usize,
+        lexical_fallback: bool,
+        embedding_base_url: Option<String>,
+        embedding_api_key: Option<String>,
+        embedding_model: Option<String>,
+        embed_fn: Option<Bound<'_, PyAny>>,
+    ) -> PyResult<Py<PyList>> {
+        let cfg = build_py_chunk_config(
+            max_tokens,
+            overlap,
+            strategy,
+            chunk_size,
+            size_unit,
+            min_chunk_size,
+            keep_tables_atomic,
+            keep_figures_atomic,
+            include_heading_path,
+            prepend_heading_path,
+            separators,
+            pages_per_chunk,
+            page_overlap,
+            spatial_gap_pt,
+            column_jump_pt,
+            parent_size,
+            parent_overlap,
+            child_size,
+            child_overlap,
+            similarity_threshold,
+            similarity_percentile,
+            buffer_size,
+            lexical_fallback,
+            embedding_base_url,
+            embedding_api_key,
+            embedding_model,
+        )?;
+        let chunks = run_chunks_with_optional_py_embedder(
+            py,
+            &self.blocks_raw,
+            &self.page_sizes_raw,
+            &cfg,
+            embed_fn,
+        )?;
+        chunks_to_py_list(py, &chunks)
+    }
+
+    /// Render yellow-highlighted page PNGs for a chunk dict, chunk index, or
+    /// explicit list of highlight span dicts.
+    ///
+    /// Returns ``dict[int, bytes]`` mapping 1-based page number to PNG bytes.
+    #[pyo3(signature = (
+        chunk,
+        *,
+        dpi=DEFAULT_HIGHLIGHT_DPI,
+        color=None,
+        border_color=None,
+        padding_pt=DEFAULT_HIGHLIGHT_PADDING_PT,
+        merge_adjacent_lines=false,
+        crop_margin_pt=None,
+        save_dir=None,
+        prefix=None
+    ))]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "one Python keyword argument per highlight option; the signature is the API"
+    )]
+    fn highlight_chunk(
+        &self,
+        py: Python<'_>,
+        chunk: &Bound<'_, PyAny>,
+        dpi: u32,
+        color: Option<&Bound<'_, PyAny>>,
+        border_color: Option<&Bound<'_, PyAny>>,
+        padding_pt: f64,
+        merge_adjacent_lines: bool,
+        crop_margin_pt: Option<f64>,
+        save_dir: Option<PathBuf>,
+        prefix: Option<String>,
+    ) -> PyResult<Py<PyDict>> {
+        let source = self.source.clone().ok_or_else(|| {
+            PyValueError::new_err(
+                "no PDF source attached to ParseResult; use pdf4rag.highlight_pdf instead",
+            )
+        })?;
+        let opts = build_py_highlight_options(
+            dpi,
+            color,
+            border_color,
+            padding_pt,
+            merge_adjacent_lines,
+            crop_margin_pt,
+        )?;
+        let (spans, default_prefix) = if let Ok(idx) = chunk.extract::<usize>() {
+            let cfg = ChunkConfig::default();
+            let chunks = chunk_document(&self.blocks_raw, &self.page_sizes_raw, &cfg, None)?;
+            let selected = chunks.get(idx).ok_or_else(|| {
+                PyIndexError::new_err(format!(
+                    "chunk index {idx} out of range (total chunks: {})",
+                    chunks.len()
+                ))
+            })?;
+            (selected.highlights.clone(), format!("chunk_{idx}"))
+        } else {
+            (
+                extract_spans_from_py(chunk, &self.page_sizes_raw)?,
+                "highlight".to_string(),
+            )
+        };
+        let rendered = py.detach(|| render_highlight_pdf(&source, &spans, &opts))?;
+        if let Some(dir) = &save_dir {
+            let pfx = prefix.as_deref().unwrap_or(&default_prefix);
+            save_highlighted_pages(&rendered, dir, pfx)?;
+        }
+        let dict = PyDict::new(py);
+        for hp in rendered {
+            dict.set_item(hp.page, PyBytes::new(py, &hp.png_bytes))?;
+        }
+        Ok(dict.unbind())
+    }
+
+    /// Render yellow-highlighted PNGs for multiple chunks from a **single**
+    /// PDFium bind and document open.
+    ///
+    /// Returns ``list[dict[int, bytes]]`` aligned with ``chunks``.
+    #[pyo3(signature = (
+        chunks,
+        *,
+        dpi=DEFAULT_HIGHLIGHT_DPI,
+        color=None,
+        border_color=None,
+        padding_pt=DEFAULT_HIGHLIGHT_PADDING_PT,
+        merge_adjacent_lines=false,
+        crop_margin_pt=None,
+        save_dir=None,
+        prefix=None
+    ))]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "matches highlight_chunk() keyword arguments for consistent Python API"
+    )]
+    fn highlight_chunks(
+        &self,
+        py: Python<'_>,
+        chunks: &Bound<'_, PyList>,
+        dpi: u32,
+        color: Option<&Bound<'_, PyAny>>,
+        border_color: Option<&Bound<'_, PyAny>>,
+        padding_pt: f64,
+        merge_adjacent_lines: bool,
+        crop_margin_pt: Option<f64>,
+        save_dir: Option<PathBuf>,
+        prefix: Option<String>,
+    ) -> PyResult<Py<PyList>> {
+        let source = self.source.clone().ok_or_else(|| {
+            PyValueError::new_err(
+                "no PDF source attached to ParseResult; use pdf4rag.highlight_pdf instead",
+            )
+        })?;
+        let opts = build_py_highlight_options(
+            dpi,
+            color,
+            border_color,
+            padding_pt,
+            merge_adjacent_lines,
+            crop_margin_pt,
+        )?;
+        let default_chunks = if chunks.iter().any(|c| c.extract::<usize>().is_ok()) {
+            Some(chunk_document(
+                &self.blocks_raw,
+                &self.page_sizes_raw,
+                &ChunkConfig::default(),
+                None,
+            )?)
+        } else {
+            None
+        };
+        let mut span_groups: Vec<Vec<HighlightSpan>> = Vec::with_capacity(chunks.len());
+        for item in chunks.iter() {
+            if let Ok(idx) = item.extract::<usize>() {
+                let list = default_chunks.as_ref().expect("computed above");
+                let selected = list.get(idx).ok_or_else(|| {
+                    PyIndexError::new_err(format!(
+                        "chunk index {idx} out of range (total chunks: {})",
+                        list.len()
+                    ))
+                })?;
+                span_groups.push(selected.highlights.clone());
+            } else {
+                span_groups.push(extract_spans_from_py(&item, &self.page_sizes_raw)?);
+            }
+        }
+        let refs: Vec<&[HighlightSpan]> = span_groups.iter().map(Vec::as_slice).collect();
+        let batch = py.detach(|| render_highlight_chunks(&source, &refs, &opts))?;
+        let mut py_dicts = Vec::with_capacity(batch.len());
+        for (idx, pages) in batch.into_iter().enumerate() {
+            if let Some(dir) = &save_dir {
+                let base = prefix.as_deref().unwrap_or("chunk");
+                save_highlighted_pages(&pages, dir, &format!("{base}_{idx}"))?;
+            }
+            let dict = PyDict::new(py);
+            for hp in pages {
+                dict.set_item(hp.page, PyBytes::new(py, &hp.png_bytes))?;
+            }
+            py_dicts.push(dict);
+        }
+        Ok(PyList::new(py, py_dicts)?.unbind())
+    }
+
+    /// Serialize pages, page sizes, metrics, structured blocks, and RAG chunks to JSON.
+    #[pyo3(signature = (
+        max_tokens=None,
+        overlap=0,
+        *,
+        strategy="structure",
+        chunk_size=None,
+        size_unit="tokens",
+        min_chunk_size=0,
+        keep_tables_atomic=true,
+        keep_figures_atomic=true,
+        include_heading_path=true,
+        prepend_heading_path=false,
+        separators=None,
+        pages_per_chunk=1,
+        page_overlap=0,
+        spatial_gap_pt=DEFAULT_SPATIAL_GAP_PT,
+        column_jump_pt=DEFAULT_COLUMN_JUMP_PT,
+        parent_size=DEFAULT_PARENT_SIZE,
+        parent_overlap=DEFAULT_PARENT_OVERLAP,
+        child_size=DEFAULT_CHILD_SIZE,
+        child_overlap=DEFAULT_CHILD_OVERLAP,
+        similarity_threshold=None,
+        similarity_percentile=None,
+        buffer_size=1,
+        lexical_fallback=false,
+        embedding_base_url=None,
+        embedding_api_key=None,
+        embedding_model=None,
+        embed_fn=None
+    ))]
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "matches chunks() keyword arguments for consistent Python API"
+    )]
+    fn to_json(
+        &self,
+        py: Python<'_>,
+        max_tokens: Option<usize>,
+        overlap: usize,
+        strategy: &str,
+        chunk_size: Option<usize>,
+        size_unit: &str,
+        min_chunk_size: usize,
+        keep_tables_atomic: bool,
+        keep_figures_atomic: bool,
+        include_heading_path: bool,
+        prepend_heading_path: bool,
+        separators: Option<Vec<String>>,
+        pages_per_chunk: usize,
+        page_overlap: usize,
+        spatial_gap_pt: f64,
+        column_jump_pt: f64,
+        parent_size: usize,
+        parent_overlap: usize,
+        child_size: usize,
+        child_overlap: usize,
+        similarity_threshold: Option<f64>,
+        similarity_percentile: Option<f64>,
+        buffer_size: usize,
+        lexical_fallback: bool,
+        embedding_base_url: Option<String>,
+        embedding_api_key: Option<String>,
+        embedding_model: Option<String>,
+        embed_fn: Option<Bound<'_, PyAny>>,
+    ) -> PyResult<String> {
         #[derive(serde::Serialize)]
         struct PyMetricsExport {
             pages_scanned: usize,
@@ -134,10 +472,46 @@ impl ParseResult {
         struct PyJsonExport<'a> {
             total_pages: usize,
             metrics: PyMetricsExport,
+            page_sizes: &'a [(f64, f64)],
             pages: &'a [(String, String)],
             blocks: &'a [DocumentBlock],
-            chunks: Vec<crate::parser::DocumentChunk>,
+            chunks: Vec<DocumentChunk>,
         }
+        let cfg = build_py_chunk_config(
+            max_tokens,
+            overlap,
+            strategy,
+            chunk_size,
+            size_unit,
+            min_chunk_size,
+            keep_tables_atomic,
+            keep_figures_atomic,
+            include_heading_path,
+            prepend_heading_path,
+            separators,
+            pages_per_chunk,
+            page_overlap,
+            spatial_gap_pt,
+            column_jump_pt,
+            parent_size,
+            parent_overlap,
+            child_size,
+            child_overlap,
+            similarity_threshold,
+            similarity_percentile,
+            buffer_size,
+            lexical_fallback,
+            embedding_base_url,
+            embedding_api_key,
+            embedding_model,
+        )?;
+        let chunks = run_chunks_with_optional_py_embedder(
+            py,
+            &self.blocks_raw,
+            &self.page_sizes_raw,
+            &cfg,
+            embed_fn,
+        )?;
         let payload = PyJsonExport {
             total_pages: self.pages_raw.len(),
             metrics: PyMetricsExport {
@@ -149,12 +523,284 @@ impl ParseResult {
                 failures: self.failures,
                 total_image_summaries: self.total_image_summaries,
             },
+            page_sizes: &self.page_sizes_raw,
             pages: &self.pages_raw,
             blocks: &self.blocks_raw,
-            chunks: chunk_blocks(&self.blocks_raw, max_tokens, overlap),
+            chunks,
         };
         serde_json::to_string(&payload).map_err(|e| PyRuntimeError::new_err(e.to_string()))
     }
+}
+
+struct PyEmbedder<'py> {
+    py: Python<'py>,
+    func: Bound<'py, PyAny>,
+}
+
+impl Embedder for PyEmbedder<'_> {
+    fn embed(&self, texts: &[String]) -> Result<Vec<Vec<f32>>, Error> {
+        let py_texts = PyList::new(self.py, texts)
+            .map_err(|e| Error::Embedding(format!("build input list: {e}")))?;
+        let res = self
+            .func
+            .call1((py_texts,))
+            .map_err(|e| Error::Embedding(format!("embed_fn raised: {e}")))?;
+        let vecs: Vec<Vec<f32>> = res.extract().map_err(|e| {
+            Error::Embedding(format!("embed_fn must return list[list[float]]: {e}"))
+        })?;
+        validate_embeddings(&vecs, texts.len())?;
+        Ok(vecs)
+    }
+}
+
+#[expect(
+    clippy::too_many_arguments,
+    reason = "maps flat Python kwargs into ChunkConfig"
+)]
+fn build_py_chunk_config(
+    max_tokens: Option<usize>,
+    overlap: usize,
+    strategy: &str,
+    chunk_size: Option<usize>,
+    size_unit: &str,
+    min_chunk_size: usize,
+    keep_tables_atomic: bool,
+    keep_figures_atomic: bool,
+    include_heading_path: bool,
+    prepend_heading_path: bool,
+    separators: Option<Vec<String>>,
+    pages_per_chunk: usize,
+    page_overlap: usize,
+    spatial_gap_pt: f64,
+    column_jump_pt: f64,
+    parent_size: usize,
+    parent_overlap: usize,
+    child_size: usize,
+    child_overlap: usize,
+    similarity_threshold: Option<f64>,
+    similarity_percentile: Option<f64>,
+    buffer_size: usize,
+    lexical_fallback: bool,
+    embedding_base_url: Option<String>,
+    embedding_api_key: Option<String>,
+    embedding_model: Option<String>,
+) -> PyResult<ChunkConfig> {
+    let parsed_strategy = ChunkStrategy::from_str(strategy)?;
+    let parsed_unit = SizeUnit::from_str(size_unit)?;
+    let legacy_structure = chunk_size.is_none()
+        && parsed_strategy == ChunkStrategy::Structure
+        && parsed_unit == SizeUnit::Tokens;
+    let effective_size = chunk_size
+        .or(max_tokens)
+        .unwrap_or(DEFAULT_MAX_CHUNK_TOKENS);
+    let mut cfg = ChunkConfig {
+        strategy: parsed_strategy,
+        chunk_size: effective_size,
+        size_unit: parsed_unit,
+        chunk_overlap: if legacy_structure { 0 } else { overlap },
+        min_chunk_size,
+        keep_tables_atomic,
+        keep_figures_atomic,
+        include_heading_path,
+        prepend_heading_path,
+        overlap_blocks: legacy_structure.then_some(overlap),
+        pages_per_chunk,
+        page_overlap,
+        spatial_gap_pt,
+        column_jump_pt,
+        parent_size,
+        parent_overlap,
+        child_size,
+        child_overlap,
+        similarity_threshold,
+        similarity_percentile,
+        buffer_size,
+        lexical_fallback,
+        embedding_base_url,
+        embedding_api_key,
+        embedding_model,
+        ..ChunkConfig::default()
+    };
+    if let Some(seps) = separators {
+        if !seps.is_empty() {
+            cfg.separators = seps;
+        }
+    }
+    cfg.validate()?;
+    Ok(cfg)
+}
+
+fn run_chunks_with_optional_py_embedder(
+    py: Python<'_>,
+    blocks: &[DocumentBlock],
+    page_sizes: &[(f64, f64)],
+    cfg: &ChunkConfig,
+    embed_fn: Option<Bound<'_, PyAny>>,
+) -> PyResult<Vec<DocumentChunk>> {
+    if let Some(func) = embed_fn {
+        if !func.is_callable() {
+            return Err(PyValueError::new_err("embed_fn must be callable"));
+        }
+        let emb = PyEmbedder { py, func };
+        Ok(chunk_document(blocks, page_sizes, cfg, Some(&emb))?)
+    } else {
+        Ok(py.detach(|| chunk_document(blocks, page_sizes, cfg, None))?)
+    }
+}
+
+fn chunks_to_py_list(py: Python<'_>, chunks: &[DocumentChunk]) -> PyResult<Py<PyList>> {
+    let mut items = Vec::with_capacity(chunks.len());
+    for c in chunks {
+        let d = PyDict::new(py);
+        d.set_item("index", c.index)?;
+        d.set_item("id", &c.id)?;
+        d.set_item("strategy", &c.strategy)?;
+        if let Some(role) = &c.role {
+            d.set_item("role", role)?;
+        }
+        if let Some(parent_id) = &c.parent_id {
+            d.set_item("parent_id", parent_id)?;
+        }
+        if !c.child_ids.is_empty() {
+            d.set_item("child_ids", &c.child_ids)?;
+        }
+        d.set_item("pages", c.pages)?;
+        d.set_item("heading_path", &c.heading_path)?;
+        d.set_item("text", &c.text)?;
+        d.set_item("markdown", &c.markdown)?;
+        d.set_item("approx_tokens", c.approx_tokens)?;
+        d.set_item("blocks", block_slice_to_py_list(py, &c.blocks)?)?;
+        let mut h_items = Vec::with_capacity(c.highlights.len());
+        for h in &c.highlights {
+            let hd = PyDict::new(py);
+            hd.set_item("page", h.page)?;
+            hd.set_item("bbox", h.bbox.to_vec())?;
+            hd.set_item("bbox_norm", h.bbox_norm.to_vec())?;
+            hd.set_item("block_index", h.block_index)?;
+            hd.set_item("kind", &h.kind)?;
+            h_items.push(hd);
+        }
+        d.set_item("highlights", PyList::new(py, h_items)?)?;
+        items.push(d);
+    }
+    Ok(PyList::new(py, items)?.unbind())
+}
+
+fn parse_py_color(obj: &Bound<'_, PyAny>) -> PyResult<[u8; 4]> {
+    if let Ok(s) = obj.extract::<String>() {
+        return Ok(parse_highlight_color(&s)?);
+    }
+    if let Ok(seq) = obj.extract::<Vec<u8>>() {
+        return match *seq.as_slice() {
+            [r, g, b] => Ok([r, g, b, 96]),
+            [r, g, b, a] => Ok([r, g, b, a]),
+            _ => Err(PyValueError::new_err(
+                "color sequence must have length 3 (R,G,B) or 4 (R,G,B,A)",
+            )),
+        };
+    }
+    Err(PyValueError::new_err(
+        "color must be a hex/CSV string or a 3/4-element sequence of 0..=255 ints",
+    ))
+}
+
+fn build_py_highlight_options(
+    dpi: u32,
+    color: Option<&Bound<'_, PyAny>>,
+    border_color: Option<&Bound<'_, PyAny>>,
+    padding_pt: f64,
+    merge_adjacent_lines: bool,
+    crop_margin_pt: Option<f64>,
+) -> PyResult<HighlightOptions> {
+    let mut opts = HighlightOptions {
+        dpi,
+        padding_pt,
+        merge_adjacent_lines,
+        crop_margin_pt,
+        ..HighlightOptions::default()
+    };
+    if let Some(c) = color {
+        opts.color = parse_py_color(c)?;
+    }
+    if let Some(bc) = border_color {
+        opts.border_color = Some(parse_py_color(bc)?);
+    }
+    opts.validate()?;
+    Ok(opts)
+}
+
+fn extract_spans_from_py(
+    obj: &Bound<'_, PyAny>,
+    page_sizes: &[(f64, f64)],
+) -> PyResult<Vec<HighlightSpan>> {
+    let list_any = if let Ok(dict) = obj.cast::<PyDict>() {
+        if let Some(hs) = dict.get_item("highlights")? {
+            hs
+        } else if let Some(blks) = dict.get_item("blocks")? {
+            blks
+        } else {
+            return Err(PyValueError::new_err(
+                "chunk dict must contain a 'highlights' or 'blocks' list",
+            ));
+        }
+    } else {
+        obj.clone()
+    };
+    let list = list_any.cast::<PyList>().map_err(|_| {
+        PyValueError::new_err("highlights must be a chunk dict, chunk index, or list of span dicts")
+    })?;
+    let mut out = Vec::with_capacity(list.len());
+    for item in list.iter() {
+        let d = item
+            .cast::<PyDict>()
+            .map_err(|_| PyValueError::new_err("each highlight span must be a dict"))?;
+        let page: usize = d
+            .get_item("page")?
+            .ok_or_else(|| PyValueError::new_err("highlight span missing 'page'"))?
+            .extract()?;
+        let bbox_vec: Vec<f64> = d
+            .get_item("bbox")?
+            .ok_or_else(|| PyValueError::new_err("highlight span missing 'bbox'"))?
+            .extract()?;
+        if bbox_vec.len() != 4 {
+            return Err(PyValueError::new_err(
+                "highlight span 'bbox' must have 4 floats [x0, top, x1, bottom]",
+            ));
+        }
+        let bbox = [bbox_vec[0], bbox_vec[1], bbox_vec[2], bbox_vec[3]];
+        let bbox_norm = if let Some(bn) = d.get_item("bbox_norm")? {
+            let v: Vec<f64> = bn.extract()?;
+            if v.len() == 4 {
+                [v[0], v[1], v[2], v[3]]
+            } else {
+                let (pw, ph) = if page > 0 {
+                    page_sizes.get(page - 1).copied().unwrap_or((0.0, 0.0))
+                } else {
+                    (0.0, 0.0)
+                };
+                normalize_bbox(bbox, pw, ph)
+            }
+        } else {
+            let (pw, ph) = if page > 0 {
+                page_sizes.get(page - 1).copied().unwrap_or((0.0, 0.0))
+            } else {
+                (0.0, 0.0)
+            };
+            normalize_bbox(bbox, pw, ph)
+        };
+        let block_index: usize = d.get_item("block_index")?.map_or(Ok(0), |v| v.extract())?;
+        let kind: String = d
+            .get_item("kind")?
+            .map_or(Ok(String::new()), |v| v.extract())?;
+        out.push(HighlightSpan {
+            page,
+            bbox,
+            bbox_norm,
+            block_index,
+            kind,
+        });
+    }
+    Ok(out)
 }
 
 fn block_to_py_dict<'py>(py: Python<'py>, b: &DocumentBlock) -> PyResult<Bound<'py, PyDict>> {
@@ -193,6 +839,17 @@ fn block_to_py_dict<'py>(py: Python<'py>, b: &DocumentBlock) -> PyResult<Bound<'
     if let Some(image_path) = &b.image_path {
         d.set_item("image_path", image_path)?;
     }
+    if !b.lines.is_empty() {
+        let mut line_dicts = Vec::with_capacity(b.lines.len());
+        for ls in &b.lines {
+            let ld = PyDict::new(py);
+            ld.set_item("bbox", ls.bbox.to_vec())?;
+            ld.set_item("char_start", ls.char_start)?;
+            ld.set_item("char_end", ls.char_end)?;
+            line_dicts.push(ld);
+        }
+        d.set_item("lines", PyList::new(py, line_dicts)?)?;
+    }
     Ok(d)
 }
 
@@ -222,6 +879,8 @@ fn build_py_result(
         pages_cache: Mutex::new(None),
         blocks_raw: outcome.blocks,
         blocks_cache: Mutex::new(None),
+        page_sizes_raw: outcome.page_sizes,
+        source: outcome.source,
         output_md_path: output_md_path.display().to_string(),
         output_dir: output_dir.display().to_string(),
         assets_dir: assets_dir.display().to_string(),
@@ -479,6 +1138,71 @@ impl From<Error> for PyErr {
     }
 }
 
+/// Render yellow-highlighted PNG pages for a PDF file path or raw bytes.
+///
+/// ``highlights`` may be a chunk dict (from ``result.chunks()``) or a list of
+/// span dicts containing ``page`` (1-based) and ``bbox`` (top-down PDF points).
+#[pyfunction]
+#[pyo3(signature = (
+    source,
+    highlights,
+    *,
+    dpi=DEFAULT_HIGHLIGHT_DPI,
+    color=None,
+    border_color=None,
+    padding_pt=DEFAULT_HIGHLIGHT_PADDING_PT,
+    merge_adjacent_lines=false,
+    crop_margin_pt=None,
+    save_dir=None,
+    prefix=None
+))]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "matches highlight_chunk() keyword arguments for consistent Python API"
+)]
+fn highlight_pdf(
+    py: Python<'_>,
+    source: &Bound<'_, PyAny>,
+    highlights: &Bound<'_, PyAny>,
+    dpi: u32,
+    color: Option<&Bound<'_, PyAny>>,
+    border_color: Option<&Bound<'_, PyAny>>,
+    padding_pt: f64,
+    merge_adjacent_lines: bool,
+    crop_margin_pt: Option<f64>,
+    save_dir: Option<PathBuf>,
+    prefix: Option<String>,
+) -> PyResult<Py<PyDict>> {
+    let pdf_source = if let Ok(bytes) = source.extract::<Vec<u8>>() {
+        PdfSource::Bytes(Arc::from(bytes))
+    } else if let Ok(path) = source.extract::<PathBuf>() {
+        PdfSource::Path(path)
+    } else {
+        return Err(PyValueError::new_err(
+            "source must be a PDF file path (str/PathLike) or raw PDF bytes",
+        ));
+    };
+    let opts = build_py_highlight_options(
+        dpi,
+        color,
+        border_color,
+        padding_pt,
+        merge_adjacent_lines,
+        crop_margin_pt,
+    )?;
+    let spans = extract_spans_from_py(highlights, &[])?;
+    let rendered = py.detach(|| render_highlight_pdf(&pdf_source, &spans, &opts))?;
+    if let Some(dir) = &save_dir {
+        let pfx = prefix.as_deref().unwrap_or("highlight");
+        save_highlighted_pages(&rendered, dir, pfx)?;
+    }
+    let dict = PyDict::new(py);
+    for hp in rendered {
+        dict.set_item(hp.page, PyBytes::new(py, &hp.png_bytes))?;
+    }
+    Ok(dict.unbind())
+}
+
 #[pymodule]
 #[pyo3(name = "_pdf4rag")]
 fn pdf4rag_native(m: &Bound<'_, PyModule>) -> PyResult<()> {
@@ -486,5 +1210,6 @@ fn pdf4rag_native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(parse, m)?)?;
     m.add_function(wrap_pyfunction!(parse_bytes, m)?)?;
     m.add_function(wrap_pyfunction!(parse_batch, m)?)?;
+    m.add_function(wrap_pyfunction!(highlight_pdf, m)?)?;
     Ok(())
 }

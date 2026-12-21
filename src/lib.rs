@@ -61,17 +61,27 @@
 /// [`parser::process_page_range`] is deliberately *not* re-exported: it is the
 /// worker-subprocess side of the pipeline, driven by the binary's hidden
 /// `--worker` mode rather than by library callers.
+pub use crate::chunking::{
+    chunk_blocks, chunk_document, ChunkConfig, ChunkStrategy, DocumentChunk, Embedder,
+    HighlightSpan, LexicalEmbedder, OpenAiEmbedder, SizeUnit, DEFAULT_MAX_CHUNK_TOKENS,
+};
 pub use crate::error::Error;
+pub use crate::highlight::{
+    highlight_chunks, highlight_pdf, parse_highlight_color, save_highlighted_pages,
+    HighlightOptions, HighlightedPage, PdfSource, DEFAULT_HIGHLIGHT_DPI,
+};
 pub use crate::llm::LlmConfig;
-pub use crate::page::{DocumentBlock, TableBlockData};
+pub use crate::page::{DocumentBlock, LineSpan, TableBlockData};
 pub use crate::parser::{
-    chunk_blocks, parse_pdf, parse_pdf_bytes, resolve_output_paths, DocumentChunk,
-    JsonDocumentOutput, Metrics, ParseOptions, ParseOutcome, DEFAULT_MAX_CHUNK_TOKENS,
+    parse_pdf, parse_pdf_bytes, resolve_output_paths, JsonDocumentOutput, Metrics, ParseOptions,
+    ParseOutcome,
 };
 
+pub mod chunking;
 mod error;
 
 pub mod geometry;
+pub mod highlight;
 pub mod inline;
 pub mod layout;
 pub mod lists;

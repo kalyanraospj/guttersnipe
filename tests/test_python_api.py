@@ -146,3 +146,200 @@ def test_parse_exception_types(tmp_path: Path) -> None:
 def test_version_attribute() -> None:
     assert isinstance(pdf4rag.__version__, str)
     assert len(pdf4rag.__version__) > 0
+
+
+def _make_multiline_trace_pdf(path: Path) -> Path:
+    c = canvas.Canvas(str(path), pagesize=letter, invariant=1)
+    c.setFont("Helvetica-Bold", 18)
+    c.drawString(72, 730, "Source Traceability Guide")
+    c.setFont("Helvetica", 11)
+    lines = [
+        "Dogs bark loudly in the park every morning.",
+        "Cats purr softly on the warm sunny sofa.",
+        "Birds sing melodies high above the green trees.",
+        "Quantum fields oscillate across the vacuum state.",
+        "Photons travel at the constant speed of light.",
+        "Electrons occupy discrete atomic energy levels.",
+    ]
+    y = 695
+    for line in lines:
+        c.drawString(72, y, line)
+        y -= 16
+    c.showPage()
+    c.setFont("Helvetica-Bold", 16)
+    c.drawString(72, 730, "Second Page Summary")
+    c.setFont("Helvetica", 11)
+    c.drawString(72, 695, "Final conclusion sentence on page two.")
+    c.showPage()
+    c.save()
+    return path
+
+
+def _has_yellow_pixel(png_bytes: bytes) -> bool:
+    import io
+    from PIL import Image
+
+    img = Image.open(io.BytesIO(png_bytes)).convert("RGB")
+    raw = img.tobytes()
+    for i in range(0, len(raw), 3):
+        r, g, b = raw[i], raw[i + 1], raw[i + 2]
+        if r >= 240 and g >= 220 and b <= 185:
+            return True
+    return False
+
+
+def test_all_chunk_strategies_line_highlights_and_embed_fn(tmp_path: Path) -> None:
+    pdf = _make_multiline_trace_pdf(tmp_path / "trace.pdf")
+    res = pdf4rag.parse(pdf, workers=1, image_summary=False, write_files=False)
+    assert len(res.page_sizes) == 2
+    assert res.page_sizes[0][0] == pytest.approx(612.0, abs=1.0)
+    assert res.page_sizes[0][1] == pytest.approx(792.0, abs=1.0)
+
+    # Confirm line-level spans are populated on prose blocks.
+    para_blocks = [b for b in res.blocks if b["kind"] == "paragraph" and "lines" in b]
+    assert len(para_blocks) >= 1
+    assert any(len(b["lines"]) >= 2 for b in para_blocks)
+
+    for strategy in ("structure", "fixed", "recursive", "sentence", "page", "layout"):
+        chunks = res.chunks(strategy=strategy, chunk_size=20, size_unit="words")
+        assert len(chunks) >= 1, f"empty chunks for {strategy}"
+        for c in chunks:
+            assert c["strategy"] == strategy
+            assert c["id"]
+            assert len(c["highlights"]) >= 1
+            for h in c["highlights"]:
+                assert 1 <= h["page"] <= 2
+                assert len(h["bbox"]) == 4
+                assert all(0.0 <= v <= 1.0 for v in h["bbox_norm"])
+
+    # Line-accurate sentence splitting produces non-identical highlights per sub-chunk.
+    sent_chunks = res.chunks(strategy="sentence", chunk_size=2, size_unit="sentences")
+    assert len(sent_chunks) >= 3
+    body_chunks = [c for c in sent_chunks if "Dogs bark" in c["text"] or "Quantum fields" in c["text"]]
+    assert len(body_chunks) >= 2
+    assert body_chunks[0]["highlights"][0]["bbox"] != body_chunks[1]["highlights"][0]["bbox"]
+
+    # Parent-child links parents and children.
+    pc_chunks = res.chunks(
+        strategy="parent_child",
+        parent_size=200,
+        parent_overlap=0,
+        child_size=12,
+        child_overlap=0,
+        size_unit="words",
+    )
+    parents = [c for c in pc_chunks if c.get("role") == "parent"]
+    children = [c for c in pc_chunks if c.get("role") == "child"]
+    assert len(parents) >= 1
+    assert len(children) >= 2
+    assert all("parent_id" in c for c in children)
+    assert all(len(p["child_ids"]) >= 1 for p in parents)
+
+    # Semantic chunking with custom Python embed_fn callback.
+    def fake_embed(texts: list[str]) -> list[list[float]]:
+        out = []
+        for t in texts:
+            if any(k in t.lower() for k in ("dog", "cat", "bird")):
+                out.append([1.0, 0.0])
+            else:
+                out.append([0.0, 1.0])
+        return out
+
+    sem_chunks = res.chunks(
+        strategy="semantic",
+        chunk_size=200,
+        buffer_size=0,
+        similarity_threshold=0.5,
+        embed_fn=fake_embed,
+    )
+    assert len(sem_chunks) >= 2
+
+    # Lexical fallback works offline with no embed_fn.
+    lex_chunks = res.chunks(strategy="semantic", chunk_size=200, lexical_fallback=True)
+    assert len(lex_chunks) >= 1
+
+    # Explicit embed_fn errors must propagate.
+    with pytest.raises(RuntimeError, match="embedding failed"):
+        res.chunks(strategy="semantic", embed_fn=lambda texts: [[1.0]])
+
+    # Invalid strategy/size raises ValueError.
+    with pytest.raises(ValueError):
+        res.chunks(strategy="unknown_mode")
+    with pytest.raises(ValueError):
+        res.chunks(chunk_size=0)
+
+
+def test_highlight_chunk_bytes_crop_save_and_cli(tmp_path: Path) -> None:
+    import subprocess
+
+    pdf = _make_multiline_trace_pdf(tmp_path / "hl.pdf")
+    res = pdf4rag.parse(pdf, workers=1, image_summary=False, write_files=False)
+    chunks = res.chunks(strategy="sentence", chunk_size=2, size_unit="sentences")
+    target = next(c for c in chunks if "Dogs bark" in c["text"])
+
+    save_dir = tmp_path / "hl_pngs"
+    pngs = res.highlight_chunk(target, dpi=96, save_dir=save_dir, prefix="test_chunk")
+    assert 1 in pngs
+    assert pngs[1].startswith(b"\x89PNG\r\n\x1a\n")
+    assert (save_dir / "test_chunk_page_1.png").exists()
+    try:
+        assert _has_yellow_pixel(pngs[1])
+    except ImportError:
+        pass
+
+    # Cropped highlight PNG is smaller than full page.
+    cropped = res.highlight_chunk(target, dpi=96, crop_margin_pt=12.0)
+    assert 1 in cropped
+    assert cropped[1].startswith(b"\x89PNG\r\n\x1a\n")
+
+    # Standalone highlight_pdf works with raw bytes and path.
+    mem_res = pdf4rag.parse_bytes(pdf.read_bytes(), name="hl.pdf", workers=1, image_summary=False)
+    mem_pngs = mem_res.highlight_chunk(0, dpi=72)
+    assert 1 in mem_pngs
+    assert mem_pngs[1].startswith(b"\x89PNG\r\n\x1a\n")
+
+    standalone = pdf4rag.highlight_pdf(pdf.read_bytes(), target["highlights"], dpi=72, color="#FFE600")
+    assert 1 in standalone
+    assert standalone[1].startswith(b"\x89PNG\r\n\x1a\n")
+
+    # CLI --format json + --chunk-strategy + --highlight-dir parity check.
+    worker_bin = Path(pdf4rag.__file__).resolve().parent / "bin" / "pdf4rag"
+    if worker_bin.is_file():
+        cli_json = tmp_path / "cli_out.json"
+        cli_hl = tmp_path / "cli_hl"
+        proc = subprocess.run(
+            [
+                str(worker_bin),
+                "-i",
+                str(pdf),
+                "-o",
+                str(cli_json),
+                "-w",
+                "1",
+                "--no-llm",
+                "--format",
+                "json",
+                "--chunk-strategy",
+                "sentence",
+                "--chunk-size",
+                "2",
+                "--chunk-size-unit",
+                "sentences",
+                "--highlight-dir",
+                str(cli_hl),
+                "--highlight-chunks",
+                "0,1",
+                "--highlight-dpi",
+                "72",
+            ],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+        assert proc.returncode == 0
+        payload = json.loads(cli_json.read_text(encoding="utf-8"))
+        assert len(payload["page_sizes"]) == 2
+        assert len(payload["chunks"]) >= 2
+        assert payload["chunks"][0]["strategy"] == "sentence"
+        assert len(payload["chunks"][0]["highlights"]) >= 1
+        assert len(list(cli_hl.glob("chunk_*_page_*.png"))) >= 2

@@ -156,36 +156,35 @@ pub fn classify_path(shape: &str, pts: &[(f64, f64)]) -> Vec<ClassifiedPath> {
 
     // Split into subpaths at each 'm'. Track (op, has_bezier, vertices) so each
     // subpath can be classified independently. 'h' carries no vertex.
-    let ops: Vec<char> = shape.chars().collect();
     let mut pt_idx = 0usize;
     let mut subpaths: Vec<Subpath> = Vec::new();
     let mut cur = Subpath::default();
 
-    for &op in &ops {
+    for op in shape.bytes() {
         match op {
-            'm' => {
+            b'm' => {
                 if !cur.verts.is_empty() {
                     subpaths.push(std::mem::take(&mut cur));
                 }
-                if pt_idx < pts.len() {
-                    cur.verts.push(pts[pt_idx]);
+                if let Some(&pt) = pts.get(pt_idx) {
+                    cur.verts.push(pt);
                 }
                 pt_idx += 1;
             }
-            'l' => {
-                if pt_idx < pts.len() {
-                    cur.verts.push(pts[pt_idx]);
+            b'l' => {
+                if let Some(&pt) = pts.get(pt_idx) {
+                    cur.verts.push(pt);
                 }
                 pt_idx += 1;
             }
-            'c' => {
+            b'c' => {
                 cur.has_bezier = true;
-                if pt_idx < pts.len() {
-                    cur.verts.push(pts[pt_idx]);
+                if let Some(&pt) = pts.get(pt_idx) {
+                    cur.verts.push(pt);
                 }
                 pt_idx += 1;
             }
-            'h' => {
+            b'h' => {
                 cur.closed = true;
             }
             _ => {
@@ -198,7 +197,7 @@ pub fn classify_path(shape: &str, pts: &[(f64, f64)]) -> Vec<ClassifiedPath> {
     }
 
     for sp in subpaths {
-        if let Some(item) = classify_subpath(&sp) {
+        if let Some(item) = classify_subpath(sp) {
             out.push(item);
         }
     }
@@ -234,41 +233,39 @@ fn is_axis_aligned_rect(c: &[(f64, f64)]) -> bool {
     (x0 == x1 && y1 == y2 && x2 == x3 && y3 == y0) || (y0 == y1 && x1 == x2 && y2 == y3 && x3 == x0)
 }
 
-fn classify_subpath(sp: &Subpath) -> Option<ClassifiedPath> {
+fn classify_subpath(sp: Subpath) -> Option<ClassifiedPath> {
     if sp.verts.is_empty() {
         return None;
     }
 
-    // Drop a trailing vertex that duplicates the start (explicit close-to-origin),
-    // so PDFium's `m l l l l(->origin)` collapses to 4 distinct corners.
-    let mut verts: Vec<(f64, f64)> = sp.verts.clone();
-    if let [first, .., last] = verts[..] {
-        if (first.0 - last.0).abs() < f64::EPSILON && (first.1 - last.1).abs() < f64::EPSILON {
-            verts.pop();
-        }
-    }
-
     if sp.has_bezier {
-        // Points are kept for Bezier subpaths too. Withholding them looked like the
-        // obvious guard against a chart's outline fabricating a table grid, and
-        // measurement said otherwise: it moved TEDS, table_tests and multi-column
-        // reading order by exactly nothing, and cost 1.1 points of long_tiny_text.
-        // Whatever the reading-order cost of curve edges is, it is not this.
+        // Points are kept for Bezier subpaths too (see previous measurement note).
+        let bbox = bbox_of(&sp.verts);
         return Some(ClassifiedPath {
             kind: VectorKind::Curve,
-            bbox: bbox_of(&sp.verts),
-            pts: sp.verts.clone(),
+            bbox,
+            pts: sp.verts,
         });
     }
+
+    // Ignore a trailing vertex that duplicates the start (explicit close-to-origin),
+    // so PDFium's `m l l l l(->origin)` collapses to 4 distinct corners without cloning.
+    let mut trimmed_len = sp.verts.len();
+    if let [first, .., last] = sp.verts[..] {
+        if (first.0 - last.0).abs() < f64::EPSILON && (first.1 - last.1).abs() < f64::EPSILON {
+            trimmed_len -= 1;
+        }
+    }
+    let verts = &sp.verts[..trimmed_len];
 
     match verts.len() {
         0 | 1 => None,
         2 => Some(ClassifiedPath {
             kind: VectorKind::Line,
-            bbox: bbox_of(&verts),
+            bbox: bbox_of(verts),
             pts: Vec::new(),
         }),
-        4 if is_axis_aligned_rect(&verts) => {
+        4 if is_axis_aligned_rect(verts) => {
             // pdfminer rect bbox = opposite corners (verts[0], verts[2]).
             let (x0, y0) = verts[0];
             let (x2, y2) = verts[2];
@@ -278,11 +275,14 @@ fn classify_subpath(sp: &Subpath) -> Option<ClassifiedPath> {
                 pts: Vec::new(),
             })
         }
-        _ => Some(ClassifiedPath {
-            kind: VectorKind::Curve,
-            bbox: bbox_of(&sp.verts),
-            pts: sp.verts.clone(),
-        }),
+        _ => {
+            let bbox = bbox_of(&sp.verts);
+            Some(ClassifiedPath {
+                kind: VectorKind::Curve,
+                bbox,
+                pts: sp.verts,
+            })
+        }
     }
 }
 
@@ -777,6 +777,7 @@ pub fn extract_chars_in_box(
         // /FontWeight report 0 for every glyph (measured on "Amelink 2014.pdf"),
         // so `false` means "no evidence of bold", never "regular"; those
         // documents' headings are carried by font size instead.
+        let is_ws = glyph.is_whitespace();
         let bold = match ch.font_weight() {
             Some(
                 PdfFontWeight::Weight600
@@ -786,12 +787,13 @@ pub fn extract_chars_in_box(
             ) => true,
             Some(PdfFontWeight::Custom(w)) if w >= 600 => true,
             Some(PdfFontWeight::Custom(w)) if (500..600).contains(&w) => {
-                font_name_indicates_bold(&ch.font_name())
+                !is_ws && glyph.is_alphanumeric() && font_name_indicates_bold(&ch.font_name())
             }
-            Some(PdfFontWeight::Custom(0)) | None => font_name_indicates_bold(&ch.font_name()),
+            Some(PdfFontWeight::Custom(0)) | None => {
+                !is_ws && glyph.is_alphanumeric() && font_name_indicates_bold(&ch.font_name())
+            }
             _ => false,
         };
-        let is_ws = glyph.is_whitespace();
         let (top, bottom) = if upright
             && rotated_bbox.is_none()
             && needs_vbounds_normalization(top, bottom, size, is_ws)
