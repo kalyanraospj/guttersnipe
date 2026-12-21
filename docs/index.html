@@ -535,6 +535,8 @@
       border-radius: 14px;
       background: var(--surface);
       min-width: 0;
+      display: flex;
+      flex-direction: column;
     }
     .eco-head {
       display: flex;
@@ -564,15 +566,119 @@
       font-size: 13.5px;
       color: var(--ink-2);
       line-height: 1.55;
+      flex: 1 0 auto;
+    }
+    .eco-foot {
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px solid var(--line);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
     }
     .eco-cmd {
-      margin-top: 10px;
-      padding-top: 10px;
-      border-top: 1px solid var(--line);
       font-family: var(--mono);
-      font-size: 11.5px;
+      font-size: 11px;
       color: var(--ink-3);
       overflow-wrap: anywhere;
+    }
+    .eco-btn {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      height: 30px;
+      padding: 0 12px;
+      border-radius: 999px;
+      border: 1px solid var(--line-strong);
+      background: var(--surface-elev);
+      color: var(--ink);
+      font-family: var(--sans);
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: border-color 140ms var(--ease), color 140ms var(--ease), background-color 140ms var(--ease);
+    }
+    .eco-btn:hover {
+      border-color: var(--accent);
+      color: var(--accent-ink);
+      background: var(--accent-soft);
+    }
+
+    /* Example implementation modal (native dialog) */
+    dialog.ex-modal {
+      width: min(780px, calc(100vw - 32px));
+      max-height: calc(100vh - 48px);
+      padding: 0;
+      border: 1px solid var(--line-strong);
+      border-radius: 18px;
+      background: var(--surface-elev);
+      color: var(--ink);
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.24);
+      overflow: hidden;
+    }
+    dialog.ex-modal::backdrop {
+      background: rgba(11, 12, 16, 0.56);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+    }
+    .ex-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 20px 24px 16px;
+      border-bottom: 1px solid var(--line);
+    }
+    .ex-kicker {
+      font-family: var(--mono);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--accent-ink);
+      margin-bottom: 4px;
+    }
+    .ex-head h3 {
+      margin: 0;
+      font-family: var(--display);
+      font-size: 19px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+    }
+    .ex-close {
+      appearance: none;
+      width: 32px;
+      height: 32px;
+      border-radius: 999px;
+      border: 1px solid var(--line-strong);
+      background: var(--surface);
+      color: var(--ink-2);
+      font-size: 18px;
+      line-height: 1;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      flex: none;
+      transition: color 140ms var(--ease), border-color 140ms var(--ease);
+    }
+    .ex-close:hover { color: var(--ink); border-color: var(--ink-3); }
+    .ex-body {
+      padding: 18px 24px 24px;
+      overflow-y: auto;
+      max-height: calc(100vh - 150px);
+    }
+    .ex-desc {
+      margin: 0 0 14px;
+      font-size: 14px;
+      color: var(--ink-2);
+      line-height: 1.6;
+    }
+    @media (max-width: 640px) {
+      .ex-head { padding: 16px 18px 14px; }
+      .ex-body { padding: 14px 18px 18px; }
     }
 
     /* Segmented tabs */
@@ -2028,34 +2134,73 @@ docker run --rm -v /path/to/pdfs:/data pdf4rag \
           <div class="eco-card">
             <div class="eco-head"><h3>MCP Server</h3><span class="eco-tag">pdf4rag[mcp]</span></div>
             <p>Stdio server for Claude Desktop, Cursor, Windsurf, and Claude Code exposing <code>inspect_pdf</code>, <code>parse_pdf</code>, <code>chunk_pdf</code>, <code>highlight_chunk</code>, and <code>extract_tables</code>.</p>
-            <div class="eco-cmd">uvx --from "pdf4rag[mcp]" pdf4rag-mcp</div>
+            <div class="eco-foot">
+              <span class="eco-cmd">uvx --from "pdf4rag[mcp]" pdf4rag-mcp</span>
+              <button class="eco-btn" type="button" data-example="mcp">View example →</button>
+            </div>
           </div>
           <div class="eco-card">
             <div class="eco-head"><h3>LangChain &amp; LangGraph</h3><span class="eco-tag">pdf4rag[langgraph]</span></div>
             <p><code>Pdf4RagLoader</code> alongside ToolNode-ready <code>get_pdf4rag_tools()</code>, <code>make_pdf_ingest_node()</code>, and <code>make_citation_highlight_node()</code>.</p>
-            <div class="eco-cmd">pip install "pdf4rag[langchain]" · "pdf4rag[langgraph]"</div>
+            <div class="eco-foot">
+              <span class="eco-cmd">pdf4rag[langchain] · [langgraph]</span>
+              <button class="eco-btn" type="button" data-example="langgraph">View example →</button>
+            </div>
           </div>
           <div class="eco-card">
             <div class="eco-head"><h3>LlamaIndex &amp; Haystack</h3><span class="eco-tag">RAG readers</span></div>
             <p><code>Pdf4RagReader</code> and <code>Pdf4RagConverter</code> with configurable chunking, <code>page_sizes</code>, and line-accurate <code>highlights</code> metadata.</p>
-            <div class="eco-cmd">pip install "pdf4rag[llamaindex]" · "pdf4rag[haystack]"</div>
+            <div class="eco-foot">
+              <span class="eco-cmd">pdf4rag[llamaindex] · [haystack]</span>
+              <button class="eco-btn" type="button" data-example="llamaindex">View example →</button>
+            </div>
           </div>
           <div class="eco-card">
             <div class="eco-head"><h3>CrewAI &amp; PydanticAI</h3><span class="eco-tag">Agent tools</span></div>
             <p>Typed tool bundles (<code>get_crewai_tools</code>, <code>get_pydantic_ai_tools</code>) for multi-agent document analysis and visual citation generation.</p>
-            <div class="eco-cmd">pip install "pdf4rag[crewai]" · "pdf4rag[pydantic-ai]"</div>
+            <div class="eco-foot">
+              <span class="eco-cmd">pdf4rag[crewai] · [pydantic-ai]</span>
+              <button class="eco-btn" type="button" data-example="crewai">View example →</button>
+            </div>
           </div>
           <div class="eco-card">
             <div class="eco-head"><h3>OpenAI Agents &amp; Google ADK</h3><span class="eco-tag">Native SDKs</span></div>
             <p>Drop-in tool registrations via <code>get_openai_agent_tools()</code> and <code>get_adk_tools()</code> — deterministic local parsing without GPU hosts.</p>
-            <div class="eco-cmd">pip install "pdf4rag[openai-agents]" · "pdf4rag[adk]"</div>
+            <div class="eco-foot">
+              <span class="eco-cmd">pdf4rag[openai-agents] · [adk]</span>
+              <button class="eco-btn" type="button" data-example="openai-adk">View example →</button>
+            </div>
           </div>
           <div class="eco-card">
             <div class="eco-head"><h3>Chroma, Qdrant &amp; Pinecone</h3><span class="eco-tag">0 extra deps</span></div>
             <p>Built-in payload formatters (<code>to_chroma_records</code>, <code>to_qdrant_points</code>, <code>to_pinecone_records</code>) carrying highlights, heading paths, and parent/child IDs.</p>
-            <div class="eco-cmd">from pdf4rag.integrations.vectordb import ...</div>
+            <div class="eco-foot">
+              <span class="eco-cmd">pdf4rag.integrations.vectordb</span>
+              <button class="eco-btn" type="button" data-example="vectordb">View example →</button>
+            </div>
           </div>
         </div>
+
+        <!-- Example implementation modal -->
+        <dialog class="ex-modal" id="example-modal" aria-labelledby="ex-title">
+          <div class="ex-head">
+            <div>
+              <div class="ex-kicker" id="ex-kicker">Integration Example</div>
+              <h3 id="ex-title">Example implementation</h3>
+            </div>
+            <button class="ex-close" type="button" id="ex-close" aria-label="Close example">&times;</button>
+          </div>
+          <div class="ex-body">
+            <p class="ex-desc" id="ex-desc"></p>
+            <div class="code-win">
+              <div class="code-bar">
+                <span id="ex-bar">example.py</span>
+                <button class="copy-btn" type="button" data-copy="ex-code">Copy</button>
+              </div>
+              <pre><code id="ex-code"></code></pre>
+            </div>
+          </div>
+        </dialog>
       </div>
     </section>
 
@@ -2152,6 +2297,202 @@ docker run --rm -v /path/to/pdfs:/data pdf4rag \
           });
         });
       });
+
+      var EXAMPLES = {
+        mcp: {
+          kicker: 'Model Context Protocol · pdf4rag[mcp]',
+          title: 'MCP Server (Claude Desktop, Cursor, Windsurf & Claude Code)',
+          desc: 'Drop this configuration into your MCP client settings. Agents get five local, deterministic tools: inspect_pdf, parse_pdf, chunk_pdf (all 8 strategies), highlight_chunk (yellow PNGs), and extract_tables.',
+          bar: 'mcp_config.json + CLI',
+          code:
+'// 1. Add to claude_desktop_config.json / .cursor/mcp.json\n' +
+'{\n' +
+'  "mcpServers": {\n' +
+'    "pdf4rag": {\n' +
+'      "command": "uvx",\n' +
+'      "args": ["--from", "pdf4rag[mcp]", "pdf4rag-mcp"]\n' +
+'    }\n' +
+'  }\n' +
+'}\n\n' +
+'// 2. Or install locally and run over stdio:\n' +
+'//    pip install "pdf4rag[mcp]"\n' +
+'//    pdf4rag-mcp\n\n' +
+'// Example agent workflow:\n' +
+'//   inspect_pdf(path="10k_filing.pdf")               -> page count, outline, table count\n' +
+'//   extract_tables(path="10k_filing.pdf", start_page=12, end_page=14)\n' +
+'//   chunk_pdf(path="10k_filing.pdf", strategy="sentence", chunk_size=3, size_unit="sentences")\n' +
+'//   highlight_chunk(path="10k_filing.pdf", chunk_index=4, dpi=150, save_dir="out/citations")'
+        },
+        langgraph: {
+          kicker: 'LangChain & LangGraph · pdf4rag[langgraph]',
+          title: 'LangChain Loader & LangGraph StateGraph Nodes',
+          desc: 'Load atomic chunks with heading paths and yellow-highlight metadata in LangChain, or wire prebuilt ToolNode tools and ingestion/citation nodes directly into a LangGraph StateGraph.',
+          bar: 'langchain_langgraph_example.py',
+          code:
+'# pip install "pdf4rag[langchain]"  # or "pdf4rag[langgraph]"\n\n' +
+'# --- LangChain BaseLoader ---\n' +
+'from pdf4rag.integrations.langchain import Pdf4RagLoader\n\n' +
+'loader = Pdf4RagLoader(\n' +
+'    "paper.pdf",\n' +
+'    mode="chunks",\n' +
+'    chunk_strategy="parent_child",\n' +
+'    chunk_size=384,\n' +
+')\n' +
+'docs = loader.load()\n' +
+'print(docs[0].page_content)\n' +
+'print(docs[0].metadata["heading_path"], docs[0].metadata["highlights"])\n\n' +
+'# --- LangGraph ToolNode + StateGraph Nodes ---\n' +
+'from langgraph.prebuilt import ToolNode\n' +
+'from pdf4rag.integrations.langgraph import (\n' +
+'    get_pdf4rag_tools,\n' +
+'    make_pdf_ingest_node,\n' +
+'    make_citation_highlight_node,\n' +
+')\n\n' +
+'tool_node = ToolNode(get_pdf4rag_tools())\n' +
+'ingest_node = make_pdf_ingest_node(chunk_strategy="sentence", chunk_size=3, size_unit="sentences")\n' +
+'cite_node = make_citation_highlight_node(dpi=150)'
+        },
+        llamaindex: {
+          kicker: 'LlamaIndex & Haystack 2.x · RAG Readers',
+          title: 'LlamaIndex BaseReader & Haystack @component Converter',
+          desc: 'Drop pdf4rag directly into LlamaIndex VectorStoreIndex pipelines or Haystack 2.x Pipelines with full chunking strategy control, page_sizes, and line-accurate highlights.',
+          bar: 'llamaindex_haystack_example.py',
+          code:
+'# --- LlamaIndex: pip install "pdf4rag[llamaindex]" ---\n' +
+'from pdf4rag.integrations.llamaindex import Pdf4RagReader\n\n' +
+'reader = Pdf4RagReader(\n' +
+'    mode="chunks",\n' +
+'    chunk_strategy="structure",\n' +
+'    max_tokens=384,\n' +
+')\n' +
+'docs = reader.load_data("paper.pdf", extra_info={"tenant": "research"})\n' +
+'print(len(docs), docs[0].metadata["heading_path"], docs[0].metadata["highlights"])\n\n' +
+'# --- Haystack 2.x: pip install "pdf4rag[haystack]" ---\n' +
+'from pdf4rag.integrations.haystack import Pdf4RagConverter\n\n' +
+'converter = Pdf4RagConverter(\n' +
+'    mode="chunks",\n' +
+'    chunk_strategy="layout",\n' +
+'    chunk_size=384,\n' +
+')\n' +
+'out = converter.run(sources=["paper.pdf"])\n' +
+'haystack_docs = out["documents"]\n' +
+'print(haystack_docs[0].content[:200], haystack_docs[0].meta["page_sizes"])'
+        },
+        crewai: {
+          kicker: 'CrewAI & PydanticAI · Agent Toolsets',
+          title: 'CrewAI BaseTool & PydanticAI Typed Tool Bundles',
+          desc: 'Give multi-agent crews and strongly typed PydanticAI agents local PDF inspection, Markdown extraction, 8-strategy chunking, table extraction, and yellow-highlight citation rendering.',
+          bar: 'crewai_pydantic_ai_example.py',
+          code:
+'# --- CrewAI: pip install "pdf4rag[crewai]" ---\n' +
+'from crewai import Agent, Task, Crew\n' +
+'from pdf4rag.integrations.crewai import get_crewai_tools\n\n' +
+'analyst = Agent(\n' +
+'    role="Financial PDF Analyst",\n' +
+'    goal="Extract verified tables and cite exact PDF pages",\n' +
+'    backstory="Deterministic document specialist",\n' +
+'    tools=get_crewai_tools(),  # inspect, parse, chunk, highlight, tables\n' +
+')\n\n' +
+'# --- PydanticAI: pip install "pdf4rag[pydantic-ai]" ---\n' +
+'from pydantic_ai import Agent\n' +
+'from pdf4rag.integrations.pydantic_ai import get_pydantic_ai_tools\n\n' +
+'agent = Agent(\n' +
+'    "openai:gpt-4o-mini",\n' +
+'    tools=get_pydantic_ai_tools(),\n' +
+'    system_prompt="Inspect PDFs first, extract tables cleanly, and highlight cited chunks.",\n' +
+')\n' +
+'result = agent.run_sync("Summarize the revenue table in quarterly_report.pdf")'
+        },
+        'openai-adk': {
+          kicker: 'OpenAI Agents SDK & Google ADK · Native Toolsets',
+          title: 'OpenAI Agents SDK & Google ADK Integration',
+          desc: 'Register pdf4rag tools directly with OpenAI Agents (@function_tool) or Google Agent Development Kit (FunctionTool) — zero GPU infrastructure required.',
+          bar: 'openai_agents_adk_example.py',
+          code:
+'# --- OpenAI Agents SDK: pip install "pdf4rag[openai-agents]" ---\n' +
+'from agents import Agent, Runner\n' +
+'from pdf4rag.integrations.openai_agents import get_openai_agent_tools\n\n' +
+'pdf_agent = Agent(\n' +
+'    name="PDF Analyst",\n' +
+'    instructions="Use pdf4rag tools to inspect, extract tables, and highlight cited chunks.",\n' +
+'    tools=get_openai_agent_tools(),\n' +
+')\n' +
+'res = Runner.run_sync(pdf_agent, "Extract all tables from paper.pdf")\n\n' +
+'# --- Google ADK: pip install "pdf4rag[adk]" ---\n' +
+'from google.adk.agents import Agent\n' +
+'from pdf4rag.integrations.adk import get_adk_tools\n\n' +
+'adk_agent = Agent(\n' +
+'    name="pdf_analyst",\n' +
+'    model="gemini-2.5-flash",\n' +
+'    instruction="Parse local PDFs deterministically and produce verifiable citations.",\n' +
+'    tools=get_adk_tools(),\n' +
+')'
+        },
+        vectordb: {
+          kicker: 'Zero-Dependency Formatters · Included by Default',
+          title: 'Chroma, Qdrant & Pinecone Upsert Payloads',
+          desc: 'Convert result.chunks(...) directly into upsert-ready records with highlights, page_sizes, heading_path, and parent_id/child_ids metadata preserved for visual citation lookup.',
+          bar: 'vectordb_example.py',
+          code:
+'import pdf4rag\n' +
+'from pdf4rag.integrations.vectordb import (\n' +
+'    to_chroma_records,\n' +
+'    to_qdrant_points,\n' +
+'    to_pinecone_records,\n' +
+')\n\n' +
+'res = pdf4rag.parse("paper.pdf", workers=4, write_files=False)\n' +
+'chunks = res.chunks(strategy="parent_child", parent_size=1024, child_size=256)\n\n' +
+'# 1. Chroma (flattened highlights_json + page_sizes_json)\n' +
+'chroma_batch = to_chroma_records(chunks, source="paper.pdf", page_sizes=res.page_sizes)\n' +
+'# collection.upsert(**chroma_batch)\n\n' +
+'# 2. Qdrant (deterministic UUIDv5 IDs + native JSON highlights payload)\n' +
+'qdrant_points = to_qdrant_points(\n' +
+'    chunks, vectors=embeddings, source="paper.pdf", page_sizes=res.page_sizes\n' +
+')\n' +
+'# qdrant_client.upsert(collection_name="docs", points=qdrant_points)\n\n' +
+'# 3. Pinecone (upsert records with full metadata)\n' +
+'pinecone_records = to_pinecone_records(\n' +
+'    chunks, vectors=embeddings, source="paper.pdf", page_sizes=res.page_sizes\n' +
+')\n' +
+'# index.upsert(vectors=pinecone_records)'
+        }
+      };
+
+      var modal = document.getElementById('example-modal');
+      var exKicker = document.getElementById('ex-kicker');
+      var exTitle = document.getElementById('ex-title');
+      var exDesc = document.getElementById('ex-desc');
+      var exBar = document.getElementById('ex-bar');
+      var exCode = document.getElementById('ex-code');
+      var exClose = document.getElementById('ex-close');
+
+      if (modal && exCode) {
+        document.querySelectorAll('.eco-btn[data-example]').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            var ex = EXAMPLES[btn.getAttribute('data-example')];
+            if (!ex) return;
+            exKicker.textContent = ex.kicker;
+            exTitle.textContent = ex.title;
+            exDesc.textContent = ex.desc;
+            exBar.textContent = ex.bar;
+            exCode.textContent = ex.code;
+            if (typeof modal.showModal === 'function') modal.showModal();
+            else modal.setAttribute('open', '');
+          });
+        });
+
+        exClose.addEventListener('click', function () {
+          if (typeof modal.close === 'function') modal.close();
+          else modal.removeAttribute('open');
+        });
+
+        modal.addEventListener('click', function (e) {
+          if (e.target === modal) {
+            if (typeof modal.close === 'function') modal.close();
+            else modal.removeAttribute('open');
+          }
+        });
+      }
     })();
   </script>
 </body>
