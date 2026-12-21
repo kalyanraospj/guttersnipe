@@ -29,10 +29,10 @@
 
 <table>
   <tr>
-    <td align="center"><strong>0.431 s</strong><br /><sub>10,000-page PDF (<code>-w 4</code>)</sub></td>
-    <td align="center"><strong>54.6 p/s</strong><br /><sub>200 real-world PDFs (<code>--plain</code>)</sub></td>
+    <td align="center"><strong>0.433 s / 1.255 s</strong><br /><sub>10k-page PDF (Rust <code>-w 4</code> / <code>-w 1</code>)</sub></td>
+    <td align="center"><strong>177.4 / 177.2 p/s</strong><br /><sub>200 real PDFs (PyO3 <code>w=4</code> / <code>w=1</code>)</sub></td>
     <td align="center"><strong>93.0% / 86.7%</strong><br /><sub>Tier B Table TEDS / Heading MHS</sub></td>
-    <td align="center"><strong>44.8 MB</strong><br /><sub>Peak RSS on 200 real PDFs</sub></td>
+    <td align="center"><strong>45.6 MB / 59.6 MB</strong><br /><sub>Peak RSS (Rust <code>--plain</code> / PyO3)</sub></td>
     <td align="center"><strong>100%</strong><br /><sub>Byte-deterministic (<code>--no-llm</code>)</sub></td>
   </tr>
 </table>
@@ -178,62 +178,103 @@ from pdf4rag.integrations.vectordb import to_chroma_records, to_qdrant_points, t
 
 ## Benchmarks
 
-Every number below is produced by [`benchmark/runner.py`](benchmark/runner.py) in isolated subprocesses with `--no-llm` on **13 engine configurations**.
+Every number below is produced by [`benchmark/runner.py`](benchmark/runner.py) in isolated subprocesses with `--no-llm`. To keep comparisons strictly apples-to-apples, **Python (`pip`) packages are compared only against `pdf4rag` Python (PyO3)** and **native Rust crates are compared only against `pdf4rag` Rust (CLI)** — showing both **1-worker (`w=1` / `-w 1`)** single-core parity and **4-worker (`w=4` / `-w 4`)** scaling.
 
-> **Environment:** `darwin` (Apple Silicon ARM64, 10 CPUs), Python `3.12.13`, 2 measured runs + 1 warmup per document (2 measured runs + 1 warmup on `11_stress_10000pages` for `pdf4rag`, 1 run / 300 s timeout for competitors). Pinned competitors (`benchmark/requirements-bench.txt`): `pdf-inspector==1.27.2`, `pymupdf4llm==2.3`, `pymupdf==2.3`, `pdfplumber==0.11.10`, `pdfminer.six==20260107`, `pypdf==7.4.1`, `pdftext==0.7.1`, `pypdfium2==5.15.2`.
+> **Environment:** `darwin` (Apple Silicon ARM64, 10 CPUs), Python `3.12.13`, 2 measured runs + 1 warmup per document (1 measured run on `11_stress_10000pages` for competitors, 300 s Python / 120 s Rust timeout).
+> - **Pinned Python competitors (`benchmark/requirements-bench.txt`):** `pdf-inspector==1.27.2`, `pymupdf4llm==2.3`, `pymupdf==2.3`, `pdfplumber==0.11.10`, `pdfminer.six==20260107`, `pypdf==7.4.1`, `pdftext==0.7.1`, `pypdfium2==5.15.2`.
+> - **Pinned Rust competitors (`benchmark/rust_competitors/Cargo.toml`):** `pdf_oxide==0.3.78`, `pdf-inspector==1.27.2`, `pdf-extract==0.12.1`, `lopdf==0.48.0`.
 
-### 1. Real-World Public Corpus — Tier B: `opendataloader-bench` (200 PDFs)
+---
 
-200 real-world PDFs including **42 table-bearing PDFs (54 HTML tables)** and **108 heading-bearing PDFs (197 headings)**, scored uniformly by `benchmark/scoring.py` against `ground-truth/markdown/` (both GFM pipe and HTML `<table>` outputs parsed symmetrically). `pdf4rag` leads every single quality, speed, and memory dimension among Markdown engines.
+### 1. Python Benchmarks (`pip`) — `pdf4rag` (PyO3 `w=1` & `w=4`) vs. Python Packages
 
-| Engine | Wall p/s | In-Proc p/s | Peak RSS | Text Sim | NID | WER ↓ | Table TEDS | Heading MHS | Determ. |
+#### 1a. Real-World Public Corpus — Tier B: `opendataloader-bench` (200 PDFs)
+
+200 real-world PDFs (**42 table PDFs / 54 HTML tables**, **108 heading PDFs / 197 headings**). Even on a **single core (`w=1`)**, `pdf4rag` PyO3 is **77× faster in-process** than `PyMuPDF4LLM` (`177.2` vs `2.3 p/s`) and **1.9× faster** than `pdf-inspector` (`94.2 p/s`) while leading every quality metric.
+
+| Python Engine | Wall p/s | In-Proc p/s | Peak RSS | Text Sim | NID | WER ↓ | Table TEDS | Heading MHS | Determ. |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| **`pdf4rag` (CLI, `-w 4 --plain`)** | **54.6** | 54.6 | **44.8 MB** | **94.6%** | **92.6%** | **11.4%** | **93.0%** | **86.7%** | **100%** |
-| **`pdf4rag` (CLI, `-w 4`)** | 36.7 | 36.7 | 209.4 MB | **94.6%** | **92.6%** | **11.4%** | **93.0%** | **86.7%** | **100%** |
-| **`pdf4rag` (PyO3, `w=4`)** | 24.5 | 177.4 | 59.7 MB | **94.6%** | **92.6%** | **11.4%** | **93.0%** | **86.7%** | **100%** |
-| `pdf-inspector` (Rust/PyO3) | 12.7 | 94.2 | 171.3 MB | 92.7% | 90.4% | 14.9% | 77.8% | 70.7% | **100%** |
+| **`pdf4rag` (PyO3, `w=4`)** | **24.5** | **177.4** | 59.7 MB | **94.6%** | **92.6%** | **11.4%** | **93.0%** | **86.7%** | **100%** |
+| **`pdf4rag` (PyO3, `w=1`)** | **24.5** | 177.2 | 59.6 MB | **94.6%** | **92.6%** | **11.4%** | **93.0%** | **86.7%** | **100%** |
+| `pdf-inspector` (PyO3) | 12.7 | 94.2 | 171.3 MB | 92.7% | 90.4% | 14.9% | 77.8% | 70.7% | **100%** |
 | `PyMuPDF4LLM` | 1.5 | 2.3 | 409.3 MB | 93.6% | 91.5% | 13.7% | 76.8% | 84.5% | 40% |
-| `pypdfium2` (raw) | 14.9 | **196.8** | 53.1 MB | 90.6% | 88.4% | 20.8% | N/A | N/A | 100% |
-| `pypdf` | 9.1 | 66.2 | 120.5 MB | 90.4% | 88.1% | 22.0% | N/A | N/A | 100% |
-| `PyMuPDF` (raw) | 8.8 | 92.7 | 56.8 MB | 91.4% | 89.4% | 17.0% | N/A | N/A | 100% |
-| `pdfminer.six` | 8.1 | 28.8 | 44.9 MB | 90.6% | 87.9% | 22.2% | N/A | N/A | 100% |
-| `pdfplumber` | 6.6 | 19.4 | 229.0 MB | 87.7% | 81.6% | 26.8% | 42.5% | N/A | 100% |
-| `pdftext` (PDFium) | 5.3 | 94.5 | 78.8 MB | 90.6% | 88.2% | 21.2% | N/A | N/A | 100% |
+| `pdfplumber` | 6.6 | 19.4 | 229.0 MB | 87.7% | 81.6% | 26.8% | 42.5% | N/A | **100%** |
+| `pypdfium2` (raw) | 14.9 | **196.8** | 53.1 MB | 90.6% | 88.4% | 20.8% | N/A | N/A | **100%** |
+| `pypdf` (raw) | 9.1 | 66.2 | 120.5 MB | 90.4% | 88.1% | 22.0% | N/A | N/A | **100%** |
+| `PyMuPDF` (raw) | 8.8 | 92.7 | 56.8 MB | 91.4% | 89.4% | 17.0% | N/A | N/A | **100%** |
+| `pdfminer.six` (raw) | 8.1 | 28.8 | **44.9 MB** | 90.6% | 87.9% | 22.2% | N/A | N/A | **100%** |
+| `pdftext` (raw PDFium) | 5.3 | 94.5 | 78.8 MB | 90.6% | 88.2% | 21.2% | N/A | N/A | **100%** |
 
-> **Table & heading breakdown:** On Tier B's 42 table PDFs, `pdf4rag` achieves **93.0% Table TEDS**, **86.8% Cell F1** (vs. `PyMuPDF4LLM` `46.1%`), and **95.2% Table Recall** (`40/42` tables — the only 2 missed tables are embedded raster images). Document-wide heading-tier normalization lifts **Heading MHS to 86.7%** while preserving multi-tier heading hierarchy (`#`–`######`).
+> **Table & heading breakdown:** On Tier B's 42 table PDFs, `pdf4rag` achieves **93.0% Table TEDS**, **86.8% Cell F1** (vs. `PyMuPDF4LLM` `46.1%`), and **95.2% Table Recall** (`40/42` tables — the only 2 missed tables are embedded raster images).
 
-### 2. Large-Scale Throughput — 10,000-Page Stress PDF (`11_stress_10000pages`)
+#### 1b. Large-Scale Throughput — 10,000-Page Stress PDF (`11_stress_10000pages`, Python)
 
-10,000 headings and 3,333 tables in a single PDF. `pdf4rag -w 4` finishes in **0.431 s** — **8.1× faster** than `pdf-inspector` (3.503 s) and **85.9× faster** with **32.0× lower peak RSS** than `pdfplumber` (37.014 s, 5.4 GB), while `PyMuPDF4LLM` times out past 300 s.
+10,000 headings and 3,333 tables in a single PDF. Single-core `pdf4rag` PyO3 (`w=1`) finishes in **1.309 s** (**2.7× faster** than `pdf-inspector`, **28.3× faster** than `pdfplumber` with **46.6× less RAM**); with `w=4` it finishes in **0.472 s** (**21,191 p/s**), while `PyMuPDF4LLM` times out past 300 s.
 
-| Engine | Wall (s) | Pages/s | Peak RSS (MB) | Char Sim | Chunk Order | Table TEDS | Heading MHS | Status |
+| Python Engine | Wall (s) | Pages/s | Peak RSS (MB) | Char Sim | Chunk Order | Table TEDS | Heading MHS | Status |
 |---|---:|---:|---:|---:|---:|---:|---:|---|
-| **`pdf4rag` (CLI, `-w 4`)** | **0.431** | **23,182.5** | 168.3 | **100.0%** | **100.0%** | **100.0%** | 75.0%\* | OK |
-| **`pdf4rag` (CLI, `-w 4 --plain`)** | 0.443 | 22,596.7 | 167.9 | **100.0%** | **100.0%** | **100.0%** | 75.0%\* | OK |
-| **`pdf4rag` (PyO3, `w=4`)** | 0.472 | 21,191.4 | 212.3 | **100.0%** | **100.0%** | **100.0%** | 75.0%\* | OK |
-| **`pdf4rag` (CLI, `-w 1`)** | 1.264 | 7,913.3 | **62.9** | **100.0%** | **100.0%** | **100.0%** | 75.0%\* | OK |
-| `pypdfium2` (raw) | 0.639 | 15,640.1 | 72.4 | 99.6% | 100.0% | N/A | N/A | OK |
+| **`pdf4rag` (PyO3, `w=4`)** | **0.472** | **21,191.4** | 212.3 | **100.0%** | **100.0%** | **100.0%** | 75.0%\* | OK |
+| **`pdf4rag` (PyO3, `w=1`)** | 1.309 | 7,638.5 | 115.5 | **100.0%** | **100.0%** | **100.0%** | 75.0%\* | OK |
+| `pypdfium2` (raw) | 0.639 | 15,640.1 | **72.4** | 99.6% | 100.0% | N/A | N/A | OK |
 | `PyMuPDF` (raw) | 2.705 | 3,696.7 | 78.9 | 99.6% | 100.0% | N/A | N/A | OK |
-| `pdf-inspector` (Rust/PyO3) | 3.503 | 2,854.2 | 233.2 | 64.3% | 59.2% | 100.0% | 75.0% | OK |
+| `pdf-inspector` (PyO3) | 3.503 | 2,854.2 | 233.2 | 64.3% | 59.2% | 100.0% | 75.0% | OK |
 | `pypdf` (raw) | 4.267 | 2,343.6 | 116.1 | 99.6% | 100.0% | N/A | N/A | OK |
-| `pdftext` (PDFium) | 8.296 | 1,205.5 | 243.3 | 99.6% | 100.0% | N/A | N/A | OK |
-| `pdfminer.six` | 15.054 | 664.3 | 76.9 | 95.2% | 100.0% | N/A | N/A | OK |
+| `pdftext` (raw PDFium) | 8.296 | 1,205.5 | 243.3 | 99.6% | 100.0% | N/A | N/A | OK |
+| `pdfminer.six` (raw) | 15.054 | 664.3 | 76.9 | 95.2% | 100.0% | N/A | N/A | OK |
 | `pdfplumber` | 37.014 | 270.2 | 5,381.7 | 84.9% | 100.0% | 100.0% | N/A | OK |
 | `PyMuPDF4LLM` | >300.0 | 0.0 | 494.0 | — | — | — | — | TIMEOUT |
 
-<sub>\*All 10,000 chapter headings match 100% by text; document-wide relative heading normalization maps the document's single heading tier to `#` (H1) while the synthetic GT expects `##` (H2).</sub>
+---
+
+### 2. Rust Benchmarks (`cargo`) — `pdf4rag` (CLI `-w 1` & `-w 4`) vs. Native Rust Crates
+
+#### 2a. Real-World Public Corpus — Tier B: `opendataloader-bench` (200 PDFs, Native Rust)
+
+All engines compiled as native `--release` Rust binaries (`benchmark/rust_competitors/`). In `--plain` mode, `pdf4rag` matches `pdf-inspector` wall speed (`58.9–59.6` vs `59.2 p/s`) at **3.4× lower peak RSS** (`45.6` vs `155.3 MB`) while beating `pdf-inspector` by **+15.2 pp Table TEDS / +16.0 pp Heading MHS** and beating `pdf_oxide` by **+78.2 pp Table TEDS / +57.3 pp Heading MHS**.
+
+| Rust Engine | Wall p/s | Peak RSS | Text Sim | NID | WER ↓ | Table TEDS | Heading MHS | Determ. |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| **`pdf4rag` (CLI, `-w 4 --plain`)** | 59.6 | 45.7 MB | **94.6%** | **92.6%** | **11.4%** | **93.0%** | **86.7%** | **100%** |
+| **`pdf4rag` (CLI, `-w 1 --plain`)** | 58.9 | 45.6 MB | **94.6%** | **92.6%** | **11.4%** | **93.0%** | **86.7%** | **100%** |
+| **`pdf4rag` (CLI, `-w 4`)** | 38.2 | 210.6 MB | **94.6%** | **92.6%** | **11.4%** | **93.0%** | **86.7%** | **100%** |
+| **`pdf4rag` (CLI, `-w 1`)** | 38.1 | 210.6 MB | **94.6%** | **92.6%** | **11.4%** | **93.0%** | **86.7%** | **100%** |
+| `pdf-inspector` `1.27.2` (Markdown) | 59.2 | 155.3 MB | 92.7% | 90.4% | 14.9% | 77.8% | 70.7% | **100%** |
+| `pdf_oxide` `0.3.78` (Markdown) | 63.5 | **38.2 MB** | 90.2% | 87.9% | 20.2% | 14.8% | 29.4% | **100%** |
+| `pdf-extract` `0.12.1` (raw text) | 65.2 | 150.1 MB | 90.7% | 88.3% | 21.1% | N/A | N/A | **100%** |
+| `lopdf` `0.48.0` (raw text) | **65.3** | 154.4 MB | 89.6% | 74.8% | 36.1% | N/A | N/A | **100%** |
+
+#### 2b. Large-Scale Throughput — 10,000-Page Stress PDF (`11_stress_10000pages`, Native Rust)
+
+On a single core (`-w 1`), `pdf4rag` is **2.3× faster** than native `pdf-inspector` (`1.255 s` vs `2.858 s`) at **3.5× lower RSS** (`63.6` vs `222.9 MB`), **19.3× faster** than `pdf_oxide` (`24.228 s`), and faster than raw `pdf-extract` (`1.643 s`). With `-w 4`, `pdf4rag` drops to **0.433 s** (**23,074.8 p/s** — **6.6× faster** than `pdf-inspector` and **56.0× faster** than `pdf_oxide`).
+
+| Rust Engine | Wall (s) | Pages/s | Peak RSS (MB) | Char Sim | Chunk Order | Table TEDS | Heading MHS | Status |
+|---|---:|---:|---:|---:|---:|---:|---:|---|
+| **`pdf4rag` (CLI, `-w 4`)** | **0.433** | **23,074.8** | 170.7 | **100.0%** | **100.0%** | **100.0%** | 75.0%\* | OK |
+| **`pdf4rag` (CLI, `-w 4 --plain`)** | 0.434 | 23,027.1 | 169.5 | **100.0%** | **100.0%** | **100.0%** | 75.0%\* | OK |
+| **`pdf4rag` (CLI, `-w 1 --plain`)** | 1.247 | 8,018.0 | **63.3** | **100.0%** | **100.0%** | **100.0%** | 75.0%\* | OK |
+| **`pdf4rag` (CLI, `-w 1`)** | 1.255 | 7,969.9 | 63.6 | **100.0%** | **100.0%** | **100.0%** | 75.0%\* | OK |
+| `pdf-inspector` `1.27.2` (Markdown) | 2.858 | 3,498.3 | 222.9 | 64.3% | 59.2% | **100.0%** | 75.0% | OK |
+| `pdf_oxide` `0.3.78` (Markdown) | 24.228 | 412.8 | 115.9 | **100.0%** | **100.0%** | **100.0%** | **100.0%** | OK |
+| `pdf-extract` `0.12.1` (raw text) | 1.643 | 6,088.2 | 71.4 | 99.6% | **100.0%** | N/A | N/A | OK |
+| `lopdf` `0.48.0` (raw text) | 0.171 | 58,573.9 | 88.3 | 99.6% | **100.0%** | N/A | N/A | OK |
+
+<sub>\*All 10,000 chapter headings match 100% by text; document-wide relative heading normalization maps the document's single heading tier to `#` (H1) while the synthetic GT expects `##` (H2). Note: `lopdf` dumps raw unformatted content-stream text with no layout, heading, or table recovery (`36.1%` WER on real-world PDFs).</sub>
+
+---
 
 ### 3. Structural & Multi-Domain Accuracy (Tier A & Domains)
 
-| Suite / Engine | Text Sim | 2-Col NID | 3-Col NID | Ruled TEDS | Borderless | MHS | List F1 | Bold Run-In | 0°–315° | Determ. |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| **Tier A** · `pdf4rag` (`-w 4` / PyO3) | **99.1%** | **100.0%** | **92.2%** | **100.0%** | **100.0%** | **83.8%** | **100.0%** | **100.0%** | **100.0%** | **100%** |
-| **Tier A** · `pdf-inspector` | 70.3% | 64.0% | 45.5% | 80.5% | **100.0%** | 55.5% | 60.0% | **100.0%** | 84.2% | **100%** |
-| **Tier A** · `PyMuPDF4LLM` | 85.3% | **100.0%** | **92.2%** | 89.2% | 94.7% | 67.1% | **100.0%** | **100.0%** | 65.0% | 75% |
-| **Tier A** · `pdfplumber` | 84.5% | 73.3% | 45.5% | **100.0%** | 0.0% | N/A | N/A | N/A | 49.1% | **100%** |
-| **Domains** · `pdf4rag` (`-w 4` / `--plain` / PyO3) | **100.0%** | — | — | **100.0%** | — | **100.0%** | **100.0%** | — | — | **100%** |
-| **Domains** · `pdf-inspector` | 89.5% | — | — | 83.8% | — | 76.7% | 91.1% | — | — | **100%** |
-| **Domains** · `PyMuPDF4LLM` | 98.8% | — | — | 94.8% | — | **100.0%** | **100.0%** | — | — | 88% |
+| Suite / Engine | Lang | Text Sim | 2-Col NID | 3-Col NID | Ruled TEDS | Borderless | MHS | List F1 | Bold Run-In | 0°–315° | Determ. |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| **Tier A** · `pdf4rag` (`w=1` / `w=4`) | Rust / Py | **99.1%** | **100.0%** | **92.2%** | **100.0%** | **100.0%** | **83.8%** | **100.0%** | **100.0%** | **100.0%** | **100%** |
+| **Tier A** · `PyMuPDF4LLM` | Python | 85.3% | **100.0%** | **92.2%** | 89.2% | 94.7% | 67.1% | **100.0%** | **100.0%** | 65.0% | 75% |
+| **Tier A** · `pdfplumber` | Python | 84.5% | 73.3% | 45.5% | **100.0%** | 0.0% | N/A | N/A | N/A | 49.1% | **100%** |
+| **Tier A** · `pdf-inspector` | Rust / Py | 70.3% | 64.0% | 45.5% | 80.5% | **100.0%** | 55.5% | 60.0% | **100.0%** | 84.2% | **100%** |
+| **Tier A** · `pdf_oxide` | Rust | 87.1% | 98.8% | **92.2%** | 0.0% | 0.0% | 68.2% | 80.0% | **100.0%** | 87.6% | **100%** |
+| **Domains** · `pdf4rag` (`w=1` / `w=4`) | Rust / Py | **100.0%** | — | — | **100.0%** | — | **100.0%** | **100.0%** | — | — | **100%** |
+| **Domains** · `PyMuPDF4LLM` | Python | 98.8% | — | — | 94.8% | — | **100.0%** | **100.0%** | — | — | 88% |
+| **Domains** · `pdf-inspector` | Rust / Py | 89.5% | — | — | 83.8% | — | 76.7% | 91.1% | — | — | **100%** |
+| **Domains** · `pdf_oxide` | Rust | 86.7% | — | — | 37.2% | — | 74.6% | 97.7% | — | — | **100%** |
 
 *(Tier A CLI also scores **100.0% Hyphen/Spacing Acc** and **100.0% Fig Acc**; Domains score **100.0% across all 8 financial, medical, research, and retail PDFs** on every metric including NID, Chunk Order, TEDS, Cell F1, Heading MHS, List F1, and Hyphen Acc.)*
 

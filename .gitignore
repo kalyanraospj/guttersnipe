@@ -21,6 +21,7 @@
 
 # ---- Rust ------------------------------------------------------------------
 /target
+/benchmark/rust_competitors/target
 
 # ---- Python / maturin build artifacts --------------------------------------
 /dist/

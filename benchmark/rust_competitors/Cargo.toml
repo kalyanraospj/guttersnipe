@@ -1,0 +1,15 @@
+[package]
+name = "rust-pdf-bench-competitors"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+pdf_oxide = "=0.3.78"
+pdf-inspector = "=1.27.2"
+pdf-extract = "=0.12.1"
+lopdf = "=0.48.0"
+
+[profile.release]
+opt-level = 3
+lto = "thin"

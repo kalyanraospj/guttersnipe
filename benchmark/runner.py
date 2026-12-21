@@ -21,6 +21,13 @@ import psutil
 BENCH_DIR = Path(__file__).resolve().parent
 ROOT_DIR = BENCH_DIR.parent
 CLI_BIN = ROOT_DIR / "target" / "release" / "pdf4rag"
+RUST_COMP_DIR = BENCH_DIR / "rust_competitors" / "target" / "release"
+RUST_COMP_BINS = {
+    "rust_pdf_oxide": RUST_COMP_DIR / "bench_pdf_oxide",
+    "rust_pdf_inspector": RUST_COMP_DIR / "bench_pdf_inspector",
+    "rust_pdf_extract": RUST_COMP_DIR / "bench_pdf_extract",
+    "rust_lopdf": RUST_COMP_DIR / "bench_lopdf",
+}
 ADAPTERS_SCRIPT = BENCH_DIR / "adapters.py"
 RESULTS_DIR = BENCH_DIR / "results"
 
@@ -169,6 +176,8 @@ def execute_single(
                 cmd.extend(["-w", "4"])
             elif spec.name == "pdf4rag_plain":
                 cmd.extend(["-w", "4", "--plain"])
+            elif spec.name == "pdf4rag_plain_w1":
+                cmd.extend(["-w", "1", "--plain"])
             else:
                 raise ValueError(f"Unknown CLI engine: {spec.name}")
 
@@ -185,6 +194,20 @@ def execute_single(
                 "text": text,
                 "explicit_tables": None,
                 "images_extracted": images_extracted,
+            }
+
+        if spec.kind == "rust_cli":
+            bin_path = RUST_COMP_BINS[spec.name]
+            out_file = out_dir / f"{pdf_path.stem}.out"
+            cmd = [str(bin_path), str(pdf_path), str(out_file)]
+            proc_res = run_monitored_subprocess(cmd, timeout_secs=timeout_secs, env=env)
+            text = out_file.read_text(encoding="utf-8", errors="replace") if out_file.is_file() else ""
+            return {
+                **proc_res,
+                "parse_secs": proc_res["wall_secs"],
+                "text": text,
+                "explicit_tables": None,
+                "images_extracted": None,
             }
 
         result_json = tmp_path / "result.json"

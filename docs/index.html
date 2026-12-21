@@ -1423,20 +1423,20 @@
     <!-- Headline results strip -->
     <div class="metrics" aria-label="Headline benchmark results">
       <div class="metric">
-        <div class="metric-val">0.431<span> s</span></div>
-        <div class="metric-label">10,000-page stress PDF<br />23,182 pages/sec</div>
+        <div class="metric-val">0.433<span> s</span></div>
+        <div class="metric-label">10k-page PDF (Rust -w 4)<br />1.255 s single-core (-w 1)</div>
       </div>
       <div class="metric">
-        <div class="metric-val">54.6<span> p/s</span></div>
-        <div class="metric-label">200 real-world PDFs<br />CLI --plain (4 workers)</div>
+        <div class="metric-val">177.4<span> p/s</span></div>
+        <div class="metric-label">200 real PDFs (PyO3 in-proc)<br />59.6 p/s Rust CLI --plain</div>
       </div>
       <div class="metric">
         <div class="metric-val">93.0<span>%</span></div>
         <div class="metric-label">Tier B Table TEDS<br />86.7% Heading MHS</div>
       </div>
       <div class="metric">
-        <div class="metric-val">44.8<span> MB</span></div>
-        <div class="metric-label">Peak RSS across<br />200 real-world PDFs</div>
+        <div class="metric-val">45.6<span> MB</span></div>
+        <div class="metric-label">Peak RSS (Rust --plain)<br />59.6 MB Python PyO3</div>
       </div>
       <div class="metric">
         <div class="metric-val">100<span>%</span></div>
@@ -1527,64 +1527,65 @@
     <section class="article-sec" id="benchmarks">
       <div class="prose">
         <div class="sec-kicker">Evaluation · v0.5.1</div>
-        <h2>Leading speed, memory, and structural fidelity across 13 engines</h2>
+        <h2>Apples-to-apples benchmarks: Python vs. Python, Rust vs. Rust</h2>
         <p>
-          To evaluate <code>pdf4rag</code> transparently, we benchmarked 13 engine configurations in isolated subprocesses with <code>--no-llm</code> across three suites: 200 real-world public PDFs from <code>opendataloader-bench</code> (Tier B), a 10,000-page stress document with 3,333 tables, and controlled structural and domain suites spanning financial, medical, research, and retail documents.
+          To keep comparisons strictly fair, we separate language runtimes: <strong>Python (<code>pip</code>) packages are compared only against <code>pdf4rag</code> Python (PyO3)</strong>, and <strong>native Rust crates are compared only against <code>pdf4rag</code> Rust (CLI)</strong>. Every suite reports both <strong>1-worker (<code>w=1</code> / <code>-w 1</code>)</strong> single-core parity and <strong>4-worker (<code>w=4</code> / <code>-w 4</code>)</strong> scaling in isolated subprocesses with <code>--no-llm</code>.
         </p>
         <p>
-          On real-world PDFs, <code>pdf4rag</code> leads every Markdown engine across throughput, memory footprint, text similarity, reading order (NID), word error rate (WER), table accuracy (<strong>93.0% TEDS</strong>, <strong>86.8% Cell F1</strong> vs. 46.1% for PyMuPDF4LLM), and heading hierarchy (<strong>86.7% MHS</strong>) — while remaining <strong>100% byte-deterministic</strong>.
+          Across 200 real-world PDFs (<code>opendataloader-bench</code>), <code>pdf4rag</code> leads every Markdown engine in both ecosystems on text fidelity (<strong>94.6%</strong>), reading order (<strong>92.6% NID</strong>), word error rate (<strong>11.4% WER</strong>), table accuracy (<strong>93.0% TEDS</strong>, <strong>86.8% Cell F1</strong>), and heading hierarchy (<strong>86.7% MHS</strong>) — with <strong>100% byte-determinism</strong>.
         </p>
       </div>
 
       <div class="breakout">
         <!-- Suite switcher -->
         <div class="tabs js-only" role="tablist" aria-label="Benchmark suite">
-          <button class="tab-btn" role="tab" aria-selected="true" aria-controls="bench-tier-b" id="btab-b" data-group="bench">Tier B · 200 real PDFs</button>
-          <button class="tab-btn" role="tab" aria-selected="false" aria-controls="bench-10k" id="btab-10k" data-group="bench">10,000-page stress</button>
+          <button class="tab-btn" role="tab" aria-selected="true" aria-controls="bench-py-b" id="btab-py-b" data-group="bench">Python · 200 real PDFs</button>
+          <button class="tab-btn" role="tab" aria-selected="false" aria-controls="bench-py-10k" id="btab-py-10k" data-group="bench">Python · 10k stress</button>
+          <button class="tab-btn" role="tab" aria-selected="false" aria-controls="bench-rs-b" id="btab-rs-b" data-group="bench">Rust · 200 real PDFs</button>
+          <button class="tab-btn" role="tab" aria-selected="false" aria-controls="bench-rs-10k" id="btab-rs-10k" data-group="bench">Rust · 10k stress</button>
           <button class="tab-btn" role="tab" aria-selected="false" aria-controls="bench-tier-a" id="btab-a" data-group="bench">Tier A &amp; domains</button>
         </div>
 
-        <!-- Panel 1: Tier B -->
-        <div id="bench-tier-b" role="tabpanel" aria-labelledby="btab-b" data-group="bench">
+        <!-- Panel 1: Python · Tier B -->
+        <div id="bench-py-b" role="tabpanel" aria-labelledby="btab-py-b" data-group="bench">
           <div class="bench-visuals">
-            <div class="chart-card" aria-label="Tier B wall throughput comparison">
+            <div class="chart-card" aria-label="Python Tier B wall throughput comparison">
               <div class="chart-head">
-                <strong>Wall throughput (200 real PDFs)</strong>
+                <strong>Python packages · Wall throughput (200 real PDFs)</strong>
                 <span>pages/sec · higher is faster</span>
               </div>
               <div class="bars-wrap">
-                <div class="bar-row hdr"><span>Engine</span><span></span><span style="text-align:right">Wall p/s</span><span style="text-align:right">Peak RSS</span></div>
-                <div class="bar-row lead"><span class="bar-name">pdf4rag CLI (-w 4 --plain)</span><div class="bar-track is-grid"><div class="bar-fill" style="width:100%"></div></div><span class="bar-val">54.6 p/s</span><span class="bar-rss">44.8 MB</span></div>
-                <div class="bar-row sub"><span class="bar-name">pdf4rag CLI (-w 4)</span><div class="bar-track is-grid"><div class="bar-fill" style="width:67.2%"></div></div><span class="bar-val">36.7 p/s</span><span class="bar-rss">209.4 MB</span></div>
-                <div class="bar-row sub"><span class="bar-name">pdf4rag PyO3 (w=4)</span><div class="bar-track is-grid"><div class="bar-fill" style="width:44.9%"></div></div><span class="bar-val">24.5 p/s</span><span class="bar-rss">59.7 MB</span></div>
-                <div class="bar-row"><span class="bar-name">pypdfium2 (raw)</span><div class="bar-track is-grid"><div class="bar-fill" style="width:27.3%"></div></div><span class="bar-val">14.9 p/s</span><span class="bar-rss">53.1 MB</span></div>
-                <div class="bar-row"><span class="bar-name">pdf-inspector (Rust/PyO3)</span><div class="bar-track is-grid"><div class="bar-fill" style="width:23.3%"></div></div><span class="bar-val">12.7 p/s</span><span class="bar-rss">171.3 MB</span></div>
-                <div class="bar-row"><span class="bar-name">pypdf</span><div class="bar-track is-grid"><div class="bar-fill" style="width:16.7%"></div></div><span class="bar-val">9.1 p/s</span><span class="bar-rss">120.5 MB</span></div>
-                <div class="bar-row"><span class="bar-name">PyMuPDF (raw)</span><div class="bar-track is-grid"><div class="bar-fill" style="width:16.1%"></div></div><span class="bar-val">8.8 p/s</span><span class="bar-rss">56.8 MB</span></div>
-                <div class="bar-row"><span class="bar-name">pdfminer.six</span><div class="bar-track is-grid"><div class="bar-fill" style="width:14.8%"></div></div><span class="bar-val">8.1 p/s</span><span class="bar-rss">44.9 MB</span></div>
-                <div class="bar-row"><span class="bar-name">pdfplumber</span><div class="bar-track is-grid"><div class="bar-fill" style="width:12.1%"></div></div><span class="bar-val">6.6 p/s</span><span class="bar-rss">229.0 MB</span></div>
-                <div class="bar-row"><span class="bar-name">pdftext (PDFium)</span><div class="bar-track is-grid"><div class="bar-fill" style="width:9.7%"></div></div><span class="bar-val">5.3 p/s</span><span class="bar-rss">78.8 MB</span></div>
-                <div class="bar-row"><span class="bar-name">PyMuPDF4LLM</span><div class="bar-track is-grid"><div class="bar-fill" style="width:2.7%"></div></div><span class="bar-val">1.5 p/s</span><span class="bar-rss">409.3 MB</span></div>
+                <div class="bar-row hdr"><span>Python Engine</span><span></span><span style="text-align:right">Wall p/s</span><span style="text-align:right">Peak RSS</span></div>
+                <div class="bar-row lead"><span class="bar-name">pdf4rag PyO3 (w=4)</span><div class="bar-track is-grid"><div class="bar-fill" style="width:100%"></div></div><span class="bar-val">24.5 p/s</span><span class="bar-rss">59.7 MB</span></div>
+                <div class="bar-row sub"><span class="bar-name">pdf4rag PyO3 (w=1)</span><div class="bar-track is-grid"><div class="bar-fill" style="width:100%"></div></div><span class="bar-val">24.5 p/s</span><span class="bar-rss">59.6 MB</span></div>
+                <div class="bar-row"><span class="bar-name">pypdfium2 (raw)</span><div class="bar-track is-grid"><div class="bar-fill" style="width:60.8%"></div></div><span class="bar-val">14.9 p/s</span><span class="bar-rss">53.1 MB</span></div>
+                <div class="bar-row"><span class="bar-name">pdf-inspector (PyO3)</span><div class="bar-track is-grid"><div class="bar-fill" style="width:51.8%"></div></div><span class="bar-val">12.7 p/s</span><span class="bar-rss">171.3 MB</span></div>
+                <div class="bar-row"><span class="bar-name">pypdf (raw)</span><div class="bar-track is-grid"><div class="bar-fill" style="width:37.1%"></div></div><span class="bar-val">9.1 p/s</span><span class="bar-rss">120.5 MB</span></div>
+                <div class="bar-row"><span class="bar-name">PyMuPDF (raw)</span><div class="bar-track is-grid"><div class="bar-fill" style="width:35.9%"></div></div><span class="bar-val">8.8 p/s</span><span class="bar-rss">56.8 MB</span></div>
+                <div class="bar-row"><span class="bar-name">pdfminer.six (raw)</span><div class="bar-track is-grid"><div class="bar-fill" style="width:33.1%"></div></div><span class="bar-val">8.1 p/s</span><span class="bar-rss">44.9 MB</span></div>
+                <div class="bar-row"><span class="bar-name">pdfplumber</span><div class="bar-track is-grid"><div class="bar-fill" style="width:26.9%"></div></div><span class="bar-val">6.6 p/s</span><span class="bar-rss">229.0 MB</span></div>
+                <div class="bar-row"><span class="bar-name">pdftext (raw PDFium)</span><div class="bar-track is-grid"><div class="bar-fill" style="width:21.6%"></div></div><span class="bar-val">5.3 p/s</span><span class="bar-rss">78.8 MB</span></div>
+                <div class="bar-row"><span class="bar-name">PyMuPDF4LLM</span><div class="bar-track is-grid"><div class="bar-fill" style="width:6.1%"></div></div><span class="bar-val">1.5 p/s</span><span class="bar-rss">409.3 MB</span></div>
               </div>
-              <div class="axis-row" aria-hidden="true"><span></span><div class="axis-ticks"><span>0</span><span>14</span><span>27</span><span>41</span><span>54.6</span></div><span></span><span></span></div>
+              <div class="axis-row" aria-hidden="true"><span></span><div class="axis-ticks"><span>0</span><span>6</span><span>12</span><span>18</span><span>24.5</span></div><span></span><span></span></div>
             </div>
 
-            <div class="chart-card" aria-label="Markdown engine quality scores on Tier B">
+            <div class="chart-card" aria-label="Python Markdown engine quality scores on Tier B">
               <div class="chart-head">
-                <strong>Quality scores (Tier B)</strong>
-                <span>Markdown engines</span>
+                <strong>Python quality scores (Tier B)</strong>
+                <span>Markdown &amp; table engines</span>
               </div>
 
               <div class="q-group">
                 <div class="q-label"><span>Text similarity</span><span>200 PDFs</span></div>
-                <div class="q-item lead best"><span class="bar-name">pdf4rag</span><div class="bar-track"><div class="bar-fill" style="width:94.6%"></div></div><span class="bar-val">94.6%</span></div>
+                <div class="q-item lead best"><span class="bar-name">pdf4rag PyO3</span><div class="bar-track"><div class="bar-fill" style="width:94.6%"></div></div><span class="bar-val">94.6%</span></div>
                 <div class="q-item"><span class="bar-name">PyMuPDF4LLM</span><div class="bar-track"><div class="bar-fill" style="width:93.6%"></div></div><span class="bar-val">93.6%</span></div>
                 <div class="q-item"><span class="bar-name">pdf-inspector</span><div class="bar-track"><div class="bar-fill" style="width:92.7%"></div></div><span class="bar-val">92.7%</span></div>
               </div>
 
               <div class="q-group">
                 <div class="q-label"><span>Table TEDS</span><span>42 PDFs · 54 tables</span></div>
-                <div class="q-item lead best"><span class="bar-name">pdf4rag</span><div class="bar-track"><div class="bar-fill" style="width:93.0%"></div></div><span class="bar-val">93.0%</span></div>
+                <div class="q-item lead best"><span class="bar-name">pdf4rag PyO3</span><div class="bar-track"><div class="bar-fill" style="width:93.0%"></div></div><span class="bar-val">93.0%</span></div>
                 <div class="q-item"><span class="bar-name">pdf-inspector</span><div class="bar-track"><div class="bar-fill" style="width:77.8%"></div></div><span class="bar-val">77.8%</span></div>
                 <div class="q-item"><span class="bar-name">PyMuPDF4LLM</span><div class="bar-track"><div class="bar-fill" style="width:76.8%"></div></div><span class="bar-val">76.8%</span></div>
                 <div class="q-item"><span class="bar-name">pdfplumber</span><div class="bar-track"><div class="bar-fill" style="width:42.5%"></div></div><span class="bar-val">42.5%</span></div>
@@ -1592,13 +1593,13 @@
 
               <div class="q-group">
                 <div class="q-label"><span>Heading MHS</span><span>108 PDFs · 197 headings</span></div>
-                <div class="q-item lead best"><span class="bar-name">pdf4rag</span><div class="bar-track"><div class="bar-fill" style="width:86.7%"></div></div><span class="bar-val">86.7%</span></div>
+                <div class="q-item lead best"><span class="bar-name">pdf4rag PyO3</span><div class="bar-track"><div class="bar-fill" style="width:86.7%"></div></div><span class="bar-val">86.7%</span></div>
                 <div class="q-item"><span class="bar-name">PyMuPDF4LLM</span><div class="bar-track"><div class="bar-fill" style="width:84.5%"></div></div><span class="bar-val">84.5%</span></div>
                 <div class="q-item"><span class="bar-name">pdf-inspector</span><div class="bar-track"><div class="bar-fill" style="width:70.7%"></div></div><span class="bar-val">70.7%</span></div>
               </div>
 
               <p class="q-foot">
-                Recovers 40 of 42 table-bearing PDFs (95.2% recall; the 2 missed tables are embedded raster images) with 86.8% Cell F1 and 100% determinism.
+                Even on <strong>1 core (<code>w=1</code>)</strong>, <code>pdf4rag</code> PyO3 runs <strong>77× faster in-process</strong> than <code>PyMuPDF4LLM</code> (177.2 vs. 2.3 p/s) with 86.8% Cell F1 (vs. 46.1%) and 100% determinism.
               </p>
             </div>
           </div>
@@ -1608,7 +1609,7 @@
             <table>
               <thead>
                 <tr>
-                  <th>Engine (opendataloader-bench)</th>
+                  <th>Python Engine (opendataloader-bench)</th>
                   <th class="num">Wall p/s</th>
                   <th class="num">In-proc</th>
                   <th class="num">Peak RSS</th>
@@ -1621,48 +1622,45 @@
                 </tr>
               </thead>
               <tbody>
-                <tr class="row-lead"><td class="engine">pdf4rag (CLI, -w 4 --plain)</td><td class="num best">54.6</td><td class="num">54.6</td><td class="num best">44.8 MB</td><td class="num best">94.6%</td><td class="num best">92.6%</td><td class="num best">11.4%</td><td class="num best">93.0%</td><td class="num best">86.7%</td><td class="num">100%</td></tr>
-                <tr class="row-sub"><td class="engine">pdf4rag (CLI, -w 4)</td><td class="num">36.7</td><td class="num">36.7</td><td class="num">209.4 MB</td><td class="num best">94.6%</td><td class="num best">92.6%</td><td class="num best">11.4%</td><td class="num best">93.0%</td><td class="num best">86.7%</td><td class="num">100%</td></tr>
-                <tr class="row-sub"><td class="engine">pdf4rag (PyO3, w=4)</td><td class="num">24.5</td><td class="num">177.4</td><td class="num">59.7 MB</td><td class="num best">94.6%</td><td class="num best">92.6%</td><td class="num best">11.4%</td><td class="num best">93.0%</td><td class="num best">86.7%</td><td class="num">100%</td></tr>
-                <tr><td class="engine">pdf-inspector (Rust/PyO3)</td><td class="num">12.7</td><td class="num">94.2</td><td class="num">171.3 MB</td><td class="num">92.7%</td><td class="num">90.4%</td><td class="num">14.9%</td><td class="num">77.8%</td><td class="num">70.7%</td><td class="num">100%</td></tr>
+                <tr class="row-lead"><td class="engine">pdf4rag (PyO3, w=4)</td><td class="num best">24.5</td><td class="num">177.4</td><td class="num">59.7 MB</td><td class="num best">94.6%</td><td class="num best">92.6%</td><td class="num best">11.4%</td><td class="num best">93.0%</td><td class="num best">86.7%</td><td class="num">100%</td></tr>
+                <tr class="row-sub"><td class="engine">pdf4rag (PyO3, w=1)</td><td class="num best">24.5</td><td class="num">177.2</td><td class="num">59.6 MB</td><td class="num best">94.6%</td><td class="num best">92.6%</td><td class="num best">11.4%</td><td class="num best">93.0%</td><td class="num best">86.7%</td><td class="num">100%</td></tr>
+                <tr><td class="engine">pdf-inspector (PyO3)</td><td class="num">12.7</td><td class="num">94.2</td><td class="num">171.3 MB</td><td class="num">92.7%</td><td class="num">90.4%</td><td class="num">14.9%</td><td class="num">77.8%</td><td class="num">70.7%</td><td class="num">100%</td></tr>
                 <tr><td class="engine">PyMuPDF4LLM</td><td class="num">1.5</td><td class="num">2.3</td><td class="num">409.3 MB</td><td class="num">93.6%</td><td class="num">91.5%</td><td class="num">13.7%</td><td class="num">76.8%</td><td class="num">84.5%</td><td class="num warn">40%</td></tr>
-                <tr><td class="engine">pypdfium2 (raw)</td><td class="num">14.9</td><td class="num best">196.8</td><td class="num">53.1 MB</td><td class="num">90.6%</td><td class="num">88.4%</td><td class="num">20.8%</td><td class="num muted">—</td><td class="num muted">—</td><td class="num">100%</td></tr>
-                <tr><td class="engine">pypdf</td><td class="num">9.1</td><td class="num">66.2</td><td class="num">120.5 MB</td><td class="num">90.4%</td><td class="num">88.1%</td><td class="num">22.0%</td><td class="num muted">—</td><td class="num muted">—</td><td class="num">100%</td></tr>
-                <tr><td class="engine">PyMuPDF (raw)</td><td class="num">8.8</td><td class="num">92.7</td><td class="num">56.8 MB</td><td class="num">91.4%</td><td class="num">89.4%</td><td class="num">17.0%</td><td class="num muted">—</td><td class="num muted">—</td><td class="num">100%</td></tr>
-                <tr><td class="engine">pdfminer.six</td><td class="num">8.1</td><td class="num">28.8</td><td class="num">44.9 MB</td><td class="num">90.6%</td><td class="num">87.9%</td><td class="num">22.2%</td><td class="num muted">—</td><td class="num muted">—</td><td class="num">100%</td></tr>
                 <tr><td class="engine">pdfplumber</td><td class="num">6.6</td><td class="num">19.4</td><td class="num">229.0 MB</td><td class="num">87.7%</td><td class="num">81.6%</td><td class="num">26.8%</td><td class="num">42.5%</td><td class="num muted">—</td><td class="num">100%</td></tr>
-                <tr><td class="engine">pdftext (PDFium)</td><td class="num">5.3</td><td class="num">94.5</td><td class="num">78.8 MB</td><td class="num">90.6%</td><td class="num">88.2%</td><td class="num">21.2%</td><td class="num muted">—</td><td class="num muted">—</td><td class="num">100%</td></tr>
+                <tr><td class="engine">pypdfium2 (raw)</td><td class="num">14.9</td><td class="num best">196.8</td><td class="num">53.1 MB</td><td class="num">90.6%</td><td class="num">88.4%</td><td class="num">20.8%</td><td class="num muted">—</td><td class="num muted">—</td><td class="num">100%</td></tr>
+                <tr><td class="engine">pypdf (raw)</td><td class="num">9.1</td><td class="num">66.2</td><td class="num">120.5 MB</td><td class="num">90.4%</td><td class="num">88.1%</td><td class="num">22.0%</td><td class="num muted">—</td><td class="num muted">—</td><td class="num">100%</td></tr>
+                <tr><td class="engine">PyMuPDF (raw)</td><td class="num">8.8</td><td class="num">92.7</td><td class="num">56.8 MB</td><td class="num">91.4%</td><td class="num">89.4%</td><td class="num">17.0%</td><td class="num muted">—</td><td class="num muted">—</td><td class="num">100%</td></tr>
+                <tr><td class="engine">pdfminer.six (raw)</td><td class="num">8.1</td><td class="num">28.8</td><td class="num best">44.9 MB</td><td class="num">90.6%</td><td class="num">87.9%</td><td class="num">22.2%</td><td class="num muted">—</td><td class="num muted">—</td><td class="num">100%</td></tr>
+                <tr><td class="engine">pdftext (raw PDFium)</td><td class="num">5.3</td><td class="num">94.5</td><td class="num">78.8 MB</td><td class="num">90.6%</td><td class="num">88.2%</td><td class="num">21.2%</td><td class="num muted">—</td><td class="num muted">—</td><td class="num">100%</td></tr>
               </tbody>
             </table>
           </div>
           <p class="table-foot">
-            <strong>Figure 2a.</strong> Real-world public corpus (200 PDFs, 42 table PDFs / 54 HTML tables, 108 heading PDFs / 197 headings). Bold values mark the leading score in each column.
+            <strong>Figure 2a.</strong> Python-vs-Python on 200 real-world PDFs (42 table PDFs / 54 HTML tables, 108 heading PDFs / 197 headings). Short 1–2p docs stay in-process, so <code>w=1</code> and <code>w=4</code> match.
           </p>
         </div>
 
-        <!-- Panel 2: 10k stress -->
-        <div id="bench-10k" role="tabpanel" aria-labelledby="btab-10k" data-group="bench">
-          <div class="chart-card" aria-label="10,000-page PDF throughput comparison">
+        <!-- Panel 2: Python · 10k stress -->
+        <div id="bench-py-10k" role="tabpanel" aria-labelledby="btab-py-10k" data-group="bench">
+          <div class="chart-card" aria-label="Python 10,000-page PDF throughput comparison">
             <div class="chart-head">
-              <strong>10,000-page stress PDF throughput</strong>
+              <strong>Python packages · 10,000-page stress PDF</strong>
               <span>11_stress_10000pages · 10k headings, 3,333 tables</span>
             </div>
             <div class="bars-wrap">
-              <div class="bar-row hdr"><span>Engine</span><span></span><span style="text-align:right">Pages/sec</span><span style="text-align:right">Peak RSS</span></div>
-              <div class="bar-row lead"><span class="bar-name">pdf4rag CLI (-w 4)</span><div class="bar-track is-grid"><div class="bar-fill" style="width:92.7%"></div></div><span class="bar-val">23,182.5</span><span class="bar-rss">168.3 MB</span></div>
-              <div class="bar-row sub"><span class="bar-name">pdf4rag CLI (-w 4 --plain)</span><div class="bar-track is-grid"><div class="bar-fill" style="width:90.4%"></div></div><span class="bar-val">22,596.7</span><span class="bar-rss">167.9 MB</span></div>
-              <div class="bar-row sub"><span class="bar-name">pdf4rag PyO3 (w=4)</span><div class="bar-track is-grid"><div class="bar-fill" style="width:84.8%"></div></div><span class="bar-val">21,191.4</span><span class="bar-rss">212.3 MB</span></div>
-              <div class="bar-row"><span class="bar-name">pypdfium2 (raw)</span><div class="bar-track is-grid"><div class="bar-fill" style="width:62.6%"></div></div><span class="bar-val">15,640.1</span><span class="bar-rss">72.4 MB</span></div>
-              <div class="bar-row sub"><span class="bar-name">pdf4rag CLI (-w 1)</span><div class="bar-track is-grid"><div class="bar-fill" style="width:31.7%"></div></div><span class="bar-val">7,913.3</span><span class="bar-rss">62.9 MB</span></div>
-              <div class="bar-row"><span class="bar-name">PyMuPDF (raw)</span><div class="bar-track is-grid"><div class="bar-fill" style="width:14.8%"></div></div><span class="bar-val">3,696.7</span><span class="bar-rss">78.9 MB</span></div>
-              <div class="bar-row"><span class="bar-name">pdf-inspector (Rust/PyO3)</span><div class="bar-track is-grid"><div class="bar-fill" style="width:11.4%"></div></div><span class="bar-val">2,854.2</span><span class="bar-rss">233.2 MB</span></div>
-              <div class="bar-row"><span class="bar-name">pypdf (raw)</span><div class="bar-track is-grid"><div class="bar-fill" style="width:9.4%"></div></div><span class="bar-val">2,343.6</span><span class="bar-rss">116.1 MB</span></div>
-              <div class="bar-row"><span class="bar-name">pdftext (PDFium)</span><div class="bar-track is-grid"><div class="bar-fill" style="width:4.8%"></div></div><span class="bar-val">1,205.5</span><span class="bar-rss">243.3 MB</span></div>
-              <div class="bar-row"><span class="bar-name">pdfminer.six</span><div class="bar-track is-grid"><div class="bar-fill" style="width:2.7%"></div></div><span class="bar-val">664.3</span><span class="bar-rss">76.9 MB</span></div>
-              <div class="bar-row"><span class="bar-name">pdfplumber</span><div class="bar-track is-grid"><div class="bar-fill" style="width:1.1%"></div></div><span class="bar-val">270.2</span><span class="bar-rss">5,381.7 MB</span></div>
+              <div class="bar-row hdr"><span>Python Engine</span><span></span><span style="text-align:right">Pages/sec</span><span style="text-align:right">Peak RSS</span></div>
+              <div class="bar-row lead"><span class="bar-name">pdf4rag PyO3 (w=4)</span><div class="bar-track is-grid"><div class="bar-fill" style="width:96.3%"></div></div><span class="bar-val">21,191.4</span><span class="bar-rss">212.3 MB</span></div>
+              <div class="bar-row"><span class="bar-name">pypdfium2 (raw)</span><div class="bar-track is-grid"><div class="bar-fill" style="width:71.1%"></div></div><span class="bar-val">15,640.1</span><span class="bar-rss">72.4 MB</span></div>
+              <div class="bar-row sub"><span class="bar-name">pdf4rag PyO3 (w=1)</span><div class="bar-track is-grid"><div class="bar-fill" style="width:34.7%"></div></div><span class="bar-val">7,638.5</span><span class="bar-rss">115.5 MB</span></div>
+              <div class="bar-row"><span class="bar-name">PyMuPDF (raw)</span><div class="bar-track is-grid"><div class="bar-fill" style="width:16.8%"></div></div><span class="bar-val">3,696.7</span><span class="bar-rss">78.9 MB</span></div>
+              <div class="bar-row"><span class="bar-name">pdf-inspector (PyO3)</span><div class="bar-track is-grid"><div class="bar-fill" style="width:13.0%"></div></div><span class="bar-val">2,854.2</span><span class="bar-rss">233.2 MB</span></div>
+              <div class="bar-row"><span class="bar-name">pypdf (raw)</span><div class="bar-track is-grid"><div class="bar-fill" style="width:10.7%"></div></div><span class="bar-val">2,343.6</span><span class="bar-rss">116.1 MB</span></div>
+              <div class="bar-row"><span class="bar-name">pdftext (raw PDFium)</span><div class="bar-track is-grid"><div class="bar-fill" style="width:5.5%"></div></div><span class="bar-val">1,205.5</span><span class="bar-rss">243.3 MB</span></div>
+              <div class="bar-row"><span class="bar-name">pdfminer.six (raw)</span><div class="bar-track is-grid"><div class="bar-fill" style="width:3.0%"></div></div><span class="bar-val">664.3</span><span class="bar-rss">76.9 MB</span></div>
+              <div class="bar-row"><span class="bar-name">pdfplumber</span><div class="bar-track is-grid"><div class="bar-fill" style="width:1.2%"></div></div><span class="bar-val">270.2</span><span class="bar-rss">5,381.7 MB</span></div>
               <div class="bar-row timeout-row"><span class="bar-name">PyMuPDF4LLM</span><div class="bar-track timeout"></div><span class="bar-val">Timeout</span><span class="bar-rss">&gt;300 s</span></div>
             </div>
-            <div class="axis-row" aria-hidden="true"><span></span><div class="axis-ticks"><span>0</span><span>5k</span><span>10k</span><span>15k</span><span>20k</span><span>25k p/s</span></div><span></span><span></span></div>
+            <div class="axis-row" aria-hidden="true"><span></span><div class="axis-ticks"><span>0</span><span>5.5k</span><span>11k</span><span>16.5k</span><span>22k p/s</span></div><span></span><span></span></div>
           </div>
 
           <p class="scroll-hint">Scroll table horizontally →</p>
@@ -1670,7 +1668,7 @@
             <table>
               <thead>
                 <tr>
-                  <th>Engine (11_stress_10000pages)</th>
+                  <th>Python Engine (11_stress_10000pages)</th>
                   <th class="num">Wall (s)</th>
                   <th class="num">Pages/s</th>
                   <th class="num">Peak RSS</th>
@@ -1682,61 +1680,200 @@
                 </tr>
               </thead>
               <tbody>
-                <tr class="row-lead"><td class="engine">pdf4rag (CLI, -w 4)</td><td class="num best">0.431</td><td class="num best">23,182.5</td><td class="num">168.3 MB</td><td class="num best">100.0%</td><td class="num best">100.0%</td><td class="num best">100.0%</td><td class="num">75.0%*</td><td class="num">OK</td></tr>
-                <tr class="row-sub"><td class="engine">pdf4rag (CLI, -w 4 --plain)</td><td class="num">0.443</td><td class="num">22,596.7</td><td class="num">167.9 MB</td><td class="num best">100.0%</td><td class="num best">100.0%</td><td class="num best">100.0%</td><td class="num">75.0%*</td><td class="num">OK</td></tr>
-                <tr class="row-sub"><td class="engine">pdf4rag (PyO3, w=4)</td><td class="num">0.472</td><td class="num">21,191.4</td><td class="num">212.3 MB</td><td class="num best">100.0%</td><td class="num best">100.0%</td><td class="num best">100.0%</td><td class="num">75.0%*</td><td class="num">OK</td></tr>
-                <tr class="row-sub"><td class="engine">pdf4rag (CLI, -w 1)</td><td class="num">1.264</td><td class="num">7,913.3</td><td class="num best">62.9 MB</td><td class="num best">100.0%</td><td class="num best">100.0%</td><td class="num best">100.0%</td><td class="num">75.0%*</td><td class="num">OK</td></tr>
-                <tr><td class="engine">pypdfium2 (raw)</td><td class="num">0.639</td><td class="num">15,640.1</td><td class="num">72.4 MB</td><td class="num">99.6%</td><td class="num">100.0%</td><td class="num muted">—</td><td class="num muted">—</td><td class="num">OK</td></tr>
+                <tr class="row-lead"><td class="engine">pdf4rag (PyO3, w=4)</td><td class="num best">0.472</td><td class="num best">21,191.4</td><td class="num">212.3 MB</td><td class="num best">100.0%</td><td class="num best">100.0%</td><td class="num best">100.0%</td><td class="num">75.0%*</td><td class="num">OK</td></tr>
+                <tr class="row-sub"><td class="engine">pdf4rag (PyO3, w=1)</td><td class="num">1.309</td><td class="num">7,638.5</td><td class="num">115.5 MB</td><td class="num best">100.0%</td><td class="num best">100.0%</td><td class="num best">100.0%</td><td class="num">75.0%*</td><td class="num">OK</td></tr>
+                <tr><td class="engine">pypdfium2 (raw)</td><td class="num">0.639</td><td class="num">15,640.1</td><td class="num best">72.4 MB</td><td class="num">99.6%</td><td class="num">100.0%</td><td class="num muted">—</td><td class="num muted">—</td><td class="num">OK</td></tr>
                 <tr><td class="engine">PyMuPDF (raw)</td><td class="num">2.705</td><td class="num">3,696.7</td><td class="num">78.9 MB</td><td class="num">99.6%</td><td class="num">100.0%</td><td class="num muted">—</td><td class="num muted">—</td><td class="num">OK</td></tr>
-                <tr><td class="engine">pdf-inspector (Rust/PyO3)</td><td class="num">3.503</td><td class="num">2,854.2</td><td class="num">233.2 MB</td><td class="num">64.3%</td><td class="num">59.2%</td><td class="num">100.0%</td><td class="num">75.0%</td><td class="num">OK</td></tr>
+                <tr><td class="engine">pdf-inspector (PyO3)</td><td class="num">3.503</td><td class="num">2,854.2</td><td class="num">233.2 MB</td><td class="num">64.3%</td><td class="num">59.2%</td><td class="num">100.0%</td><td class="num">75.0%</td><td class="num">OK</td></tr>
                 <tr><td class="engine">pypdf (raw)</td><td class="num">4.267</td><td class="num">2,343.6</td><td class="num">116.1 MB</td><td class="num">99.6%</td><td class="num">100.0%</td><td class="num muted">—</td><td class="num muted">—</td><td class="num">OK</td></tr>
-                <tr><td class="engine">pdftext (PDFium)</td><td class="num">8.296</td><td class="num">1,205.5</td><td class="num">243.3 MB</td><td class="num">99.6%</td><td class="num">100.0%</td><td class="num muted">—</td><td class="num muted">—</td><td class="num">OK</td></tr>
-                <tr><td class="engine">pdfminer.six</td><td class="num">15.054</td><td class="num">664.3</td><td class="num">76.9 MB</td><td class="num">95.2%</td><td class="num">100.0%</td><td class="num muted">—</td><td class="num muted">—</td><td class="num">OK</td></tr>
+                <tr><td class="engine">pdftext (raw PDFium)</td><td class="num">8.296</td><td class="num">1,205.5</td><td class="num">243.3 MB</td><td class="num">99.6%</td><td class="num">100.0%</td><td class="num muted">—</td><td class="num muted">—</td><td class="num">OK</td></tr>
+                <tr><td class="engine">pdfminer.six (raw)</td><td class="num">15.054</td><td class="num">664.3</td><td class="num">76.9 MB</td><td class="num">95.2%</td><td class="num">100.0%</td><td class="num muted">—</td><td class="num muted">—</td><td class="num">OK</td></tr>
                 <tr><td class="engine">pdfplumber</td><td class="num">37.014</td><td class="num">270.2</td><td class="num">5,381.7 MB</td><td class="num">84.9%</td><td class="num">100.0%</td><td class="num">100.0%</td><td class="num muted">—</td><td class="num">OK</td></tr>
                 <tr><td class="engine">PyMuPDF4LLM</td><td class="num warn">&gt;300.0</td><td class="num muted">—</td><td class="num">494.0 MB</td><td class="num muted">—</td><td class="num muted">—</td><td class="num muted">—</td><td class="num muted">—</td><td class="num warn">Timeout</td></tr>
               </tbody>
             </table>
           </div>
           <p class="table-foot">
-            <strong>Figure 2b.</strong> <code>pdf4rag -w 4</code> completes 8.1× faster than <code>pdf-inspector</code> and 85.9× faster with 32.0× lower peak RSS than <code>pdfplumber</code>. *All 10,000 chapter headings match 100% by text (normalized to <code>#</code> while synthetic GT expects <code>##</code>).
+            <strong>Figure 2b.</strong> Python-vs-Python on 10,000 pages: single-core <code>pdf4rag</code> PyO3 (<code>w=1</code>) is 2.7× faster than <code>pdf-inspector</code> and 28.3× faster with 46.6× less RAM than <code>pdfplumber</code>; <code>w=4</code> reaches 21,191 p/s. *All 10,000 chapter headings match 100% by text.
           </p>
         </div>
 
-        <!-- Panel 3: Tier A & Domains -->
+        <!-- Panel 3: Rust · Tier B -->
+        <div id="bench-rs-b" role="tabpanel" aria-labelledby="btab-rs-b" data-group="bench">
+          <div class="bench-visuals">
+            <div class="chart-card" aria-label="Native Rust Tier B wall throughput comparison">
+              <div class="chart-head">
+                <strong>Native Rust crates · Wall throughput (200 real PDFs)</strong>
+                <span>pages/sec · release binaries</span>
+              </div>
+              <div class="bars-wrap">
+                <div class="bar-row hdr"><span>Rust Crate</span><span></span><span style="text-align:right">Wall p/s</span><span style="text-align:right">Peak RSS</span></div>
+                <div class="bar-row"><span class="bar-name">lopdf 0.48 (raw text)</span><div class="bar-track is-grid"><div class="bar-fill" style="width:100%"></div></div><span class="bar-val">65.3 p/s</span><span class="bar-rss">154.4 MB</span></div>
+                <div class="bar-row"><span class="bar-name">pdf-extract 0.12 (raw)</span><div class="bar-track is-grid"><div class="bar-fill" style="width:99.8%"></div></div><span class="bar-val">65.2 p/s</span><span class="bar-rss">150.1 MB</span></div>
+                <div class="bar-row"><span class="bar-name">pdf_oxide 0.3.78 (MD)</span><div class="bar-track is-grid"><div class="bar-fill" style="width:97.2%"></div></div><span class="bar-val">63.5 p/s</span><span class="bar-rss">38.2 MB</span></div>
+                <div class="bar-row lead"><span class="bar-name">pdf4rag CLI (-w 4 --plain)</span><div class="bar-track is-grid"><div class="bar-fill" style="width:91.3%"></div></div><span class="bar-val">59.6 p/s</span><span class="bar-rss">45.7 MB</span></div>
+                <div class="bar-row"><span class="bar-name">pdf-inspector 1.27 (MD)</span><div class="bar-track is-grid"><div class="bar-fill" style="width:90.7%"></div></div><span class="bar-val">59.2 p/s</span><span class="bar-rss">155.3 MB</span></div>
+                <div class="bar-row sub"><span class="bar-name">pdf4rag CLI (-w 1 --plain)</span><div class="bar-track is-grid"><div class="bar-fill" style="width:90.2%"></div></div><span class="bar-val">58.9 p/s</span><span class="bar-rss">45.6 MB</span></div>
+                <div class="bar-row sub"><span class="bar-name">pdf4rag CLI (-w 4)</span><div class="bar-track is-grid"><div class="bar-fill" style="width:58.5%"></div></div><span class="bar-val">38.2 p/s</span><span class="bar-rss">210.6 MB</span></div>
+                <div class="bar-row sub"><span class="bar-name">pdf4rag CLI (-w 1)</span><div class="bar-track is-grid"><div class="bar-fill" style="width:58.3%"></div></div><span class="bar-val">38.1 p/s</span><span class="bar-rss">210.6 MB</span></div>
+              </div>
+              <div class="axis-row" aria-hidden="true"><span></span><div class="axis-ticks"><span>0</span><span>16</span><span>33</span><span>49</span><span>65.3</span></div><span></span><span></span></div>
+            </div>
+
+            <div class="chart-card" aria-label="Native Rust Markdown quality scores on Tier B">
+              <div class="chart-head">
+                <strong>Rust quality scores (Tier B)</strong>
+                <span>Native Rust Markdown crates</span>
+              </div>
+
+              <div class="q-group">
+                <div class="q-label"><span>Text similarity</span><span>200 PDFs</span></div>
+                <div class="q-item lead best"><span class="bar-name">pdf4rag CLI</span><div class="bar-track"><div class="bar-fill" style="width:94.6%"></div></div><span class="bar-val">94.6%</span></div>
+                <div class="q-item"><span class="bar-name">pdf-inspector</span><div class="bar-track"><div class="bar-fill" style="width:92.7%"></div></div><span class="bar-val">92.7%</span></div>
+                <div class="q-item"><span class="bar-name">pdf_oxide</span><div class="bar-track"><div class="bar-fill" style="width:90.2%"></div></div><span class="bar-val">90.2%</span></div>
+              </div>
+
+              <div class="q-group">
+                <div class="q-label"><span>Table TEDS</span><span>42 PDFs · 54 tables</span></div>
+                <div class="q-item lead best"><span class="bar-name">pdf4rag CLI</span><div class="bar-track"><div class="bar-fill" style="width:93.0%"></div></div><span class="bar-val">93.0%</span></div>
+                <div class="q-item"><span class="bar-name">pdf-inspector</span><div class="bar-track"><div class="bar-fill" style="width:77.8%"></div></div><span class="bar-val">77.8%</span></div>
+                <div class="q-item"><span class="bar-name">pdf_oxide</span><div class="bar-track"><div class="bar-fill" style="width:14.8%"></div></div><span class="bar-val">14.8%</span></div>
+              </div>
+
+              <div class="q-group">
+                <div class="q-label"><span>Heading MHS</span><span>108 PDFs · 197 headings</span></div>
+                <div class="q-item lead best"><span class="bar-name">pdf4rag CLI</span><div class="bar-track"><div class="bar-fill" style="width:86.7%"></div></div><span class="bar-val">86.7%</span></div>
+                <div class="q-item"><span class="bar-name">pdf-inspector</span><div class="bar-track"><div class="bar-fill" style="width:70.7%"></div></div><span class="bar-val">70.7%</span></div>
+                <div class="q-item"><span class="bar-name">pdf_oxide</span><div class="bar-track"><div class="bar-fill" style="width:29.4%"></div></div><span class="bar-val">29.4%</span></div>
+              </div>
+
+              <p class="q-foot">
+                <code>pdf4rag --plain</code> matches native <code>pdf-inspector</code> speed at <strong>3.4× lower RAM</strong> (45.6 vs. 155.3 MB) while leading by <strong>+15.2 pp Table TEDS</strong> vs. <code>pdf-inspector</code> and <strong>+78.2 pp</strong> vs. <code>pdf_oxide</code>.
+              </p>
+            </div>
+          </div>
+
+          <p class="scroll-hint">Scroll table horizontally →</p>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Rust Crate (opendataloader-bench)</th>
+                  <th class="num">Wall p/s</th>
+                  <th class="num">Peak RSS</th>
+                  <th class="num">Text sim</th>
+                  <th class="num">NID</th>
+                  <th class="num">WER ↓</th>
+                  <th class="num">TEDS</th>
+                  <th class="num">MHS</th>
+                  <th class="num">Determ.</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr class="row-lead"><td class="engine">pdf4rag (CLI, -w 4 --plain)</td><td class="num">59.6</td><td class="num">45.7 MB</td><td class="num best">94.6%</td><td class="num best">92.6%</td><td class="num best">11.4%</td><td class="num best">93.0%</td><td class="num best">86.7%</td><td class="num">100%</td></tr>
+                <tr class="row-sub"><td class="engine">pdf4rag (CLI, -w 1 --plain)</td><td class="num">58.9</td><td class="num">45.6 MB</td><td class="num best">94.6%</td><td class="num best">92.6%</td><td class="num best">11.4%</td><td class="num best">93.0%</td><td class="num best">86.7%</td><td class="num">100%</td></tr>
+                <tr class="row-sub"><td class="engine">pdf4rag (CLI, -w 4)</td><td class="num">38.2</td><td class="num">210.6 MB</td><td class="num best">94.6%</td><td class="num best">92.6%</td><td class="num best">11.4%</td><td class="num best">93.0%</td><td class="num best">86.7%</td><td class="num">100%</td></tr>
+                <tr class="row-sub"><td class="engine">pdf4rag (CLI, -w 1)</td><td class="num">38.1</td><td class="num">210.6 MB</td><td class="num best">94.6%</td><td class="num best">92.6%</td><td class="num best">11.4%</td><td class="num best">93.0%</td><td class="num best">86.7%</td><td class="num">100%</td></tr>
+                <tr><td class="engine">pdf-inspector 1.27.2 (Markdown)</td><td class="num">59.2</td><td class="num">155.3 MB</td><td class="num">92.7%</td><td class="num">90.4%</td><td class="num">14.9%</td><td class="num">77.8%</td><td class="num">70.7%</td><td class="num">100%</td></tr>
+                <tr><td class="engine">pdf_oxide 0.3.78 (Markdown)</td><td class="num">63.5</td><td class="num best">38.2 MB</td><td class="num">90.2%</td><td class="num">87.9%</td><td class="num">20.2%</td><td class="num">14.8%</td><td class="num">29.4%</td><td class="num">100%</td></tr>
+                <tr><td class="engine">pdf-extract 0.12.1 (raw text)</td><td class="num">65.2</td><td class="num">150.1 MB</td><td class="num">90.7%</td><td class="num">88.3%</td><td class="num">21.1%</td><td class="num muted">—</td><td class="num muted">—</td><td class="num">100%</td></tr>
+                <tr><td class="engine">lopdf 0.48.0 (raw text)</td><td class="num best">65.3</td><td class="num">154.4 MB</td><td class="num">89.6%</td><td class="num">74.8%</td><td class="num">36.1%</td><td class="num muted">—</td><td class="num muted">—</td><td class="num">100%</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="table-foot">
+            <strong>Figure 2c.</strong> Rust-vs-Rust on 200 real-world PDFs (all compiled with <code>--release</code> in <code>benchmark/rust_competitors/</code>).
+          </p>
+        </div>
+
+        <!-- Panel 4: Rust · 10k stress -->
+        <div id="bench-rs-10k" role="tabpanel" aria-labelledby="btab-rs-10k" data-group="bench">
+          <div class="chart-card" aria-label="Native Rust 10,000-page PDF throughput comparison">
+            <div class="chart-head">
+              <strong>Native Rust crates · 10,000-page stress PDF</strong>
+              <span>11_stress_10000pages · 10k headings, 3,333 tables</span>
+            </div>
+            <div class="bars-wrap">
+              <div class="bar-row hdr"><span>Rust Crate</span><span></span><span style="text-align:right">Pages/sec</span><span style="text-align:right">Peak RSS</span></div>
+              <div class="bar-row lead"><span class="bar-name">pdf4rag CLI (-w 4)</span><div class="bar-track is-grid"><div class="bar-fill" style="width:92.3%"></div></div><span class="bar-val">23,074.8</span><span class="bar-rss">170.7 MB</span></div>
+              <div class="bar-row sub"><span class="bar-name">pdf4rag CLI (-w 4 --plain)</span><div class="bar-track is-grid"><div class="bar-fill" style="width:92.1%"></div></div><span class="bar-val">23,027.1</span><span class="bar-rss">169.5 MB</span></div>
+              <div class="bar-row sub"><span class="bar-name">pdf4rag CLI (-w 1 --plain)</span><div class="bar-track is-grid"><div class="bar-fill" style="width:32.1%"></div></div><span class="bar-val">8,018.0</span><span class="bar-rss">63.3 MB</span></div>
+              <div class="bar-row sub"><span class="bar-name">pdf4rag CLI (-w 1)</span><div class="bar-track is-grid"><div class="bar-fill" style="width:31.9%"></div></div><span class="bar-val">7,969.9</span><span class="bar-rss">63.6 MB</span></div>
+              <div class="bar-row"><span class="bar-name">pdf-extract 0.12 (raw)</span><div class="bar-track is-grid"><div class="bar-fill" style="width:24.4%"></div></div><span class="bar-val">6,088.2</span><span class="bar-rss">71.4 MB</span></div>
+              <div class="bar-row"><span class="bar-name">pdf-inspector 1.27 (MD)</span><div class="bar-track is-grid"><div class="bar-fill" style="width:14.0%"></div></div><span class="bar-val">3,498.3</span><span class="bar-rss">222.9 MB</span></div>
+              <div class="bar-row"><span class="bar-name">pdf_oxide 0.3.78 (MD)</span><div class="bar-track is-grid"><div class="bar-fill" style="width:1.7%"></div></div><span class="bar-val">412.8</span><span class="bar-rss">115.9 MB</span></div>
+            </div>
+            <div class="axis-row" aria-hidden="true"><span></span><div class="axis-ticks"><span>0</span><span>6.25k</span><span>12.5k</span><span>18.75k</span><span>25k p/s</span></div><span></span><span></span></div>
+          </div>
+
+          <p class="scroll-hint">Scroll table horizontally →</p>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Rust Crate (11_stress_10000pages)</th>
+                  <th class="num">Wall (s)</th>
+                  <th class="num">Pages/s</th>
+                  <th class="num">Peak RSS</th>
+                  <th class="num">Char sim</th>
+                  <th class="num">Chunk order</th>
+                  <th class="num">TEDS</th>
+                  <th class="num">MHS</th>
+                  <th class="num">Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr class="row-lead"><td class="engine">pdf4rag (CLI, -w 4)</td><td class="num best">0.433</td><td class="num best">23,074.8</td><td class="num">170.7 MB</td><td class="num best">100.0%</td><td class="num best">100.0%</td><td class="num best">100.0%</td><td class="num">75.0%*</td><td class="num">OK</td></tr>
+                <tr class="row-sub"><td class="engine">pdf4rag (CLI, -w 4 --plain)</td><td class="num">0.434</td><td class="num">23,027.1</td><td class="num">169.5 MB</td><td class="num best">100.0%</td><td class="num best">100.0%</td><td class="num best">100.0%</td><td class="num">75.0%*</td><td class="num">OK</td></tr>
+                <tr class="row-sub"><td class="engine">pdf4rag (CLI, -w 1 --plain)</td><td class="num">1.247</td><td class="num">8,018.0</td><td class="num best">63.3 MB</td><td class="num best">100.0%</td><td class="num best">100.0%</td><td class="num best">100.0%</td><td class="num">75.0%*</td><td class="num">OK</td></tr>
+                <tr class="row-sub"><td class="engine">pdf4rag (CLI, -w 1)</td><td class="num">1.255</td><td class="num">7,969.9</td><td class="num">63.6 MB</td><td class="num best">100.0%</td><td class="num best">100.0%</td><td class="num best">100.0%</td><td class="num">75.0%*</td><td class="num">OK</td></tr>
+                <tr><td class="engine">pdf-inspector 1.27.2 (Markdown)</td><td class="num">2.858</td><td class="num">3,498.3</td><td class="num">222.9 MB</td><td class="num">64.3%</td><td class="num">59.2%</td><td class="num best">100.0%</td><td class="num">75.0%</td><td class="num">OK</td></tr>
+                <tr><td class="engine">pdf_oxide 0.3.78 (Markdown)</td><td class="num">24.228</td><td class="num">412.8</td><td class="num">115.9 MB</td><td class="num best">100.0%</td><td class="num best">100.0%</td><td class="num best">100.0%</td><td class="num best">100.0%</td><td class="num">OK</td></tr>
+                <tr><td class="engine">pdf-extract 0.12.1 (raw text)</td><td class="num">1.643</td><td class="num">6,088.2</td><td class="num">71.4 MB</td><td class="num">99.6%</td><td class="num best">100.0%</td><td class="num muted">—</td><td class="num muted">—</td><td class="num">OK</td></tr>
+                <tr><td class="engine">lopdf 0.48.0 (raw text)</td><td class="num">0.171</td><td class="num">58,573.9</td><td class="num">88.3 MB</td><td class="num">99.6%</td><td class="num best">100.0%</td><td class="num muted">—</td><td class="num muted">—</td><td class="num">OK</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="table-foot">
+            <strong>Figure 2d.</strong> Rust-vs-Rust on 10,000 pages: even on <strong>1 core (<code>-w 1</code>)</strong>, <code>pdf4rag</code> is 2.3× faster than <code>pdf-inspector</code> (3.5× less RAM), 19.3× faster than <code>pdf_oxide</code>, and faster than raw <code>pdf-extract</code>. On 4 cores (<code>-w 4</code>), it is 6.6× faster than <code>pdf-inspector</code> and 56.0× faster than <code>pdf_oxide</code>. <code>lopdf</code> (0.171 s, omitted from bar scale) dumps raw content-stream text with no layout/table parsing.
+          </p>
+        </div>
+
+        <!-- Panel 5: Tier A & Domains -->
         <div id="bench-tier-a" role="tabpanel" aria-labelledby="btab-a" data-group="bench">
           <div class="chart-card" aria-label="Tier A structural accuracy comparison">
             <div class="chart-head">
-              <strong>Tier A structural accuracy</strong>
+              <strong>Tier A structural accuracy (Python &amp; Rust)</strong>
               <span>12 PDFs · 10,122 pages</span>
             </div>
             <div class="acc-grid">
               <div class="acc-card">
                 <div class="acc-title">Ruled table TEDS</div>
                 <div class="q-item lead"><span class="bar-name">pdf4rag</span><div class="bar-track"><div class="bar-fill" style="width:100%"></div></div><span class="bar-val">100.0%</span></div>
-                <div class="q-item"><span class="bar-name">pdfplumber</span><div class="bar-track"><div class="bar-fill" style="width:100%"></div></div><span class="bar-val">100.0%</span></div>
                 <div class="q-item"><span class="bar-name">PyMuPDF4LLM</span><div class="bar-track"><div class="bar-fill" style="width:89.2%"></div></div><span class="bar-val">89.2%</span></div>
                 <div class="q-item"><span class="bar-name">pdf-inspector</span><div class="bar-track"><div class="bar-fill" style="width:80.5%"></div></div><span class="bar-val">80.5%</span></div>
+                <div class="q-item"><span class="bar-name">pdf_oxide</span><div class="bar-track"><div class="bar-fill" style="width:0%"></div></div><span class="bar-val">0.0%</span></div>
               </div>
               <div class="acc-card">
                 <div class="acc-title">Borderless tables</div>
                 <div class="q-item lead"><span class="bar-name">pdf4rag</span><div class="bar-track"><div class="bar-fill" style="width:100%"></div></div><span class="bar-val">100.0%</span></div>
                 <div class="q-item"><span class="bar-name">pdf-inspector</span><div class="bar-track"><div class="bar-fill" style="width:100%"></div></div><span class="bar-val">100.0%</span></div>
                 <div class="q-item"><span class="bar-name">PyMuPDF4LLM</span><div class="bar-track"><div class="bar-fill" style="width:94.7%"></div></div><span class="bar-val">94.7%</span></div>
-                <div class="q-item"><span class="bar-name">pdfplumber</span><div class="bar-track"><div class="bar-fill" style="width:0%"></div></div><span class="bar-val">0.0%</span></div>
+                <div class="q-item"><span class="bar-name">pdf_oxide</span><div class="bar-track"><div class="bar-fill" style="width:0%"></div></div><span class="bar-val">0.0%</span></div>
               </div>
               <div class="acc-card">
                 <div class="acc-title">Heading MHS</div>
                 <div class="q-item lead"><span class="bar-name">pdf4rag</span><div class="bar-track"><div class="bar-fill" style="width:83.8%"></div></div><span class="bar-val">83.8%</span></div>
+                <div class="q-item"><span class="bar-name">pdf_oxide</span><div class="bar-track"><div class="bar-fill" style="width:68.2%"></div></div><span class="bar-val">68.2%</span></div>
                 <div class="q-item"><span class="bar-name">PyMuPDF4LLM</span><div class="bar-track"><div class="bar-fill" style="width:67.1%"></div></div><span class="bar-val">67.1%</span></div>
                 <div class="q-item"><span class="bar-name">pdf-inspector</span><div class="bar-track"><div class="bar-fill" style="width:55.5%"></div></div><span class="bar-val">55.5%</span></div>
-                <div class="q-item"><span class="bar-name">pdfplumber</span><div class="bar-track"><div class="bar-fill" style="width:0%"></div></div><span class="bar-val muted">N/A</span></div>
               </div>
               <div class="acc-card">
                 <div class="acc-title">Rotated text (0°–315°)</div>
                 <div class="q-item lead"><span class="bar-name">pdf4rag</span><div class="bar-track"><div class="bar-fill" style="width:100%"></div></div><span class="bar-val">100.0%</span></div>
+                <div class="q-item"><span class="bar-name">pdf_oxide</span><div class="bar-track"><div class="bar-fill" style="width:87.6%"></div></div><span class="bar-val">87.6%</span></div>
                 <div class="q-item"><span class="bar-name">pdf-inspector</span><div class="bar-track"><div class="bar-fill" style="width:84.2%"></div></div><span class="bar-val">84.2%</span></div>
                 <div class="q-item"><span class="bar-name">PyMuPDF4LLM</span><div class="bar-track"><div class="bar-fill" style="width:65.0%"></div></div><span class="bar-val">65.0%</span></div>
-                <div class="q-item"><span class="bar-name">pdfplumber</span><div class="bar-track"><div class="bar-fill" style="width:49.1%"></div></div><span class="bar-val">49.1%</span></div>
               </div>
             </div>
           </div>
@@ -1760,18 +1897,20 @@
                 </tr>
               </thead>
               <tbody>
-                <tr class="row-lead"><td class="engine">Tier A · pdf4rag (-w 4 / PyO3)</td><td class="num best">99.1%</td><td class="num best">100.0%</td><td class="num best">92.2%</td><td class="num best">100.0%</td><td class="num best">100.0%</td><td class="num best">83.8%</td><td class="num best">100.0%</td><td class="num best">100.0%</td><td class="num best">100.0%</td><td class="num">100%</td></tr>
-                <tr><td class="engine">Tier A · pdf-inspector</td><td class="num">70.3%</td><td class="num">64.0%</td><td class="num">45.5%</td><td class="num">80.5%</td><td class="num">100.0%</td><td class="num">55.5%</td><td class="num">60.0%</td><td class="num">100.0%</td><td class="num">84.2%</td><td class="num">100%</td></tr>
-                <tr><td class="engine">Tier A · PyMuPDF4LLM</td><td class="num">85.3%</td><td class="num">100.0%</td><td class="num">92.2%</td><td class="num">89.2%</td><td class="num">94.7%</td><td class="num">67.1%</td><td class="num">100.0%</td><td class="num">100.0%</td><td class="num">65.0%</td><td class="num warn">75%</td></tr>
-                <tr><td class="engine">Tier A · pdfplumber</td><td class="num">84.5%</td><td class="num">73.3%</td><td class="num">45.5%</td><td class="num">100.0%</td><td class="num">0.0%</td><td class="num muted">—</td><td class="num muted">—</td><td class="num muted">—</td><td class="num">49.1%</td><td class="num">100%</td></tr>
-                <tr class="row-lead"><td class="engine">Domains · pdf4rag (-w 4 / --plain)</td><td class="num best">100.0%</td><td class="num muted">—</td><td class="num muted">—</td><td class="num best">100.0%</td><td class="num muted">—</td><td class="num best">100.0%</td><td class="num best">100.0%</td><td class="num muted">—</td><td class="num muted">—</td><td class="num">100%</td></tr>
-                <tr><td class="engine">Domains · pdf-inspector</td><td class="num">89.5%</td><td class="num muted">—</td><td class="num muted">—</td><td class="num">83.8%</td><td class="num muted">—</td><td class="num">76.7%</td><td class="num">91.1%</td><td class="num muted">—</td><td class="num muted">—</td><td class="num">100%</td></tr>
-                <tr><td class="engine">Domains · PyMuPDF4LLM</td><td class="num">98.8%</td><td class="num muted">—</td><td class="num muted">—</td><td class="num">94.8%</td><td class="num muted">—</td><td class="num best">100.0%</td><td class="num best">100.0%</td><td class="num muted">—</td><td class="num muted">—</td><td class="num warn">88%</td></tr>
+                <tr class="row-lead"><td class="engine">Tier A · pdf4rag (w=1 / w=4)</td><td class="num best">99.1%</td><td class="num best">100.0%</td><td class="num best">92.2%</td><td class="num best">100.0%</td><td class="num best">100.0%</td><td class="num best">83.8%</td><td class="num best">100.0%</td><td class="num best">100.0%</td><td class="num best">100.0%</td><td class="num">100%</td></tr>
+                <tr><td class="engine">Tier A · PyMuPDF4LLM (Python)</td><td class="num">85.3%</td><td class="num">100.0%</td><td class="num">92.2%</td><td class="num">89.2%</td><td class="num">94.7%</td><td class="num">67.1%</td><td class="num">100.0%</td><td class="num">100.0%</td><td class="num">65.0%</td><td class="num warn">75%</td></tr>
+                <tr><td class="engine">Tier A · pdfplumber (Python)</td><td class="num">84.5%</td><td class="num">73.3%</td><td class="num">45.5%</td><td class="num">100.0%</td><td class="num">0.0%</td><td class="num muted">—</td><td class="num muted">—</td><td class="num muted">—</td><td class="num">49.1%</td><td class="num">100%</td></tr>
+                <tr><td class="engine">Tier A · pdf-inspector (Rust/Py)</td><td class="num">70.3%</td><td class="num">64.0%</td><td class="num">45.5%</td><td class="num">80.5%</td><td class="num">100.0%</td><td class="num">55.5%</td><td class="num">60.0%</td><td class="num">100.0%</td><td class="num">84.2%</td><td class="num">100%</td></tr>
+                <tr><td class="engine">Tier A · pdf_oxide (Rust)</td><td class="num">87.1%</td><td class="num">98.8%</td><td class="num">92.2%</td><td class="num">0.0%</td><td class="num">0.0%</td><td class="num">68.2%</td><td class="num">80.0%</td><td class="num">100.0%</td><td class="num">87.6%</td><td class="num">100%</td></tr>
+                <tr class="row-lead"><td class="engine">Domains · pdf4rag (w=1 / w=4)</td><td class="num best">100.0%</td><td class="num muted">—</td><td class="num muted">—</td><td class="num best">100.0%</td><td class="num muted">—</td><td class="num best">100.0%</td><td class="num best">100.0%</td><td class="num muted">—</td><td class="num muted">—</td><td class="num">100%</td></tr>
+                <tr><td class="engine">Domains · PyMuPDF4LLM (Python)</td><td class="num">98.8%</td><td class="num muted">—</td><td class="num muted">—</td><td class="num">94.8%</td><td class="num muted">—</td><td class="num best">100.0%</td><td class="num best">100.0%</td><td class="num muted">—</td><td class="num muted">—</td><td class="num warn">88%</td></tr>
+                <tr><td class="engine">Domains · pdf-inspector (Rust/Py)</td><td class="num">89.5%</td><td class="num muted">—</td><td class="num muted">—</td><td class="num">83.8%</td><td class="num muted">—</td><td class="num">76.7%</td><td class="num">91.1%</td><td class="num muted">—</td><td class="num muted">—</td><td class="num">100%</td></tr>
+                <tr><td class="engine">Domains · pdf_oxide (Rust)</td><td class="num">86.7%</td><td class="num muted">—</td><td class="num muted">—</td><td class="num">37.2%</td><td class="num muted">—</td><td class="num">74.6%</td><td class="num">97.7%</td><td class="num muted">—</td><td class="num muted">—</td><td class="num">100%</td></tr>
               </tbody>
             </table>
           </div>
           <p class="table-foot">
-            <strong>Figure 2c.</strong> Multi-domain documents (financial, medical, research, retail) achieve 100.0% across every metric. Reproduce locally with <code>benchmark/runner.py</code> — see <a href="https://github.com/kalyanraospj/pdf4rag/blob/main/benchmark/README.md">benchmark/README.md</a>.
+            <strong>Figure 2e.</strong> Multi-domain documents (financial, medical, research, retail) achieve 100.0% across every metric. Reproduce locally with <code>benchmark/runner.py</code> — see <a href="https://github.com/kalyanraospj/pdf4rag/blob/main/benchmark/README.md">benchmark/README.md</a>.
           </p>
         </div>
 
@@ -1780,15 +1919,16 @@
           <ul>
             <li><strong>Document-wide relative heading normalization:</strong> Mapping each document's topmost heading tier to <code>#</code> eliminates cross-page drift (Domains MHS: 100.0%, Tier B MHS: 86.7%), while shifting single-tier synthetic Tier A files whose ground truth expects <code>##</code> (Tier A MHS: 83.8%, still +16.7 pp ahead of PyMuPDF4LLM).</li>
             <li><strong>Purely scanned or vector-outlined documents offline:</strong> <code>pdf4rag</code> deliberately ships without bundled Tesseract OCR weights. Image-only pages, rasterized tables (<code>opendataloader-bench</code> #110/#122), and vector-outlined posters (#141) emit placeholders offline unless an OpenAI-compatible Vision LLM endpoint is configured.</li>
-            <li><strong>Figure rendering memory vs. <code>--plain</code>:</strong> Full-page figure extraction (<code>-w 4</code>) peaks at 209.4 MB RSS on high-resolution vector posters in Tier B, compared to 44.8 MB in <code>--plain</code> mode (still ~2× lower than PyMuPDF4LLM's 409.3 MB).</li>
+            <li><strong>Figure rendering memory vs. <code>--plain</code>:</strong> Full-page figure extraction (<code>-w 4</code>) peaks at 210.6 MB RSS on high-resolution vector posters in Tier B, compared to 45.6 MB in <code>--plain</code> mode and 59.6 MB in Python PyO3.</li>
           </ul>
         </aside>
 
         <details class="method">
           <summary>Evaluation methodology &amp; pinned competitor versions</summary>
           <div class="method-body">
-            <p><strong>Run protocol:</strong> Apple Silicon ARM64 (10 CPUs), Python 3.12.13, <code>--no-llm</code>, isolated subprocesses, 2 measured runs + 1 warmup per document (1 run for the 10,000-page stress PDF with a 300 s timeout). Chunking and highlight pixel fidelity are scored separately by <code>benchmark/eval_chunking.py</code>.</p>
-            <p><strong>Pinned versions (<code>benchmark/requirements-bench.txt</code>):</strong> <code>pdf-inspector==1.27.2</code>, <code>pymupdf4llm==2.3</code>, <code>pymupdf==2.3</code>, <code>pdfplumber==0.11.10</code>, <code>pdfminer.six==20260107</code>, <code>pypdf==7.4.1</code>, <code>pdftext==0.7.1</code>, <code>pypdfium2==5.15.2</code>.</p>
+            <p><strong>Run protocol:</strong> Apple Silicon ARM64 (10 CPUs), Python 3.12.13, <code>--no-llm</code>, isolated subprocesses, 2 measured runs + 1 warmup per document (1 run for the 10,000-page stress PDF with a 300 s Python / 120 s Rust timeout). Chunking and highlight pixel fidelity are scored separately by <code>benchmark/eval_chunking.py</code>.</p>
+            <p><strong>Pinned Python versions (<code>benchmark/requirements-bench.txt</code>):</strong> <code>pdf-inspector==1.27.2</code>, <code>pymupdf4llm==2.3</code>, <code>pymupdf==2.3</code>, <code>pdfplumber==0.11.10</code>, <code>pdfminer.six==20260107</code>, <code>pypdf==7.4.1</code>, <code>pdftext==0.7.1</code>, <code>pypdfium2==5.15.2</code>.</p>
+            <p><strong>Pinned Rust crates (<code>benchmark/rust_competitors/Cargo.toml</code>):</strong> <code>pdf_oxide==0.3.78</code>, <code>pdf-inspector==1.27.2</code>, <code>pdf-extract==0.12.1</code>, <code>lopdf==0.48.0</code>.</p>
             <p><strong>Scoring:</strong> Symmetric GFM pipe and HTML <code>&lt;table&gt;</code> parsing against <code>ground-truth/markdown/</code> on <code>opendataloader-bench</code>. Full instructions in <a href="https://github.com/kalyanraospj/pdf4rag/blob/main/benchmark/README.md">benchmark/README.md</a>.</p>
           </div>
         </details>
