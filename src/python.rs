@@ -1,11 +1,11 @@
 //! PyO3 bindings exposing the full parse pipeline to Python as
-//! `guttersnipe.parse(...)`. Mirrors `run_orchestrator` in `main.rs`,
+//! `pdf4rag.parse(...)`. Mirrors `run_orchestrator` in `main.rs`,
 //! reusing the same shared helpers so the CLI and the Python binding stay
 //! behaviorally identical.
 //!
 //! Parallelism still uses worker subprocesses (PDFium is not thread-safe);
 //! see `parser::worker_exe_path` for how the worker binary is located when
-//! this module runs inside a Python process instead of the `guttersnipe` CLI.
+//! this module runs inside a Python process instead of the `pdf4rag` CLI.
 
 use crate::error::Error;
 use crate::llm::LlmConfig;
@@ -235,7 +235,7 @@ fn build_py_result(
     }
 }
 
-/// Parse a PDF into Markdown, matching the `guttersnipe` CLI's behavior and
+/// Parse a PDF into Markdown, matching the `pdf4rag` CLI's behavior and
 /// defaults (`-i/-o/-w/-r/-m/-k`, `--base-url`, `--output-dir`,
 /// `--no-image-summary`, `--plain`).
 #[pyfunction]
@@ -480,8 +480,8 @@ impl From<Error> for PyErr {
 }
 
 #[pymodule]
-#[pyo3(name = "_guttersnipe")]
-fn guttersnipe_native(m: &Bound<'_, PyModule>) -> PyResult<()> {
+#[pyo3(name = "_pdf4rag")]
+fn pdf4rag_native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<ParseResult>()?;
     m.add_function(wrap_pyfunction!(parse, m)?)?;
     m.add_function(wrap_pyfunction!(parse_bytes, m)?)?;

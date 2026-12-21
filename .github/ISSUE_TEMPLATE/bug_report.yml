@@ -13,7 +13,7 @@ body:
     id: version
     attributes:
       label: Version / Commit
-      placeholder: e.g. guttersnipe 0.1.0 (PyPI / cargo / git SHA)
+      placeholder: e.g. pdf4rag 0.1.0 (PyPI / cargo / git SHA)
     validations:
       required: true
   - type: dropdown
@@ -21,7 +21,7 @@ body:
     attributes:
       label: Interface
       options:
-        - CLI (guttersnipe binary)
+        - CLI (pdf4rag binary)
         - Python package (PyO3)
         - Rust library crate
     validations:

@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://kalyanraospj.github.io/guttersnipe/sitemap.xml
+Sitemap: https://kalyanraospj.github.io/pdf4rag/sitemap.xml

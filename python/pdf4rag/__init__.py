@@ -1,7 +1,7 @@
 """Layout-aware PDF -> Markdown parser (Rust core, PyO3 bindings).
 
 Re-exports the native extension's API so callers use
-``guttersnipe.parse(...)`` as documented in the README.
+``pdf4rag.parse(...)`` as documented in the README.
 """
 
 import importlib.util as _ilu
@@ -10,14 +10,14 @@ import platform as _platform
 import sys as _sys
 from pathlib import Path as _Path
 
-# Worker parallelism spawns one `guttersnipe --worker` process per chunk. Inside
+# Worker parallelism spawns one `pdf4rag --worker` process per chunk. Inside
 # a Python process `current_exe()` is the interpreter, so point the Rust side at
 # the binary bundled in this package unless the caller already set it.
 _pkg_dir = _Path(__file__).resolve().parent
-_worker_exe = "guttersnipe.exe" if _sys.platform == "win32" else "guttersnipe"
+_worker_exe = "pdf4rag.exe" if _sys.platform == "win32" else "pdf4rag"
 _worker_bin = _pkg_dir / "bin" / _worker_exe
-if not _os.environ.get("GUTTERSNIPE_WORKER_BIN") and _worker_bin.is_file():
-    _os.environ["GUTTERSNIPE_WORKER_BIN"] = str(_worker_bin)
+if not _os.environ.get("PDF4RAG_WORKER_BIN") and _worker_bin.is_file():
+    _os.environ["PDF4RAG_WORKER_BIN"] = str(_worker_bin)
 
 # Ensure the bundled worker (and in-process PDFium) can discover `pypdfium2_raw`
 # inside the active Python environment without mutating `VIRTUAL_ENV` when
@@ -43,7 +43,7 @@ if (
 ):
     _os.environ["VIRTUAL_ENV"] = _sys.prefix
 
-from ._guttersnipe import ParseResult, parse, parse_batch, parse_bytes  # noqa: E402
+from ._pdf4rag import ParseResult, parse, parse_batch, parse_bytes  # noqa: E402
 
 
 def __getattr__(name: str) -> str:
@@ -51,7 +51,7 @@ def __getattr__(name: str) -> str:
         try:
             from importlib.metadata import version as _version
 
-            return _version("guttersnipe")
+            return _version("pdf4rag")
         except Exception:  # pragma: no cover - source tree / editable install
             return "0.0.0+unknown"
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

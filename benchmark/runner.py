@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Isolated subprocess benchmark runner for guttersnipe vs. Python PDF parsers."""
+"""Isolated subprocess benchmark runner for pdf4rag vs. Python PDF parsers."""
 
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ import psutil
 
 BENCH_DIR = Path(__file__).resolve().parent
 ROOT_DIR = BENCH_DIR.parent
-CLI_BIN = ROOT_DIR / "target" / "release" / "guttersnipe"
+CLI_BIN = ROOT_DIR / "target" / "release" / "pdf4rag"
 ADAPTERS_SCRIPT = BENCH_DIR / "adapters.py"
 RESULTS_DIR = BENCH_DIR / "results"
 
@@ -163,11 +163,11 @@ def execute_single(
 
         if spec.kind == "cli":
             cmd = [str(CLI_BIN), "-i", str(pdf_path), "--output-dir", str(out_dir), "--no-llm"]
-            if spec.name == "guttersnipe_w1":
+            if spec.name == "pdf4rag_w1":
                 cmd.extend(["-w", "1"])
-            elif spec.name == "guttersnipe_w4":
+            elif spec.name == "pdf4rag_w4":
                 cmd.extend(["-w", "4"])
-            elif spec.name == "guttersnipe_plain":
+            elif spec.name == "pdf4rag_plain":
                 cmd.extend(["-w", "4", "--plain"])
             else:
                 raise ValueError(f"Unknown CLI engine: {spec.name}")
@@ -266,7 +266,7 @@ def benchmark(
 ) -> dict[str, Any]:
     if any(ENGINES[e].kind == "cli" for e in engine_names) and not CLI_BIN.is_file():
         raise FileNotFoundError(
-            f"Missing native CLI binary at {CLI_BIN}. Run `cargo build --release --bin guttersnipe` first."
+            f"Missing native CLI binary at {CLI_BIN}. Run `cargo build --release --bin pdf4rag` first."
         )
 
     docs = load_corpus(tiers, limit=limit)

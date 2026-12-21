@@ -1,22 +1,22 @@
-# Multi-stage build for the guttersnipe Python bindings.
+# Multi-stage build for the pdf4rag Python bindings.
 #
-# Stage 1 builds the guttersnipe worker binary + the PyO3 wheel inside the
+# Stage 1 builds the pdf4rag worker binary + the PyO3 wheel inside the
 # official manylinux-based maturin image, so the wheel runs on far older
 # glibc than this (or any) build host provides natively.
 #
 # Stage 2 is a slim runtime image with the wheel installed, ready to
-# `import guttersnipe`.
+# `import pdf4rag`.
 #
 # Build:
-#   docker build -t guttersnipe .
+#   docker build -t pdf4rag .
 #
 # Run (parse a PDF mounted from the host):
-#   docker run --rm -v /path/to/pdfs:/data guttersnipe \
-#       python3 -c "import guttersnipe; print(guttersnipe.parse('/data/input.pdf').markdown[:200])"
+#   docker run --rm -v /path/to/pdfs:/data pdf4rag \
+#       python3 -c "import pdf4rag; print(pdf4rag.parse('/data/input.pdf').markdown[:200])"
 #
 # Extract the wheel to install elsewhere instead of running the image:
-#   docker build -t guttersnipe .
-#   docker create --name gs_extract guttersnipe
+#   docker build -t pdf4rag .
+#   docker create --name gs_extract pdf4rag
 #   docker cp gs_extract:/wheel/. ./dist
 #   docker rm gs_extract
 
@@ -33,12 +33,12 @@
 FROM ghcr.io/pyo3/maturin@sha256:1c897d72a79c083cdea8829662f7b28e7657cf5b0d7f44fb4231e55998cf52ed AS builder
 WORKDIR /io
 COPY . .
-RUN cargo build --release --bin guttersnipe \
-    && mkdir -p python/guttersnipe/bin \
-    && cp target/release/guttersnipe python/guttersnipe/bin/guttersnipe \
+RUN cargo build --release --bin pdf4rag \
+    && mkdir -p python/pdf4rag/bin \
+    && cp target/release/pdf4rag python/pdf4rag/bin/pdf4rag \
     && maturin build --release -i /opt/python/cp312-cp312/bin/python3 --out /wheel
 
 FROM python:3.12-slim
 COPY --from=builder /wheel /wheel
-RUN pip install --no-cache-dir /wheel/guttersnipe-*.whl
+RUN pip install --no-cache-dir /wheel/pdf4rag-*.whl
 WORKDIR /data

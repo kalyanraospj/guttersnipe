@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Build a self-contained abi3 Python wheel (`guttersnipe`) with the release
-# worker binary bundled inside `python/guttersnipe/bin/`.
+# Build a self-contained abi3 Python wheel (`pdf4rag`) with the release
+# worker binary bundled inside `python/pdf4rag/bin/`.
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OUT_DIR="${1:-$ROOT_DIR/target/wheels}"
 PYTHON_EXE="${PYTHON_EXE:-python3}"
@@ -10,14 +10,14 @@ PYTHON_EXE="${PYTHON_EXE:-python3}"
 cd "$ROOT_DIR"
 
 echo "[*] Building release worker binary..."
-cargo build --release --bin guttersnipe
+cargo build --release --bin pdf4rag
 
-mkdir -p "$ROOT_DIR/python/guttersnipe/bin"
-if [[ -f "$ROOT_DIR/target/release/guttersnipe.exe" ]]; then
-    cp "$ROOT_DIR/target/release/guttersnipe.exe" "$ROOT_DIR/python/guttersnipe/bin/guttersnipe.exe"
+mkdir -p "$ROOT_DIR/python/pdf4rag/bin"
+if [[ -f "$ROOT_DIR/target/release/pdf4rag.exe" ]]; then
+    cp "$ROOT_DIR/target/release/pdf4rag.exe" "$ROOT_DIR/python/pdf4rag/bin/pdf4rag.exe"
 else
-    cp "$ROOT_DIR/target/release/guttersnipe" "$ROOT_DIR/python/guttersnipe/bin/guttersnipe"
-    chmod +x "$ROOT_DIR/python/guttersnipe/bin/guttersnipe"
+    cp "$ROOT_DIR/target/release/pdf4rag" "$ROOT_DIR/python/pdf4rag/bin/pdf4rag"
+    chmod +x "$ROOT_DIR/python/pdf4rag/bin/pdf4rag"
 fi
 
 # On macOS 27+, Apple's ld64 can place LC_SYMTAB.stroff at 4 mod 8 when

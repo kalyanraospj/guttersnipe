@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Uniform engine adapters for guttersnipe and open-source Python PDF parsers."""
+"""Uniform engine adapters for pdf4rag and open-source Python PDF parsers."""
 
 from __future__ import annotations
 
@@ -24,45 +24,45 @@ class EngineSpec:
 
 
 ENGINES: dict[str, EngineSpec] = {
-    "guttersnipe_w1": EngineSpec(
-        name="guttersnipe_w1",
-        label="guttersnipe (CLI, -w 1)",
+    "pdf4rag_w1": EngineSpec(
+        name="pdf4rag_w1",
+        label="pdf4rag (CLI, -w 1)",
         kind="cli",
         is_markdown=True,
         supports_tables=True,
         supports_structure=True,
         supports_figures=True,
     ),
-    "guttersnipe_w4": EngineSpec(
-        name="guttersnipe_w4",
-        label="guttersnipe (CLI, -w 4)",
+    "pdf4rag_w4": EngineSpec(
+        name="pdf4rag_w4",
+        label="pdf4rag (CLI, -w 4)",
         kind="cli",
         is_markdown=True,
         supports_tables=True,
         supports_structure=True,
         supports_figures=True,
     ),
-    "guttersnipe_plain": EngineSpec(
-        name="guttersnipe_plain",
-        label="guttersnipe (CLI, -w 4 --plain)",
+    "pdf4rag_plain": EngineSpec(
+        name="pdf4rag_plain",
+        label="pdf4rag (CLI, -w 4 --plain)",
         kind="cli",
         is_markdown=True,
         supports_tables=True,
         supports_structure=True,
         supports_figures=False,
     ),
-    "guttersnipe_py": EngineSpec(
-        name="guttersnipe_py",
-        label="guttersnipe (Python PyO3, w=4)",
+    "pdf4rag_py": EngineSpec(
+        name="pdf4rag_py",
+        label="pdf4rag (Python PyO3, w=4)",
         kind="python",
         is_markdown=True,
         supports_tables=True,
         supports_structure=True,
         supports_figures=True,
     ),
-    "guttersnipe_py_w1": EngineSpec(
-        name="guttersnipe_py_w1",
-        label="guttersnipe (Python PyO3, w=1)",
+    "pdf4rag_py_w1": EngineSpec(
+        name="pdf4rag_py_w1",
+        label="pdf4rag (Python PyO3, w=1)",
         kind="python",
         is_markdown=True,
         supports_tables=True,
@@ -151,13 +151,13 @@ def run_python_engine(engine: str, pdf_path: Path, out_dir: Path) -> dict[str, A
     explicit_tables: list[list[list[str]]] | None = None
     images_extracted: int | None = None
 
-    if engine in ("guttersnipe_py", "guttersnipe_py_w1"):
+    if engine in ("pdf4rag_py", "pdf4rag_py_w1"):
         os.environ["PDF_NO_LLM"] = "1"
-        import guttersnipe
+        import pdf4rag
 
-        workers = 1 if engine == "guttersnipe_py_w1" else 4
+        workers = 1 if engine == "pdf4rag_py_w1" else 4
         t0 = time.perf_counter()
-        res = guttersnipe.parse(
+        res = pdf4rag.parse(
             str(pdf_path),
             output_dir=str(out_dir),
             workers=workers,

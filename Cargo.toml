@@ -1,16 +1,16 @@
 [package]
-name = "guttersnipe"
-version = "0.3.0"
+name = "pdf4rag"
+version = "0.4.0"
 edition = "2021"
-description = "Layout-aware PDF to Markdown parser with table detection and reading-order analysis"
+description = "Layout-aware PDF to Markdown, JSON, and RAG-chunk parser with table detection and reading-order analysis"
 license = "MIT"
 readme = "README.md"
-repository = "https://github.com/kalyanraospj/guttersnipe"
-homepage = "https://github.com/kalyanraospj/guttersnipe"
+repository = "https://github.com/kalyanraospj/pdf4rag"
+homepage = "https://github.com/kalyanraospj/pdf4rag"
 # MSRV. A floor, expressed here rather than pinned in rust-toolchain.toml:
 # image 0.25 and libloading 0.9 need >= 1.88.
 rust-version = "1.88"
-keywords = ["pdf", "markdown", "text-extraction", "pdfium", "table-extraction"]
+keywords = ["pdf", "markdown", "rag", "pdfium", "table-extraction"]
 categories = ["text-processing", "command-line-utilities", "parser-implementations"]
 # Keep the published .crate well under crates.io's 10 MiB ceiling (~3.56 MiB
 # compressed including vendor/libpdfium.so). Exclude Python/Docker/CI/benchmark
@@ -37,11 +37,11 @@ exclude = [
 ]
 
 [[bin]]
-name = "guttersnipe"
+name = "pdf4rag"
 path = "src/main.rs"
 
 [lib]
-name = "guttersnipe"
+name = "pdf4rag"
 path = "src/lib.rs"
 crate-type = ["cdylib", "rlib"]
 

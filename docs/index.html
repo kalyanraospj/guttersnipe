@@ -3,15 +3,15 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>guttersnipe — Deterministic Rust &amp; Python PDF to Markdown, JSON &amp; RAG Parser</title>
-  <meta name="description" content="guttersnipe is a fast, deterministic, layout-aware PDF to Markdown, structured JSON, and RAG-chunk parser built in Rust on PDFium with Python PyO3 bindings. Zero ML dependencies. 10,000 pages in 0.431 s." />
-  <link rel="canonical" href="https://kalyanraospj.github.io/guttersnipe/" />
+  <title>pdf4rag — Deterministic Rust &amp; Python PDF to Markdown, JSON &amp; RAG Parser</title>
+  <meta name="description" content="pdf4rag is a fast, deterministic, layout-aware PDF to Markdown, structured JSON, and RAG-chunk parser built in Rust on PDFium with Python PyO3 bindings. Zero ML dependencies. 10,000 pages in 0.431 s." />
+  <link rel="canonical" href="https://kalyanraospj.github.io/pdf4rag/" />
   <meta property="og:type" content="website" />
-  <meta property="og:title" content="guttersnipe — Deterministic PDF to Markdown, JSON &amp; RAG Parser" />
+  <meta property="og:title" content="pdf4rag — Deterministic PDF to Markdown, JSON &amp; RAG Parser" />
   <meta property="og:description" content="Layout-aware PDF parsing on PDFium: multi-column XY-cut, arbitrary-angle rotated text, ruled/booktabs/zebra/borderless tables, bounding-box JSON, and RAG chunks. 10,000 pages in 0.431 s with zero ML bloat." />
-  <meta property="og:url" content="https://kalyanraospj.github.io/guttersnipe/" />
+  <meta property="og:url" content="https://kalyanraospj.github.io/pdf4rag/" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="guttersnipe — Fast PDF to Markdown &amp; RAG Parser (Rust + Python)" />
+  <meta name="twitter:title" content="pdf4rag — Fast PDF to Markdown &amp; RAG Parser (Rust + Python)" />
   <meta name="twitter:description" content="10,000 pages in 0.431 s, 93.0% Table TEDS &amp; 86.7% Heading MHS on 200 real PDFs, 44.8 MB peak RSS, 100% byte-deterministic, zero unsafe Rust." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -20,14 +20,14 @@
   {
     "@context": "https://schema.org",
     "@type": "SoftwareSourceCode",
-    "name": "guttersnipe",
+    "name": "pdf4rag",
     "description": "Deterministic, layout-aware PDF to Markdown, structured JSON, and RAG-chunk parser written in Rust on PDFium with Python PyO3 bindings. Zero ML dependencies and zero unsafe Rust.",
-    "codeRepository": "https://github.com/kalyanraospj/guttersnipe",
-    "url": "https://kalyanraospj.github.io/guttersnipe/",
-    "downloadUrl": "https://pypi.org/project/guttersnipe/0.3.0/",
+    "codeRepository": "https://github.com/kalyanraospj/pdf4rag",
+    "url": "https://kalyanraospj.github.io/pdf4rag/",
+    "downloadUrl": "https://pypi.org/project/pdf4rag/0.4.0/",
     "license": "https://opensource.org/licenses/MIT",
     "programmingLanguage": ["Rust", "Python"],
-    "softwareVersion": "0.3.0",
+    "softwareVersion": "0.4.0",
     "runtimePlatform": ["Linux", "macOS", "Windows"],
     "keywords": "pdf, pdf to markdown, rag chunking, table extraction, booktabs, pdfium, rust, python, pymupdf4llm alternative, pdfplumber alternative"
   }
@@ -1132,14 +1132,14 @@
     <div class="nav-inner">
       <a class="brand" href="#top">
         <span class="brand-mark" aria-hidden="true">gs</span>
-        <span>guttersnipe</span>
+        <span>pdf4rag</span>
       </a>
       <nav class="nav-links" aria-label="Primary">
         <a href="#capabilities">Overview</a>
         <a href="#install">Install</a>
         <a href="#benchmarks">Benchmarks</a>
         <a href="#architecture">Architecture</a>
-        <a class="nav-gh" href="https://github.com/kalyanraospj/guttersnipe">GitHub ↗</a>
+        <a class="nav-gh" href="https://github.com/kalyanraospj/pdf4rag">GitHub ↗</a>
       </nav>
     </div>
   </header>
@@ -1148,19 +1148,19 @@
     <!-- Hero -->
     <section class="hero" aria-labelledby="hero-title">
       <div class="enter">
-        <a class="release-link" href="https://github.com/kalyanraospj/guttersnipe/releases/tag/v0.3.0">v0.3.0 · MIT · Rust + Python (PyO3)</a>
+        <a class="release-link" href="https://github.com/kalyanraospj/pdf4rag/releases/tag/v0.4.0">v0.4.0 · MIT · Rust + Python (PyO3)</a>
         <h1 id="hero-title">Deterministic PDF parsing <span class="hero-accent">without the ML stack</span></h1>
         <p class="hero-lead">
-          <code>guttersnipe</code> turns raw PDF coordinates into structured Markdown, bounding-box JSON, and RAG chunks on top of PDFium — zero PyTorch/ONNX dependencies, zero <code>unsafe</code> Rust, and byte-identical output across runs.
+          <code>pdf4rag</code> turns raw PDF coordinates into structured Markdown, bounding-box JSON, and RAG chunks on top of PDFium — zero PyTorch/ONNX dependencies, zero <code>unsafe</code> Rust, and byte-identical output across runs.
         </p>
         <div class="cta-row">
-          <a class="btn btn-primary" href="#install">Install v0.3.0</a>
+          <a class="btn btn-primary" href="#install">Install v0.4.0</a>
           <a class="btn" href="#benchmarks">View benchmarks</a>
         </div>
         <div class="pkg-links">
-          <a href="https://pypi.org/project/guttersnipe/0.3.0/">pypi 0.3.0</a>
-          <a href="https://crates.io/crates/guttersnipe/0.3.0">crates.io 0.3.0</a>
-          <a href="https://docs.rs/guttersnipe/0.3.0/guttersnipe/">docs.rs</a>
+          <a href="https://pypi.org/project/pdf4rag/0.4.0/">pypi 0.4.0</a>
+          <a href="https://crates.io/crates/pdf4rag/0.4.0">crates.io 0.4.0</a>
+          <a href="https://docs.rs/pdf4rag/0.4.0/pdf4rag/">docs.rs</a>
           <a href="llms.txt">llms.txt</a>
         </div>
       </div>
@@ -1353,45 +1353,45 @@
 
       <div id="inst-py" role="tabpanel" aria-labelledby="tab-py" data-group="inst">
         <div class="code-win">
-          <div class="code-bar"><span>python · pip install guttersnipe</span><button class="copy-btn" type="button" data-copy="code-py">Copy</button></div>
-          <pre><code id="code-py">pip install guttersnipe
+          <div class="code-bar"><span>python · pip install pdf4rag</span><button class="copy-btn" type="button" data-copy="code-py">Copy</button></div>
+          <pre><code id="code-py">pip install pdf4rag
 
-<span class="tok-k">import</span> json, guttersnipe
+<span class="tok-k">import</span> json, pdf4rag
 
 <span class="tok-c"># File parse → Markdown, per-page dict, bbox blocks, and RAG chunks</span>
-res = guttersnipe.parse(<span class="tok-s">"paper.pdf"</span>, output_dir=<span class="tok-s">"out/"</span>, workers=4)
+res = pdf4rag.parse(<span class="tok-s">"paper.pdf"</span>, output_dir=<span class="tok-s">"out/"</span>, workers=4)
 chunks = res.chunks(max_tokens=384, overlap=0)
 doc = json.loads(res.to_json(max_tokens=384))
 
 <span class="tok-c"># Zero-disk in-memory parse for APIs &amp; serverless handlers</span>
 <span class="tok-k">with</span> open(<span class="tok-s">"paper.pdf"</span>, <span class="tok-s">"rb"</span>) <span class="tok-k">as</span> f:
-    mem = guttersnipe.parse_bytes(f.read(), name=<span class="tok-s">"paper.pdf"</span>, plain=<span class="tok-k">True</span>)</code></pre>
+    mem = pdf4rag.parse_bytes(f.read(), name=<span class="tok-s">"paper.pdf"</span>, plain=<span class="tok-k">True</span>)</code></pre>
         </div>
       </div>
 
       <div id="inst-cli" role="tabpanel" aria-labelledby="tab-cli" data-group="inst">
         <div class="code-win">
-          <div class="code-bar"><span>shell · cargo install guttersnipe</span><button class="copy-btn" type="button" data-copy="code-cli">Copy</button></div>
-          <pre><code id="code-cli">cargo install guttersnipe
+          <div class="code-bar"><span>shell · cargo install pdf4rag</span><button class="copy-btn" type="button" data-copy="code-cli">Copy</button></div>
+          <pre><code id="code-cli">cargo install pdf4rag
 
 <span class="tok-c"># Offline, byte-deterministic Markdown + extracted PNG figures</span>
-guttersnipe -i paper.pdf --output-dir out/ --no-llm
+pdf4rag -i paper.pdf --output-dir out/ --no-llm
 
 <span class="tok-c"># Fast content-only mode (no page markers or figure rendering)</span>
-guttersnipe -i paper.pdf --plain --no-llm -w 4
+pdf4rag -i paper.pdf --plain --no-llm -w 4
 
 <span class="tok-c"># Structured JSON with bounding boxes &amp; semantic RAG chunks</span>
-guttersnipe -i paper.pdf --output-dir out/ --format json --max-chunk-tokens 384 --no-llm</code></pre>
+pdf4rag -i paper.pdf --output-dir out/ --format json --max-chunk-tokens 384 --no-llm</code></pre>
         </div>
       </div>
 
       <div id="inst-rs" role="tabpanel" aria-labelledby="tab-rs" data-group="inst">
         <div class="code-win">
-          <div class="code-bar"><span>rust · cargo add guttersnipe</span><button class="copy-btn" type="button" data-copy="code-rs">Copy</button></div>
+          <div class="code-bar"><span>rust · cargo add pdf4rag</span><button class="copy-btn" type="button" data-copy="code-rs">Copy</button></div>
           <pre><code id="code-rs"><span class="tok-k">use</span> std::path::Path;
-<span class="tok-k">use</span> guttersnipe::{parse_pdf, resolve_output_paths, ParseOptions};
+<span class="tok-k">use</span> pdf4rag::{parse_pdf, resolve_output_paths, ParseOptions};
 
-<span class="tok-k">fn</span> main() -&gt; Result&lt;(), guttersnipe::Error&gt; {
+<span class="tok-k">fn</span> main() -&gt; Result&lt;(), pdf4rag::Error&gt; {
     <span class="tok-k">let</span> (pdf, _dir, assets, md) =
         resolve_output_paths(Path::new(<span class="tok-s">"paper.pdf"</span>), None, Some(Path::new(<span class="tok-s">"out/"</span>)))?;
     <span class="tok-k">let</span> opts = ParseOptions { num_workers: 4, image_summary: <span class="tok-k">false</span>, ..Default::default() };
@@ -1405,9 +1405,9 @@ guttersnipe -i paper.pdf --output-dir out/ --format json --max-chunk-tokens 384 
       <div id="inst-docker" role="tabpanel" aria-labelledby="tab-docker" data-group="inst">
         <div class="code-win">
           <div class="code-bar"><span>docker · zero host setup</span><button class="copy-btn" type="button" data-copy="code-docker">Copy</button></div>
-          <pre><code id="code-docker">docker build -t guttersnipe .
-docker run --rm -v /path/to/pdfs:/data guttersnipe \
-  python3 -c <span class="tok-s">"import guttersnipe; print(guttersnipe.parse('/data/input.pdf').markdown[:300])"</span></code></pre>
+          <pre><code id="code-docker">docker build -t pdf4rag .
+docker run --rm -v /path/to/pdfs:/data pdf4rag \
+  python3 -c <span class="tok-s">"import pdf4rag; print(pdf4rag.parse('/data/input.pdf').markdown[:300])"</span></code></pre>
         </div>
       </div>
 
@@ -1420,7 +1420,7 @@ docker run --rm -v /path/to/pdfs:/data guttersnipe \
     <section class="block" id="benchmarks">
       <div class="sec-head">
         <div>
-          <div class="sec-kicker">Benchmarks · v0.3.0</div>
+          <div class="sec-kicker">Benchmarks · v0.4.0</div>
           <h2>Measured across 13 engines, warts included</h2>
         </div>
         <p class="sec-sub">
@@ -1446,9 +1446,9 @@ docker run --rm -v /path/to/pdfs:/data guttersnipe \
             </div>
             <div class="bars-wrap">
               <div class="bar-row hdr"><span>Engine</span><span></span><span style="text-align:right">Wall p/s</span><span style="text-align:right">Peak RSS</span></div>
-              <div class="bar-row lead"><span class="bar-name">guttersnipe CLI (-w 4 --plain)</span><div class="bar-track is-grid"><div class="bar-fill" style="width:100%"></div></div><span class="bar-val">54.6 p/s</span><span class="bar-rss">44.8 MB</span></div>
-              <div class="bar-row sub"><span class="bar-name">guttersnipe CLI (-w 4)</span><div class="bar-track is-grid"><div class="bar-fill" style="width:67.2%"></div></div><span class="bar-val">36.7 p/s</span><span class="bar-rss">209.4 MB</span></div>
-              <div class="bar-row sub"><span class="bar-name">guttersnipe PyO3 (w=4)</span><div class="bar-track is-grid"><div class="bar-fill" style="width:44.9%"></div></div><span class="bar-val">24.5 p/s</span><span class="bar-rss">59.7 MB</span></div>
+              <div class="bar-row lead"><span class="bar-name">pdf4rag CLI (-w 4 --plain)</span><div class="bar-track is-grid"><div class="bar-fill" style="width:100%"></div></div><span class="bar-val">54.6 p/s</span><span class="bar-rss">44.8 MB</span></div>
+              <div class="bar-row sub"><span class="bar-name">pdf4rag CLI (-w 4)</span><div class="bar-track is-grid"><div class="bar-fill" style="width:67.2%"></div></div><span class="bar-val">36.7 p/s</span><span class="bar-rss">209.4 MB</span></div>
+              <div class="bar-row sub"><span class="bar-name">pdf4rag PyO3 (w=4)</span><div class="bar-track is-grid"><div class="bar-fill" style="width:44.9%"></div></div><span class="bar-val">24.5 p/s</span><span class="bar-rss">59.7 MB</span></div>
               <div class="bar-row"><span class="bar-name">pypdfium2 (raw)</span><div class="bar-track is-grid"><div class="bar-fill" style="width:27.3%"></div></div><span class="bar-val">14.9 p/s</span><span class="bar-rss">53.1 MB</span></div>
               <div class="bar-row"><span class="bar-name">pdf-inspector (Rust/PyO3)</span><div class="bar-track is-grid"><div class="bar-fill" style="width:23.3%"></div></div><span class="bar-val">12.7 p/s</span><span class="bar-rss">171.3 MB</span></div>
               <div class="bar-row"><span class="bar-name">pypdf</span><div class="bar-track is-grid"><div class="bar-fill" style="width:16.7%"></div></div><span class="bar-val">9.1 p/s</span><span class="bar-rss">120.5 MB</span></div>
@@ -1470,14 +1470,14 @@ docker run --rm -v /path/to/pdfs:/data guttersnipe \
 
             <div class="q-group">
               <div class="q-label"><span>Text similarity</span><span>200 PDFs</span></div>
-              <div class="q-item lead best"><span class="bar-name">guttersnipe</span><div class="bar-track"><div class="bar-fill" style="width:94.6%"></div></div><span class="bar-val">94.6%</span></div>
+              <div class="q-item lead best"><span class="bar-name">pdf4rag</span><div class="bar-track"><div class="bar-fill" style="width:94.6%"></div></div><span class="bar-val">94.6%</span></div>
               <div class="q-item"><span class="bar-name">PyMuPDF4LLM</span><div class="bar-track"><div class="bar-fill" style="width:93.6%"></div></div><span class="bar-val">93.6%</span></div>
               <div class="q-item"><span class="bar-name">pdf-inspector</span><div class="bar-track"><div class="bar-fill" style="width:92.7%"></div></div><span class="bar-val">92.7%</span></div>
             </div>
 
             <div class="q-group">
               <div class="q-label"><span>Table TEDS</span><span>42 PDFs · 54 tables</span></div>
-              <div class="q-item lead best"><span class="bar-name">guttersnipe</span><div class="bar-track"><div class="bar-fill" style="width:93.0%"></div></div><span class="bar-val">93.0%</span></div>
+              <div class="q-item lead best"><span class="bar-name">pdf4rag</span><div class="bar-track"><div class="bar-fill" style="width:93.0%"></div></div><span class="bar-val">93.0%</span></div>
               <div class="q-item"><span class="bar-name">pdf-inspector</span><div class="bar-track"><div class="bar-fill" style="width:77.8%"></div></div><span class="bar-val">77.8%</span></div>
               <div class="q-item"><span class="bar-name">PyMuPDF4LLM</span><div class="bar-track"><div class="bar-fill" style="width:76.8%"></div></div><span class="bar-val">76.8%</span></div>
               <div class="q-item"><span class="bar-name">pdfplumber</span><div class="bar-track"><div class="bar-fill" style="width:42.5%"></div></div><span class="bar-val">42.5%</span></div>
@@ -1485,7 +1485,7 @@ docker run --rm -v /path/to/pdfs:/data guttersnipe \
 
             <div class="q-group">
               <div class="q-label"><span>Heading MHS</span><span>108 PDFs · 197 headings</span></div>
-              <div class="q-item lead best"><span class="bar-name">guttersnipe</span><div class="bar-track"><div class="bar-fill" style="width:86.7%"></div></div><span class="bar-val">86.7%</span></div>
+              <div class="q-item lead best"><span class="bar-name">pdf4rag</span><div class="bar-track"><div class="bar-fill" style="width:86.7%"></div></div><span class="bar-val">86.7%</span></div>
               <div class="q-item"><span class="bar-name">PyMuPDF4LLM</span><div class="bar-track"><div class="bar-fill" style="width:84.5%"></div></div><span class="bar-val">84.5%</span></div>
               <div class="q-item"><span class="bar-name">pdf-inspector</span><div class="bar-track"><div class="bar-fill" style="width:70.7%"></div></div><span class="bar-val">70.7%</span></div>
             </div>
@@ -1514,9 +1514,9 @@ docker run --rm -v /path/to/pdfs:/data guttersnipe \
               </tr>
             </thead>
             <tbody>
-              <tr class="row-lead"><td class="engine">guttersnipe (CLI, -w 4 --plain)</td><td class="num best">54.6</td><td class="num">54.6</td><td class="num best">44.8 MB</td><td class="num best">94.6%</td><td class="num best">92.6%</td><td class="num best">11.4%</td><td class="num best">93.0%</td><td class="num best">86.7%</td><td class="num">100%</td></tr>
-              <tr class="row-sub"><td class="engine">guttersnipe (CLI, -w 4)</td><td class="num">36.7</td><td class="num">36.7</td><td class="num">209.4 MB</td><td class="num best">94.6%</td><td class="num best">92.6%</td><td class="num best">11.4%</td><td class="num best">93.0%</td><td class="num best">86.7%</td><td class="num">100%</td></tr>
-              <tr class="row-sub"><td class="engine">guttersnipe (PyO3, w=4)</td><td class="num">24.5</td><td class="num">177.4</td><td class="num">59.7 MB</td><td class="num best">94.6%</td><td class="num best">92.6%</td><td class="num best">11.4%</td><td class="num best">93.0%</td><td class="num best">86.7%</td><td class="num">100%</td></tr>
+              <tr class="row-lead"><td class="engine">pdf4rag (CLI, -w 4 --plain)</td><td class="num best">54.6</td><td class="num">54.6</td><td class="num best">44.8 MB</td><td class="num best">94.6%</td><td class="num best">92.6%</td><td class="num best">11.4%</td><td class="num best">93.0%</td><td class="num best">86.7%</td><td class="num">100%</td></tr>
+              <tr class="row-sub"><td class="engine">pdf4rag (CLI, -w 4)</td><td class="num">36.7</td><td class="num">36.7</td><td class="num">209.4 MB</td><td class="num best">94.6%</td><td class="num best">92.6%</td><td class="num best">11.4%</td><td class="num best">93.0%</td><td class="num best">86.7%</td><td class="num">100%</td></tr>
+              <tr class="row-sub"><td class="engine">pdf4rag (PyO3, w=4)</td><td class="num">24.5</td><td class="num">177.4</td><td class="num">59.7 MB</td><td class="num best">94.6%</td><td class="num best">92.6%</td><td class="num best">11.4%</td><td class="num best">93.0%</td><td class="num best">86.7%</td><td class="num">100%</td></tr>
               <tr><td class="engine">pdf-inspector (Rust/PyO3)</td><td class="num">12.7</td><td class="num">94.2</td><td class="num">171.3 MB</td><td class="num">92.7%</td><td class="num">90.4%</td><td class="num">14.9%</td><td class="num">77.8%</td><td class="num">70.7%</td><td class="num">100%</td></tr>
               <tr><td class="engine">PyMuPDF4LLM</td><td class="num">1.5</td><td class="num">2.3</td><td class="num">409.3 MB</td><td class="num">93.6%</td><td class="num">91.5%</td><td class="num">13.7%</td><td class="num">76.8%</td><td class="num">84.5%</td><td class="num warn">40%</td></tr>
               <tr><td class="engine">pypdfium2 (raw)</td><td class="num">14.9</td><td class="num best">196.8</td><td class="num">53.1 MB</td><td class="num">90.6%</td><td class="num">88.4%</td><td class="num">20.8%</td><td class="num muted">—</td><td class="num muted">—</td><td class="num">100%</td></tr>
@@ -1542,11 +1542,11 @@ docker run --rm -v /path/to/pdfs:/data guttersnipe \
           </div>
           <div class="bars-wrap">
             <div class="bar-row hdr"><span>Engine</span><span></span><span style="text-align:right">Pages/sec</span><span style="text-align:right">Peak RSS</span></div>
-            <div class="bar-row lead"><span class="bar-name">guttersnipe CLI (-w 4)</span><div class="bar-track is-grid"><div class="bar-fill" style="width:92.7%"></div></div><span class="bar-val">23,182.5</span><span class="bar-rss">168.3 MB</span></div>
-            <div class="bar-row sub"><span class="bar-name">guttersnipe CLI (-w 4 --plain)</span><div class="bar-track is-grid"><div class="bar-fill" style="width:90.4%"></div></div><span class="bar-val">22,596.7</span><span class="bar-rss">167.9 MB</span></div>
-            <div class="bar-row sub"><span class="bar-name">guttersnipe PyO3 (w=4)</span><div class="bar-track is-grid"><div class="bar-fill" style="width:84.8%"></div></div><span class="bar-val">21,191.4</span><span class="bar-rss">212.3 MB</span></div>
+            <div class="bar-row lead"><span class="bar-name">pdf4rag CLI (-w 4)</span><div class="bar-track is-grid"><div class="bar-fill" style="width:92.7%"></div></div><span class="bar-val">23,182.5</span><span class="bar-rss">168.3 MB</span></div>
+            <div class="bar-row sub"><span class="bar-name">pdf4rag CLI (-w 4 --plain)</span><div class="bar-track is-grid"><div class="bar-fill" style="width:90.4%"></div></div><span class="bar-val">22,596.7</span><span class="bar-rss">167.9 MB</span></div>
+            <div class="bar-row sub"><span class="bar-name">pdf4rag PyO3 (w=4)</span><div class="bar-track is-grid"><div class="bar-fill" style="width:84.8%"></div></div><span class="bar-val">21,191.4</span><span class="bar-rss">212.3 MB</span></div>
             <div class="bar-row"><span class="bar-name">pypdfium2 (raw)</span><div class="bar-track is-grid"><div class="bar-fill" style="width:62.6%"></div></div><span class="bar-val">15,640.1</span><span class="bar-rss">72.4 MB</span></div>
-            <div class="bar-row sub"><span class="bar-name">guttersnipe CLI (-w 1)</span><div class="bar-track is-grid"><div class="bar-fill" style="width:31.7%"></div></div><span class="bar-val">7,913.3</span><span class="bar-rss">62.9 MB</span></div>
+            <div class="bar-row sub"><span class="bar-name">pdf4rag CLI (-w 1)</span><div class="bar-track is-grid"><div class="bar-fill" style="width:31.7%"></div></div><span class="bar-val">7,913.3</span><span class="bar-rss">62.9 MB</span></div>
             <div class="bar-row"><span class="bar-name">PyMuPDF (raw)</span><div class="bar-track is-grid"><div class="bar-fill" style="width:14.8%"></div></div><span class="bar-val">3,696.7</span><span class="bar-rss">78.9 MB</span></div>
             <div class="bar-row"><span class="bar-name">pdf-inspector (Rust/PyO3)</span><div class="bar-track is-grid"><div class="bar-fill" style="width:11.4%"></div></div><span class="bar-val">2,854.2</span><span class="bar-rss">233.2 MB</span></div>
             <div class="bar-row"><span class="bar-name">pypdf (raw)</span><div class="bar-track is-grid"><div class="bar-fill" style="width:9.4%"></div></div><span class="bar-val">2,343.6</span><span class="bar-rss">116.1 MB</span></div>
@@ -1575,10 +1575,10 @@ docker run --rm -v /path/to/pdfs:/data guttersnipe \
               </tr>
             </thead>
             <tbody>
-              <tr class="row-lead"><td class="engine">guttersnipe (CLI, -w 4)</td><td class="num best">0.431</td><td class="num best">23,182.5</td><td class="num">168.3 MB</td><td class="num best">100.0%</td><td class="num best">100.0%</td><td class="num best">100.0%</td><td class="num">75.0%*</td><td class="num">OK</td></tr>
-              <tr class="row-sub"><td class="engine">guttersnipe (CLI, -w 4 --plain)</td><td class="num">0.443</td><td class="num">22,596.7</td><td class="num">167.9 MB</td><td class="num best">100.0%</td><td class="num best">100.0%</td><td class="num best">100.0%</td><td class="num">75.0%*</td><td class="num">OK</td></tr>
-              <tr class="row-sub"><td class="engine">guttersnipe (PyO3, w=4)</td><td class="num">0.472</td><td class="num">21,191.4</td><td class="num">212.3 MB</td><td class="num best">100.0%</td><td class="num best">100.0%</td><td class="num best">100.0%</td><td class="num">75.0%*</td><td class="num">OK</td></tr>
-              <tr class="row-sub"><td class="engine">guttersnipe (CLI, -w 1)</td><td class="num">1.264</td><td class="num">7,913.3</td><td class="num best">62.9 MB</td><td class="num best">100.0%</td><td class="num best">100.0%</td><td class="num best">100.0%</td><td class="num">75.0%*</td><td class="num">OK</td></tr>
+              <tr class="row-lead"><td class="engine">pdf4rag (CLI, -w 4)</td><td class="num best">0.431</td><td class="num best">23,182.5</td><td class="num">168.3 MB</td><td class="num best">100.0%</td><td class="num best">100.0%</td><td class="num best">100.0%</td><td class="num">75.0%*</td><td class="num">OK</td></tr>
+              <tr class="row-sub"><td class="engine">pdf4rag (CLI, -w 4 --plain)</td><td class="num">0.443</td><td class="num">22,596.7</td><td class="num">167.9 MB</td><td class="num best">100.0%</td><td class="num best">100.0%</td><td class="num best">100.0%</td><td class="num">75.0%*</td><td class="num">OK</td></tr>
+              <tr class="row-sub"><td class="engine">pdf4rag (PyO3, w=4)</td><td class="num">0.472</td><td class="num">21,191.4</td><td class="num">212.3 MB</td><td class="num best">100.0%</td><td class="num best">100.0%</td><td class="num best">100.0%</td><td class="num">75.0%*</td><td class="num">OK</td></tr>
+              <tr class="row-sub"><td class="engine">pdf4rag (CLI, -w 1)</td><td class="num">1.264</td><td class="num">7,913.3</td><td class="num best">62.9 MB</td><td class="num best">100.0%</td><td class="num best">100.0%</td><td class="num best">100.0%</td><td class="num">75.0%*</td><td class="num">OK</td></tr>
               <tr><td class="engine">pypdfium2 (raw)</td><td class="num">0.639</td><td class="num">15,640.1</td><td class="num">72.4 MB</td><td class="num">99.6%</td><td class="num">100.0%</td><td class="num muted">—</td><td class="num muted">—</td><td class="num">OK</td></tr>
               <tr><td class="engine">PyMuPDF (raw)</td><td class="num">2.705</td><td class="num">3,696.7</td><td class="num">78.9 MB</td><td class="num">99.6%</td><td class="num">100.0%</td><td class="num muted">—</td><td class="num muted">—</td><td class="num">OK</td></tr>
               <tr><td class="engine">pdf-inspector (Rust/PyO3)</td><td class="num">3.503</td><td class="num">2,854.2</td><td class="num">233.2 MB</td><td class="num">64.3%</td><td class="num">59.2%</td><td class="num">100.0%</td><td class="num">75.0%</td><td class="num">OK</td></tr>
@@ -1591,7 +1591,7 @@ docker run --rm -v /path/to/pdfs:/data guttersnipe \
           </table>
         </div>
         <div class="table-foot">
-          <span>guttersnipe -w 4 finishes 8.1× faster than pdf-inspector and 85.9× faster with 32.0× lower peak RSS than pdfplumber. *All 10,000 chapter headings match 100% by text (normalized to # while synthetic GT expects ##).</span>
+          <span>pdf4rag -w 4 finishes 8.1× faster than pdf-inspector and 85.9× faster with 32.0× lower peak RSS than pdfplumber. *All 10,000 chapter headings match 100% by text (normalized to # while synthetic GT expects ##).</span>
         </div>
       </div>
 
@@ -1605,28 +1605,28 @@ docker run --rm -v /path/to/pdfs:/data guttersnipe \
           <div class="acc-grid">
             <div class="acc-card">
               <div class="acc-title">Ruled table TEDS</div>
-              <div class="q-item lead"><span class="bar-name">guttersnipe</span><div class="bar-track"><div class="bar-fill" style="width:100%"></div></div><span class="bar-val">100.0%</span></div>
+              <div class="q-item lead"><span class="bar-name">pdf4rag</span><div class="bar-track"><div class="bar-fill" style="width:100%"></div></div><span class="bar-val">100.0%</span></div>
               <div class="q-item"><span class="bar-name">pdfplumber</span><div class="bar-track"><div class="bar-fill" style="width:100%"></div></div><span class="bar-val">100.0%</span></div>
               <div class="q-item"><span class="bar-name">PyMuPDF4LLM</span><div class="bar-track"><div class="bar-fill" style="width:89.2%"></div></div><span class="bar-val">89.2%</span></div>
               <div class="q-item"><span class="bar-name">pdf-inspector</span><div class="bar-track"><div class="bar-fill" style="width:80.5%"></div></div><span class="bar-val">80.5%</span></div>
             </div>
             <div class="acc-card">
               <div class="acc-title">Borderless tables</div>
-              <div class="q-item lead"><span class="bar-name">guttersnipe</span><div class="bar-track"><div class="bar-fill" style="width:100%"></div></div><span class="bar-val">100.0%</span></div>
+              <div class="q-item lead"><span class="bar-name">pdf4rag</span><div class="bar-track"><div class="bar-fill" style="width:100%"></div></div><span class="bar-val">100.0%</span></div>
               <div class="q-item"><span class="bar-name">pdf-inspector</span><div class="bar-track"><div class="bar-fill" style="width:100%"></div></div><span class="bar-val">100.0%</span></div>
               <div class="q-item"><span class="bar-name">PyMuPDF4LLM</span><div class="bar-track"><div class="bar-fill" style="width:94.7%"></div></div><span class="bar-val">94.7%</span></div>
               <div class="q-item"><span class="bar-name">pdfplumber</span><div class="bar-track"><div class="bar-fill" style="width:0%"></div></div><span class="bar-val">0.0%</span></div>
             </div>
             <div class="acc-card">
               <div class="acc-title">Heading MHS</div>
-              <div class="q-item lead"><span class="bar-name">guttersnipe</span><div class="bar-track"><div class="bar-fill" style="width:83.8%"></div></div><span class="bar-val">83.8%</span></div>
+              <div class="q-item lead"><span class="bar-name">pdf4rag</span><div class="bar-track"><div class="bar-fill" style="width:83.8%"></div></div><span class="bar-val">83.8%</span></div>
               <div class="q-item"><span class="bar-name">PyMuPDF4LLM</span><div class="bar-track"><div class="bar-fill" style="width:67.1%"></div></div><span class="bar-val">67.1%</span></div>
               <div class="q-item"><span class="bar-name">pdf-inspector</span><div class="bar-track"><div class="bar-fill" style="width:55.5%"></div></div><span class="bar-val">55.5%</span></div>
               <div class="q-item"><span class="bar-name">pdfplumber</span><div class="bar-track"><div class="bar-fill" style="width:0%"></div></div><span class="bar-val muted">N/A</span></div>
             </div>
             <div class="acc-card">
               <div class="acc-title">Rotated text (0°–315°)</div>
-              <div class="q-item lead"><span class="bar-name">guttersnipe</span><div class="bar-track"><div class="bar-fill" style="width:100%"></div></div><span class="bar-val">100.0%</span></div>
+              <div class="q-item lead"><span class="bar-name">pdf4rag</span><div class="bar-track"><div class="bar-fill" style="width:100%"></div></div><span class="bar-val">100.0%</span></div>
               <div class="q-item"><span class="bar-name">pdf-inspector</span><div class="bar-track"><div class="bar-fill" style="width:84.2%"></div></div><span class="bar-val">84.2%</span></div>
               <div class="q-item"><span class="bar-name">PyMuPDF4LLM</span><div class="bar-track"><div class="bar-fill" style="width:65.0%"></div></div><span class="bar-val">65.0%</span></div>
               <div class="q-item"><span class="bar-name">pdfplumber</span><div class="bar-track"><div class="bar-fill" style="width:49.1%"></div></div><span class="bar-val">49.1%</span></div>
@@ -1653,18 +1653,18 @@ docker run --rm -v /path/to/pdfs:/data guttersnipe \
               </tr>
             </thead>
             <tbody>
-              <tr class="row-lead"><td class="engine">Tier A · guttersnipe (-w 4 / PyO3)</td><td class="num best">99.1%</td><td class="num best">100.0%</td><td class="num best">92.2%</td><td class="num best">100.0%</td><td class="num best">100.0%</td><td class="num best">83.8%</td><td class="num best">100.0%</td><td class="num best">100.0%</td><td class="num best">100.0%</td><td class="num">100%</td></tr>
+              <tr class="row-lead"><td class="engine">Tier A · pdf4rag (-w 4 / PyO3)</td><td class="num best">99.1%</td><td class="num best">100.0%</td><td class="num best">92.2%</td><td class="num best">100.0%</td><td class="num best">100.0%</td><td class="num best">83.8%</td><td class="num best">100.0%</td><td class="num best">100.0%</td><td class="num best">100.0%</td><td class="num">100%</td></tr>
               <tr><td class="engine">Tier A · pdf-inspector</td><td class="num">70.3%</td><td class="num">64.0%</td><td class="num">45.5%</td><td class="num">80.5%</td><td class="num">100.0%</td><td class="num">55.5%</td><td class="num">60.0%</td><td class="num">100.0%</td><td class="num">84.2%</td><td class="num">100%</td></tr>
               <tr><td class="engine">Tier A · PyMuPDF4LLM</td><td class="num">85.3%</td><td class="num">100.0%</td><td class="num">92.2%</td><td class="num">89.2%</td><td class="num">94.7%</td><td class="num">67.1%</td><td class="num">100.0%</td><td class="num">100.0%</td><td class="num">65.0%</td><td class="num warn">75%</td></tr>
               <tr><td class="engine">Tier A · pdfplumber</td><td class="num">84.5%</td><td class="num">73.3%</td><td class="num">45.5%</td><td class="num">100.0%</td><td class="num">0.0%</td><td class="num muted">—</td><td class="num muted">—</td><td class="num muted">—</td><td class="num">49.1%</td><td class="num">100%</td></tr>
-              <tr class="row-lead"><td class="engine">Domains · guttersnipe (-w 4 / --plain)</td><td class="num best">100.0%</td><td class="num muted">—</td><td class="num muted">—</td><td class="num best">100.0%</td><td class="num muted">—</td><td class="num best">100.0%</td><td class="num best">100.0%</td><td class="num muted">—</td><td class="num muted">—</td><td class="num">100%</td></tr>
+              <tr class="row-lead"><td class="engine">Domains · pdf4rag (-w 4 / --plain)</td><td class="num best">100.0%</td><td class="num muted">—</td><td class="num muted">—</td><td class="num best">100.0%</td><td class="num muted">—</td><td class="num best">100.0%</td><td class="num best">100.0%</td><td class="num muted">—</td><td class="num muted">—</td><td class="num">100%</td></tr>
               <tr><td class="engine">Domains · pdf-inspector</td><td class="num">89.5%</td><td class="num muted">—</td><td class="num muted">—</td><td class="num">83.8%</td><td class="num muted">—</td><td class="num">76.7%</td><td class="num">91.1%</td><td class="num muted">—</td><td class="num muted">—</td><td class="num">100%</td></tr>
               <tr><td class="engine">Domains · PyMuPDF4LLM</td><td class="num">98.8%</td><td class="num muted">—</td><td class="num muted">—</td><td class="num">94.8%</td><td class="num muted">—</td><td class="num best">100.0%</td><td class="num best">100.0%</td><td class="num muted">—</td><td class="num muted">—</td><td class="num warn">88%</td></tr>
             </tbody>
           </table>
         </div>
         <div class="table-foot">
-          <span>Domains achieve 100.0% across every metric (Text Sim, NID, Chunk Order, TEDS, Cell F1, Heading MHS, List F1, Hyphen Acc, Fig Acc). Reproduce locally via benchmark/runner.py — see <a href="https://github.com/kalyanraospj/guttersnipe/blob/main/benchmark/README.md">benchmark/README.md</a>.</span>
+          <span>Domains achieve 100.0% across every metric (Text Sim, NID, Chunk Order, TEDS, Cell F1, Heading MHS, List F1, Hyphen Acc, Fig Acc). Reproduce locally via benchmark/runner.py — see <a href="https://github.com/kalyanraospj/pdf4rag/blob/main/benchmark/README.md">benchmark/README.md</a>.</span>
         </div>
       </div>
 
@@ -1683,7 +1683,7 @@ docker run --rm -v /path/to/pdfs:/data guttersnipe \
         <div class="method-body">
           <p><strong>Run protocol:</strong> Apple Silicon ARM64 (10 CPUs), Python 3.12.13, --no-llm, isolated subprocesses, 2 measured runs + 1 warmup per document (1 run for the 10,000-page stress PDF with a 300 s timeout).</p>
           <p><strong>Pinned versions (benchmark/requirements-bench.txt):</strong> pdf-inspector==1.27.2, pymupdf4llm==2.3, pymupdf==2.3, pdfplumber==0.11.10, pdfminer.six==20260107, pypdf==7.4.1, pdftext==0.7.1, pypdfium2==5.15.2.</p>
-          <p><strong>Scoring:</strong> Symmetric GFM pipe and HTML &lt;table&gt; parsing against ground-truth/markdown/ on opendataloader-bench. Reproduce with <a href="https://github.com/kalyanraospj/guttersnipe/blob/main/benchmark/README.md">benchmark/README.md</a>.</p>
+          <p><strong>Scoring:</strong> Symmetric GFM pipe and HTML &lt;table&gt; parsing against ground-truth/markdown/ on opendataloader-bench. Reproduce with <a href="https://github.com/kalyanraospj/pdf4rag/blob/main/benchmark/README.md">benchmark/README.md</a>.</p>
         </div>
       </details>
     </section>
@@ -1702,7 +1702,7 @@ docker run --rm -v /path/to/pdfs:/data guttersnipe \
 
       <div class="arch-card" aria-label="Animated data flow from PDF input through Rust pipeline to Markdown, JSON, and RAG chunks">
         <svg class="arch-svg" viewBox="0 0 1040 404" role="img" aria-labelledby="arch-svg-title">
-          <title id="arch-svg-title">Animated guttersnipe PDF processing pipeline</title>
+          <title id="arch-svg-title">Animated pdf4rag PDF processing pipeline</title>
 
           <!-- Column labels -->
           <text x="16" y="24" class="t-label">Input</text>
@@ -1923,21 +1923,21 @@ docker run --rm -v /path/to/pdfs:/data guttersnipe \
         </div>
         <div class="arch-item">
           <h3>Open &amp; auditable</h3>
-          <p>311 Rust unit tests, Python API &amp; scoring tests, and cross-platform wheels on every tag push. Browse the <a href="https://github.com/kalyanraospj/guttersnipe/tree/main/src">module map in src/</a>.</p>
+          <p>311 Rust unit tests, Python API &amp; scoring tests, and cross-platform wheels on every tag push. Browse the <a href="https://github.com/kalyanraospj/pdf4rag/tree/main/src">module map in src/</a>.</p>
         </div>
       </div>
     </section>
 
     <footer>
       <div class="foot-inner">
-        <span>guttersnipe v0.3.0 · MIT License · Zero unsafe Rust</span>
+        <span>pdf4rag v0.4.0 · MIT License · Zero unsafe Rust</span>
         <div class="foot-links">
-          <a href="https://github.com/kalyanraospj/guttersnipe">GitHub</a>
-          <a href="https://pypi.org/project/guttersnipe/0.3.0/">PyPI</a>
-          <a href="https://crates.io/crates/guttersnipe/0.3.0">crates.io</a>
-          <a href="https://docs.rs/guttersnipe/0.3.0/guttersnipe/">docs.rs</a>
-          <a href="https://github.com/kalyanraospj/guttersnipe/blob/main/CHANGELOG.md">Changelog</a>
-          <a href="https://github.com/kalyanraospj/guttersnipe/blob/main/SECURITY.md">Security</a>
+          <a href="https://github.com/kalyanraospj/pdf4rag">GitHub</a>
+          <a href="https://pypi.org/project/pdf4rag/0.4.0/">PyPI</a>
+          <a href="https://crates.io/crates/pdf4rag/0.4.0">crates.io</a>
+          <a href="https://docs.rs/pdf4rag/0.4.0/pdf4rag/">docs.rs</a>
+          <a href="https://github.com/kalyanraospj/pdf4rag/blob/main/CHANGELOG.md">Changelog</a>
+          <a href="https://github.com/kalyanraospj/pdf4rag/blob/main/SECURITY.md">Security</a>
           <a href="llms.txt">llms.txt</a>
           <a href="sitemap.xml">sitemap.xml</a>
         </div>

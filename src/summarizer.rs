@@ -51,13 +51,13 @@ pub fn cache_dir() -> &'static Path {
             .map(PathBuf::from)
             .or_else(|| {
                 std::env::var_os("XDG_CACHE_HOME")
-                    .map(|c| PathBuf::from(c).join("guttersnipe/image_summaries"))
+                    .map(|c| PathBuf::from(c).join("pdf4rag/image_summaries"))
             })
             .or_else(|| {
                 std::env::var_os("HOME")
-                    .map(|h| PathBuf::from(h).join(".cache/guttersnipe/image_summaries"))
+                    .map(|h| PathBuf::from(h).join(".cache/pdf4rag/image_summaries"))
             })
-            .unwrap_or_else(|| std::env::temp_dir().join("guttersnipe-image-summaries"));
+            .unwrap_or_else(|| std::env::temp_dir().join("pdf4rag-image-summaries"));
         std::fs::create_dir_all(&dir).ok();
         dir
     })

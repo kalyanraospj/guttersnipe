@@ -39,7 +39,7 @@ pub const DEFAULT_MAX_CHUNK_TOKENS: usize = 384;
 /// is not a breaking change:
 ///
 /// ```
-/// let opts = guttersnipe::ParseOptions { resolution: 150, ..Default::default() };
+/// let opts = pdf4rag::ParseOptions { resolution: 150, ..Default::default() };
 /// assert!(opts.validate().is_ok());
 /// ```
 #[derive(Debug, Clone)]
@@ -1585,14 +1585,14 @@ impl Collector {
 }
 
 /// Resolve the executable to re-exec as a `--worker` subprocess. Checks
-/// `GUTTERSNIPE_WORKER_BIN` first — set by the Python package's
-/// `__init__.py` to the bundled `guttersnipe` binary when this crate is loaded
+/// `PDF4RAG_WORKER_BIN` first — set by the Python package's
+/// `__init__.py` to the bundled `pdf4rag` binary when this crate is loaded
 /// as a PyO3 extension inside a `python`/`python3` process, where
 /// `current_exe()` would otherwise (incorrectly) resolve to the interpreter —
 /// then falls back to `std::env::current_exe()` for the plain-CLI case, where
-/// the running process already IS `guttersnipe`.
+/// the running process already IS `pdf4rag`.
 fn worker_exe_path() -> Result<PathBuf, Error> {
-    if let Ok(p) = std::env::var("GUTTERSNIPE_WORKER_BIN") {
+    if let Ok(p) = std::env::var("PDF4RAG_WORKER_BIN") {
         if !p.is_empty() {
             return Ok(PathBuf::from(p));
         }
@@ -1822,7 +1822,7 @@ impl ScratchDir {
                 .duration_since(std::time::UNIX_EPOCH)
                 .map_or(0, |d| d.subsec_nanos());
             let path = std::env::temp_dir().join(format!(
-                "guttersnipe-{}-{}-{nanos}",
+                "pdf4rag-{}-{}-{nanos}",
                 std::process::id(),
                 SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
             ));

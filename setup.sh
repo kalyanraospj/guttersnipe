@@ -2,7 +2,7 @@
 #
 # setup.sh — build the Rust PDF parser on a fresh server.
 #
-# Produces a self-contained ./target/release/guttersnipe (a known-good
+# Produces a self-contained ./target/release/pdf4rag (a known-good
 # libpdfium.so is embedded, so no pip / external library / network is needed to
 # run it on x86_64 Linux).
 #
@@ -127,7 +127,7 @@ else
   cargo build --release --no-default-features
 fi
 
-BIN="$SCRIPT_DIR/target/release/guttersnipe"
+BIN="$SCRIPT_DIR/target/release/pdf4rag"
 [ -x "$BIN" ] || die "Build finished but $BIN is missing."
 log "Built: $BIN ($(du -h "$BIN" | cut -f1))"
 

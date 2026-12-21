@@ -12,7 +12,7 @@
 /benchmark
 
 /image_summaries_cache
-/python/guttersnipe/bin
+/python/pdf4rag/bin
 
 # Local editor / agent state.
 /.claude

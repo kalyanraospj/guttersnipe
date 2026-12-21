@@ -20,21 +20,21 @@ fi
 echo "[*] Installing pinned competitor Python PDF libraries and benchmark dependencies..."
 "${INSTALL_CMD[@]}" -r "$BENCH_DIR/requirements-bench.txt"
 
-echo "[*] Building guttersnipe release CLI binary..."
-(cd "$ROOT_DIR" && cargo build --release --bin guttersnipe)
+echo "[*] Building pdf4rag release CLI binary..."
+(cd "$ROOT_DIR" && cargo build --release --bin pdf4rag)
 
-echo "[*] Bundling worker binary and building guttersnipe Python wheel..."
+echo "[*] Bundling worker binary and building pdf4rag Python wheel..."
 (
     cd "$ROOT_DIR"
     PYTHON_EXE="$VENV_DIR/bin/python" PATH="$VENV_DIR/bin:$PATH" bash "$ROOT_DIR/scripts/build_wheel.sh" "$ROOT_DIR/target/wheels"
 )
 
-WHEEL_PATH="$(ls -1t "$ROOT_DIR/target/wheels"/guttersnipe-*.whl | head -n 1)"
+WHEEL_PATH="$(ls -1t "$ROOT_DIR/target/wheels"/pdf4rag-*.whl | head -n 1)"
 test -f "$WHEEL_PATH" || { echo "[!] No built wheel found in $ROOT_DIR/target/wheels" >&2; exit 1; }
 "${INSTALL_CMD[@]}" --force-reinstall "$WHEEL_PATH"
 
-echo "[*] Verifying guttersnipe CLI + Python bindings inside $VENV_DIR..."
-"$ROOT_DIR/target/release/guttersnipe" --help >/dev/null
-"$VENV_DIR/bin/python" -c "import guttersnipe, pdf_inspector, pymupdf, pymupdf4llm, pdfplumber, pdfminer, pypdf, pdftext, pypdfium2; print('All benchmark imports OK; guttersnipe:', guttersnipe.__file__)"
+echo "[*] Verifying pdf4rag CLI + Python bindings inside $VENV_DIR..."
+"$ROOT_DIR/target/release/pdf4rag" --help >/dev/null
+"$VENV_DIR/bin/python" -c "import pdf4rag, pdf_inspector, pymupdf, pymupdf4llm, pdfplumber, pdfminer, pypdf, pdftext, pypdfium2; print('All benchmark imports OK; pdf4rag:', pdf4rag.__file__)"
 
 echo "[*] Benchmark environment ready: $VENV_DIR"

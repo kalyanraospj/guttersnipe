@@ -3,9 +3,9 @@ requires = ["maturin>=1.0,<2.0"]
 build-backend = "maturin"
 
 [project]
-name = "guttersnipe"
-version = "0.3.0"
-description = "Layout-aware PDF to Markdown parser with table detection and reading-order analysis"
+name = "pdf4rag"
+version = "0.4.0"
+description = "Layout-aware PDF to Markdown, JSON, and RAG-chunk parser with table detection and reading-order analysis"
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE", "NOTICE"]
@@ -32,15 +32,15 @@ classifiers = [
 authors = [{ name = "kalyanrao" }]
 
 [project.urls]
-Homepage = "https://github.com/kalyanraospj/guttersnipe"
-Repository = "https://github.com/kalyanraospj/guttersnipe"
-Changelog = "https://github.com/kalyanraospj/guttersnipe/blob/main/CHANGELOG.md"
-Issues = "https://github.com/kalyanraospj/guttersnipe/issues"
+Homepage = "https://github.com/kalyanraospj/pdf4rag"
+Repository = "https://github.com/kalyanraospj/pdf4rag"
+Changelog = "https://github.com/kalyanraospj/pdf4rag/blob/main/CHANGELOG.md"
+Issues = "https://github.com/kalyanraospj/pdf4rag/issues"
 
 [tool.maturin]
 bindings = "pyo3"
 python-source = "python"
-module-name = "guttersnipe._guttersnipe"
+module-name = "pdf4rag._pdf4rag"
 features = ["python"]
 # The worker binary lives under python/ (bundled by scripts/build_wheel.sh) but
 # is .gitignored — a ~30 MB build artifact we don't commit. maturin collects
@@ -53,9 +53,9 @@ features = ["python"]
 # wheel contents explicit and survives a future .gitignore edit. PEP 561 requires
 # `py.typed` or type checkers ignore the package entirely.
 include = [
-    "python/guttersnipe/bin/guttersnipe*",
-    "python/guttersnipe/py.typed",
-    "python/guttersnipe/_guttersnipe.pyi",
+    "python/pdf4rag/bin/pdf4rag*",
+    "python/pdf4rag/py.typed",
+    "python/pdf4rag/_pdf4rag.pyi",
 ]
 
 [tool.ruff]
@@ -66,4 +66,4 @@ target-version = "py39"
 python_version = "3.9"
 strict = false
 warn_unused_ignores = true
-files = ["python/guttersnipe"]
+files = ["python/pdf4rag"]

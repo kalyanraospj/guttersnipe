@@ -4,7 +4,7 @@
 //!
 //! ```no_run
 //! use std::path::Path;
-//! use guttersnipe::{parse_pdf, resolve_output_paths, ParseOptions};
+//! use pdf4rag::{parse_pdf, resolve_output_paths, ParseOptions};
 //!
 //! // Decide where the Markdown and the figure crops go. They move together:
 //! // figure links are relative, so they only resolve side by side.
@@ -15,7 +15,7 @@
 //! let outcome = parse_pdf(&pdf, &md_path, &assets_dir, &opts)?;
 //!
 //! println!("{}", outcome.markdown);
-//! # Ok::<(), guttersnipe::Error>(())
+//! # Ok::<(), pdf4rag::Error>(())
 //! ```
 //!
 //! [`parse_pdf`] is the whole entry point; the modules below are public so that
@@ -312,8 +312,8 @@ fn trusted_cache_dir() -> Option<PathBuf> {
         return None;
     }
     let dir = match (shared, uid) {
-        (true, Some(u)) => base.join(format!("guttersnipe.{u}")),
-        _ => base.join("guttersnipe"),
+        (true, Some(u)) => base.join(format!("pdf4rag.{u}")),
+        _ => base.join("pdf4rag"),
     };
 
     if let Err(e) = std::fs::create_dir_all(&dir) {
@@ -545,7 +545,7 @@ mod tests {
     #[test]
     fn env_flag_accepts_one_and_true_only() {
         // A name no other test touches: tests share the process environment.
-        const VAR: &str = "GUTTERSNIPE_TEST_ENV_FLAG";
+        const VAR: &str = "PDF4RAG_TEST_ENV_FLAG";
         for (value, on) in [
             ("1", true),
             ("true", true),

@@ -78,7 +78,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Verify Docker image builds
-        run: docker build -t guttersnipe:ci .
+        run: docker build -t pdf4rag:ci .
 
   build-wheels:
     needs: rust-test
@@ -112,18 +112,18 @@ jobs:
       - name: Build & stage worker binary (macOS)
         if: runner.os == 'macOS'
         run: |
-          cargo build --release --bin guttersnipe
-          mkdir -p python/guttersnipe/bin
-          cp target/release/guttersnipe python/guttersnipe/bin/guttersnipe
-          chmod +x python/guttersnipe/bin/guttersnipe
+          cargo build --release --bin pdf4rag
+          mkdir -p python/pdf4rag/bin
+          cp target/release/pdf4rag python/pdf4rag/bin/pdf4rag
+          chmod +x python/pdf4rag/bin/pdf4rag
 
       - name: Build & stage worker binary (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          cargo build --release --bin guttersnipe
-          New-Item -ItemType Directory -Force -Path python/guttersnipe/bin | Out-Null
-          Copy-Item target/release/guttersnipe.exe python/guttersnipe/bin/guttersnipe.exe -Force
+          cargo build --release --bin pdf4rag
+          New-Item -ItemType Directory -Force -Path python/pdf4rag/bin | Out-Null
+          Copy-Item target/release/pdf4rag.exe python/pdf4rag/bin/pdf4rag.exe -Force
 
       - name: Build abi3 wheel
         uses: PyO3/maturin-action@v1
@@ -132,10 +132,10 @@ jobs:
           args: --release --out dist
           manylinux: ${{ matrix.manylinux || 'auto' }}
           before-script-linux: |
-            cargo build --release --bin guttersnipe
-            mkdir -p python/guttersnipe/bin
-            cp target/release/guttersnipe python/guttersnipe/bin/guttersnipe
-            chmod +x python/guttersnipe/bin/guttersnipe
+            cargo build --release --bin pdf4rag
+            mkdir -p python/pdf4rag/bin
+            cp target/release/pdf4rag python/pdf4rag/bin/pdf4rag
+            chmod +x python/pdf4rag/bin/pdf4rag
 
       - name: Smoke-test installed wheel (Unix)
         if: runner.os != 'Windows'

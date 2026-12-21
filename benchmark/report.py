@@ -59,11 +59,11 @@ def generate_report(payload: dict[str, Any], out_dir: Path) -> None:
     engine_order = [e for e in meta["engines"] if e in by_engine]
 
     lines: list[str] = []
-    lines.append("# PDF Parser Benchmark: `guttersnipe` vs. Open-Source Python Packages\n")
+    lines.append("# PDF Parser Benchmark: `pdf4rag` vs. Open-Source Python Packages\n")
     lines.append("## Environment & Methodology\n")
     lines.append(f"- **Platform**: `{meta['platform']}` | **CPUs**: `{meta['cpu_count']}` | **Python**: `{meta['python']}`")
     lines.append(f"- **Tiers**: `{', '.join(meta['tiers'])}` | **Runs**: `{meta['runs']}` measured (+ `{meta['warmup']}` warmup) per (engine, doc)")
-    lines.append("- **Mode**: All `guttersnipe` runs use `--no-llm` (fully local, deterministic). Each `(engine, doc)` runs in an isolated subprocess.\n")
+    lines.append("- **Mode**: All `pdf4rag` runs use `--no-llm` (fully local, deterministic). Each `(engine, doc)` runs in an isolated subprocess.\n")
 
     # --- Overall 7-Dimension Scorecard ---
     lines.append("## 1. Overall 7-Dimension Scorecard\n")

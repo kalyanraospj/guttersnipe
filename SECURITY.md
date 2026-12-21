@@ -4,11 +4,11 @@
 
 | Version | Supported |
 | ------- | --------- |
-| `0.1.x` | Yes       |
+| `0.4.x` | Yes       |
 
 ## Reporting a Vulnerability
 
-Because `guttersnipe` parses untrusted PDF documents (via native PDFium) and can
+Because `pdf4rag` parses untrusted PDF documents (via native PDFium) and can
 optionally call external OpenAI-compatible vision endpoints, please **do not**
 report security vulnerabilities in public GitHub issues.
 

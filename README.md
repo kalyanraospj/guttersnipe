@@ -1,6 +1,6 @@
 <div align="center">
 
-<h1>guttersnipe</h1>
+<h1>pdf4rag</h1>
 
 <p>
   <strong>Deterministic, layout-aware PDF → Markdown, JSON, and RAG-chunk parser in Rust &amp; Python.</strong><br />
@@ -8,17 +8,17 @@
 </p>
 
 <p>
-  <a href="https://github.com/kalyanraospj/guttersnipe/actions/workflows/ci-wheels.yml"><img src="https://github.com/kalyanraospj/guttersnipe/actions/workflows/ci-wheels.yml/badge.svg" alt="CI & Wheels" /></a>
-  <a href="https://pypi.org/project/guttersnipe/"><img src="https://img.shields.io/pypi/v/guttersnipe.svg" alt="PyPI" /></a>
-  <a href="https://crates.io/crates/guttersnipe"><img src="https://img.shields.io/crates/v/guttersnipe.svg" alt="crates.io" /></a>
-  <a href="https://docs.rs/guttersnipe/latest/guttersnipe/"><img src="https://img.shields.io/docsrs/guttersnipe" alt="docs.rs" /></a>
+  <a href="https://github.com/kalyanraospj/pdf4rag/actions/workflows/ci-wheels.yml"><img src="https://github.com/kalyanraospj/pdf4rag/actions/workflows/ci-wheels.yml/badge.svg" alt="CI & Wheels" /></a>
+  <a href="https://pypi.org/project/pdf4rag/"><img src="https://img.shields.io/pypi/v/pdf4rag.svg" alt="PyPI" /></a>
+  <a href="https://crates.io/crates/pdf4rag"><img src="https://img.shields.io/crates/v/pdf4rag.svg" alt="crates.io" /></a>
+  <a href="https://docs.rs/pdf4rag/latest/pdf4rag/"><img src="https://img.shields.io/docsrs/pdf4rag" alt="docs.rs" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="License: MIT" /></a>
   <a href="Cargo.toml"><img src="https://img.shields.io/badge/rust-1.88%2B-orange.svg" alt="Rust 1.88+" /></a>
   <a href="pyproject.toml"><img src="https://img.shields.io/badge/python-3.9%2B-3776ab.svg" alt="Python 3.9+" /></a>
 </p>
 
 <p>
-  <a href="https://kalyanraospj.github.io/guttersnipe/"><strong>Docs</strong></a> ·
+  <a href="https://kalyanraospj.github.io/pdf4rag/"><strong>Docs</strong></a> ·
   <a href="#quick-start"><strong>Quick Start</strong></a> ·
   <a href="#benchmarks"><strong>Benchmarks</strong></a> ·
   <a href="#architecture"><strong>Architecture</strong></a> ·
@@ -43,7 +43,7 @@
 
 ## Overview
 
-`guttersnipe` turns raw PDF coordinates into structured, retrieval-ready output — **without** pulling gigabytes of PyTorch or ONNX weights. It ships the same compiled Rust core as a standalone **CLI**, a **Rust crate**, and prebuilt **Python (`pip`) wheels**.
+`pdf4rag` turns raw PDF coordinates into structured, retrieval-ready output — **without** pulling gigabytes of PyTorch or ONNX weights. It ships the same compiled Rust core as a standalone **CLI**, a **Rust crate**, and prebuilt **Python (`pip`) wheels**.
 
 - **Layout recovery:** recursive XY-cut multi-column reading order, non-zero `CropBox` & off-page glyph clipping, arbitrary-angle (`0°–360°`) rotated text.
 - **Tables:** ruled (`lines`), **booktabs** (3-rule, no vertical lines), **zebra-striped**, and **borderless** tables — with empty spacer compaction, broken-hairline cell recovery, and semantic `colspan`/`rowspan` HTML & JSON output.
@@ -59,10 +59,10 @@
 
 | Platform | Command |
 |---|---|
-| **Python** (`abi3`, Python ≥ 3.9) | `pip install guttersnipe` |
-| **Rust CLI** (Rust ≥ 1.88) | `cargo install guttersnipe` |
-| **Rust Library** | `cargo add guttersnipe` |
-| **Docker** | `docker build -t guttersnipe .` |
+| **Python** (`abi3`, Python ≥ 3.9) | `pip install pdf4rag` |
+| **Rust CLI** (Rust ≥ 1.88) | `cargo install pdf4rag` |
+| **Rust Library** | `cargo add pdf4rag` |
+| **Docker** | `docker build -t pdf4rag .` |
 
 Prebuilt wheels bundle the worker binary for **Linux `x86_64`** (embeds `libpdfium.so` — zero runtime deps), **Linux `aarch64`**, **macOS `arm64`/`x86_64`**, and **Windows `x64`** (auto-pulling `pypdfium2`). On non-`x86_64`-Linux CLI installs, install `pypdfium2` or set `PDFIUM_LIB_PATH`.
 
@@ -70,10 +70,10 @@ Prebuilt wheels bundle the worker binary for **Linux `x86_64`** (embeds `libpdfi
 
 ```python
 import json
-import guttersnipe
+import pdf4rag
 
 # File parse -> Markdown, per-page dict, bounding-box blocks, and RAG chunks
-result = guttersnipe.parse("paper.pdf", output_dir="out/", workers=4)
+result = pdf4rag.parse("paper.pdf", output_dir="out/", workers=4)
 print(result.markdown[:500])
 
 chunks = result.chunks(max_tokens=384, overlap=0)
@@ -81,30 +81,30 @@ doc_json = json.loads(result.to_json(max_tokens=384))
 
 # Zero-disk in-memory parse for APIs & serverless functions
 with open("paper.pdf", "rb") as f:
-    mem = guttersnipe.parse_bytes(f.read(), name="paper.pdf", plain=True)
+    mem = pdf4rag.parse_bytes(f.read(), name="paper.pdf", plain=True)
 
 # Batch parse with a shared persistent worker pool
-batch = guttersnipe.parse_batch(["a.pdf", "b.pdf"], workers=4, plain=True, write_files=False)
+batch = pdf4rag.parse_batch(["a.pdf", "b.pdf"], workers=4, plain=True, write_files=False)
 ```
 
 ### CLI & Rust
 
 ```bash
 # Offline, deterministic Markdown + extracted PNG figures
-guttersnipe -i paper.pdf --output-dir out/ --no-llm
+pdf4rag -i paper.pdf --output-dir out/ --no-llm
 
 # High-speed content-only mode (no page markers or figure rendering)
-guttersnipe -i paper.pdf --plain --no-llm -w 4
+pdf4rag -i paper.pdf --plain --no-llm -w 4
 
 # Structured JSON with bounding boxes, table HTML, and semantic RAG chunks
-guttersnipe -i paper.pdf --output-dir out/ --format json --max-chunk-tokens 384 --no-llm
+pdf4rag -i paper.pdf --output-dir out/ --format json --max-chunk-tokens 384 --no-llm
 ```
 
 ```rust
 use std::path::Path;
-use guttersnipe::{parse_pdf, resolve_output_paths, ParseOptions};
+use pdf4rag::{parse_pdf, resolve_output_paths, ParseOptions};
 
-fn main() -> Result<(), guttersnipe::Error> {
+fn main() -> Result<(), pdf4rag::Error> {
     let (pdf, _out_dir, assets_dir, md_path) =
         resolve_output_paths(Path::new("paper.pdf"), None, Some(Path::new("out/")))?;
     let opts = ParseOptions { num_workers: 4, image_summary: false, ..Default::default() };
@@ -119,7 +119,7 @@ fn main() -> Result<(), guttersnipe::Error> {
 
 ## Comparison
 
-| Capability | `guttersnipe` | `pdf-inspector` | `PyMuPDF4LLM` | `pdfplumber` | Raw (`pypdf` / `PyMuPDF` / `pypdfium2`) |
+| Capability | `pdf4rag` | `pdf-inspector` | `PyMuPDF4LLM` | `pdfplumber` | Raw (`pypdf` / `PyMuPDF` / `pypdfium2`) |
 |---|:---:|:---:|:---:|:---:|:---:|
 | Multi-column reading order | XY-cut | Yes | Yes | Partial | Raw stream |
 | Rotated text (`0°–360°`) | **100%** | Partial | Partial | No | Partial |
@@ -137,17 +137,17 @@ fn main() -> Result<(), guttersnipe::Error> {
 
 Every number below is produced by [`benchmark/runner.py`](benchmark/runner.py) in isolated subprocesses with `--no-llm` on **13 engine configurations**.
 
-> **Environment:** `darwin` (Apple Silicon ARM64, 10 CPUs), Python `3.12.13`, 2 measured runs + 1 warmup per document (2 measured runs + 1 warmup on `11_stress_10000pages` for `guttersnipe`, 1 run / 300 s timeout for competitors). Pinned competitors (`benchmark/requirements-bench.txt`): `pdf-inspector==1.27.2`, `pymupdf4llm==2.3`, `pymupdf==2.3`, `pdfplumber==0.11.10`, `pdfminer.six==20260107`, `pypdf==7.4.1`, `pdftext==0.7.1`, `pypdfium2==5.15.2`.
+> **Environment:** `darwin` (Apple Silicon ARM64, 10 CPUs), Python `3.12.13`, 2 measured runs + 1 warmup per document (2 measured runs + 1 warmup on `11_stress_10000pages` for `pdf4rag`, 1 run / 300 s timeout for competitors). Pinned competitors (`benchmark/requirements-bench.txt`): `pdf-inspector==1.27.2`, `pymupdf4llm==2.3`, `pymupdf==2.3`, `pdfplumber==0.11.10`, `pdfminer.six==20260107`, `pypdf==7.4.1`, `pdftext==0.7.1`, `pypdfium2==5.15.2`.
 
 ### 1. Real-World Public Corpus — Tier B: `opendataloader-bench` (200 PDFs)
 
-200 real-world PDFs including **42 table-bearing PDFs (54 HTML tables)** and **108 heading-bearing PDFs (197 headings)**, scored uniformly by `benchmark/scoring.py` against `ground-truth/markdown/` (both GFM pipe and HTML `<table>` outputs parsed symmetrically). `guttersnipe` leads every single quality, speed, and memory dimension among Markdown engines.
+200 real-world PDFs including **42 table-bearing PDFs (54 HTML tables)** and **108 heading-bearing PDFs (197 headings)**, scored uniformly by `benchmark/scoring.py` against `ground-truth/markdown/` (both GFM pipe and HTML `<table>` outputs parsed symmetrically). `pdf4rag` leads every single quality, speed, and memory dimension among Markdown engines.
 
 | Engine | Wall p/s | In-Proc p/s | Peak RSS | Text Sim | NID | WER ↓ | Table TEDS | Heading MHS | Determ. |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| **`guttersnipe` (CLI, `-w 4 --plain`)** | **54.6** | 54.6 | **44.8 MB** | **94.6%** | **92.6%** | **11.4%** | **93.0%** | **86.7%** | **100%** |
-| **`guttersnipe` (CLI, `-w 4`)** | 36.7 | 36.7 | 209.4 MB | **94.6%** | **92.6%** | **11.4%** | **93.0%** | **86.7%** | **100%** |
-| **`guttersnipe` (PyO3, `w=4`)** | 24.5 | 177.4 | 59.7 MB | **94.6%** | **92.6%** | **11.4%** | **93.0%** | **86.7%** | **100%** |
+| **`pdf4rag` (CLI, `-w 4 --plain`)** | **54.6** | 54.6 | **44.8 MB** | **94.6%** | **92.6%** | **11.4%** | **93.0%** | **86.7%** | **100%** |
+| **`pdf4rag` (CLI, `-w 4`)** | 36.7 | 36.7 | 209.4 MB | **94.6%** | **92.6%** | **11.4%** | **93.0%** | **86.7%** | **100%** |
+| **`pdf4rag` (PyO3, `w=4`)** | 24.5 | 177.4 | 59.7 MB | **94.6%** | **92.6%** | **11.4%** | **93.0%** | **86.7%** | **100%** |
 | `pdf-inspector` (Rust/PyO3) | 12.7 | 94.2 | 171.3 MB | 92.7% | 90.4% | 14.9% | 77.8% | 70.7% | **100%** |
 | `PyMuPDF4LLM` | 1.5 | 2.3 | 409.3 MB | 93.6% | 91.5% | 13.7% | 76.8% | 84.5% | 40% |
 | `pypdfium2` (raw) | 14.9 | **196.8** | 53.1 MB | 90.6% | 88.4% | 20.8% | N/A | N/A | 100% |
@@ -157,18 +157,18 @@ Every number below is produced by [`benchmark/runner.py`](benchmark/runner.py) i
 | `pdfplumber` | 6.6 | 19.4 | 229.0 MB | 87.7% | 81.6% | 26.8% | 42.5% | N/A | 100% |
 | `pdftext` (PDFium) | 5.3 | 94.5 | 78.8 MB | 90.6% | 88.2% | 21.2% | N/A | N/A | 100% |
 
-> **Table & heading breakdown:** On Tier B's 42 table PDFs, `guttersnipe` achieves **93.0% Table TEDS**, **86.8% Cell F1** (vs. `PyMuPDF4LLM` `46.1%`), and **95.2% Table Recall** (`40/42` tables — the only 2 missed tables are embedded raster images). Document-wide heading-tier normalization lifts **Heading MHS to 86.7%** while preserving multi-tier heading hierarchy (`#`–`######`).
+> **Table & heading breakdown:** On Tier B's 42 table PDFs, `pdf4rag` achieves **93.0% Table TEDS**, **86.8% Cell F1** (vs. `PyMuPDF4LLM` `46.1%`), and **95.2% Table Recall** (`40/42` tables — the only 2 missed tables are embedded raster images). Document-wide heading-tier normalization lifts **Heading MHS to 86.7%** while preserving multi-tier heading hierarchy (`#`–`######`).
 
 ### 2. Large-Scale Throughput — 10,000-Page Stress PDF (`11_stress_10000pages`)
 
-10,000 headings and 3,333 tables in a single PDF. `guttersnipe -w 4` finishes in **0.431 s** — **8.1× faster** than `pdf-inspector` (3.503 s) and **85.9× faster** with **32.0× lower peak RSS** than `pdfplumber` (37.014 s, 5.4 GB), while `PyMuPDF4LLM` times out past 300 s.
+10,000 headings and 3,333 tables in a single PDF. `pdf4rag -w 4` finishes in **0.431 s** — **8.1× faster** than `pdf-inspector` (3.503 s) and **85.9× faster** with **32.0× lower peak RSS** than `pdfplumber` (37.014 s, 5.4 GB), while `PyMuPDF4LLM` times out past 300 s.
 
 | Engine | Wall (s) | Pages/s | Peak RSS (MB) | Char Sim | Chunk Order | Table TEDS | Heading MHS | Status |
 |---|---:|---:|---:|---:|---:|---:|---:|---|
-| **`guttersnipe` (CLI, `-w 4`)** | **0.431** | **23,182.5** | 168.3 | **100.0%** | **100.0%** | **100.0%** | 75.0%\* | OK |
-| **`guttersnipe` (CLI, `-w 4 --plain`)** | 0.443 | 22,596.7 | 167.9 | **100.0%** | **100.0%** | **100.0%** | 75.0%\* | OK |
-| **`guttersnipe` (PyO3, `w=4`)** | 0.472 | 21,191.4 | 212.3 | **100.0%** | **100.0%** | **100.0%** | 75.0%\* | OK |
-| **`guttersnipe` (CLI, `-w 1`)** | 1.264 | 7,913.3 | **62.9** | **100.0%** | **100.0%** | **100.0%** | 75.0%\* | OK |
+| **`pdf4rag` (CLI, `-w 4`)** | **0.431** | **23,182.5** | 168.3 | **100.0%** | **100.0%** | **100.0%** | 75.0%\* | OK |
+| **`pdf4rag` (CLI, `-w 4 --plain`)** | 0.443 | 22,596.7 | 167.9 | **100.0%** | **100.0%** | **100.0%** | 75.0%\* | OK |
+| **`pdf4rag` (PyO3, `w=4`)** | 0.472 | 21,191.4 | 212.3 | **100.0%** | **100.0%** | **100.0%** | 75.0%\* | OK |
+| **`pdf4rag` (CLI, `-w 1`)** | 1.264 | 7,913.3 | **62.9** | **100.0%** | **100.0%** | **100.0%** | 75.0%\* | OK |
 | `pypdfium2` (raw) | 0.639 | 15,640.1 | 72.4 | 99.6% | 100.0% | N/A | N/A | OK |
 | `PyMuPDF` (raw) | 2.705 | 3,696.7 | 78.9 | 99.6% | 100.0% | N/A | N/A | OK |
 | `pdf-inspector` (Rust/PyO3) | 3.503 | 2,854.2 | 233.2 | 64.3% | 59.2% | 100.0% | 75.0% | OK |
@@ -184,11 +184,11 @@ Every number below is produced by [`benchmark/runner.py`](benchmark/runner.py) i
 
 | Suite / Engine | Text Sim | 2-Col NID | 3-Col NID | Ruled TEDS | Borderless | MHS | List F1 | Bold Run-In | 0°–315° | Determ. |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| **Tier A** · `guttersnipe` (`-w 4` / PyO3) | **99.1%** | **100.0%** | **92.2%** | **100.0%** | **100.0%** | **83.8%** | **100.0%** | **100.0%** | **100.0%** | **100%** |
+| **Tier A** · `pdf4rag` (`-w 4` / PyO3) | **99.1%** | **100.0%** | **92.2%** | **100.0%** | **100.0%** | **83.8%** | **100.0%** | **100.0%** | **100.0%** | **100%** |
 | **Tier A** · `pdf-inspector` | 70.3% | 64.0% | 45.5% | 80.5% | **100.0%** | 55.5% | 60.0% | **100.0%** | 84.2% | **100%** |
 | **Tier A** · `PyMuPDF4LLM` | 85.3% | **100.0%** | **92.2%** | 89.2% | 94.7% | 67.1% | **100.0%** | **100.0%** | 65.0% | 75% |
 | **Tier A** · `pdfplumber` | 84.5% | 73.3% | 45.5% | **100.0%** | 0.0% | N/A | N/A | N/A | 49.1% | **100%** |
-| **Domains** · `guttersnipe` (`-w 4` / `--plain` / PyO3) | **100.0%** | — | — | **100.0%** | — | **100.0%** | **100.0%** | — | — | **100%** |
+| **Domains** · `pdf4rag` (`-w 4` / `--plain` / PyO3) | **100.0%** | — | — | **100.0%** | — | **100.0%** | **100.0%** | — | — | **100%** |
 | **Domains** · `pdf-inspector` | 89.5% | — | — | 83.8% | — | 76.7% | 91.1% | — | — | **100%** |
 | **Domains** · `PyMuPDF4LLM` | 98.8% | — | — | 94.8% | — | **100.0%** | **100.0%** | — | — | 88% |
 
@@ -257,7 +257,7 @@ pdf ──► text ──► layout ──┬─► structure ─► lists ─�
 | [`src/llm.rs`](src/llm.rs) | OpenAI-compatible vision client, redirect policy, credential redaction |
 | [`src/summarizer.rs`](src/summarizer.rs) | SHA-256 content-addressed cache for figure summaries |
 | [`src/python.rs`](src/python.rs) | PyO3 bindings (`parse`, `parse_bytes`, `parse_batch`, `ParseResult`) |
-| [`src/error.rs`](src/error.rs) | Public `guttersnipe::Error` type |
+| [`src/error.rs`](src/error.rs) | Public `pdf4rag::Error` type |
 | [`src/main.rs`](src/main.rs) | `clap` CLI and hidden worker modes |
 
 </details>
@@ -270,7 +270,7 @@ pdf ──► text ──► layout ──┬─► structure ─► lists ─�
 <summary><strong>CLI flags</strong></summary>
 
 ```text
-guttersnipe -i <INPUT> [OPTIONS]
+pdf4rag -i <INPUT> [OPTIONS]
 ```
 
 | Flag | Description | Default |
@@ -300,7 +300,7 @@ guttersnipe -i <INPUT> [OPTIONS]
 <details>
 <summary><strong>Python API &amp; Vision LLM fallback</strong></summary>
 
-PEP 561 typed ([`python/guttersnipe/_guttersnipe.pyi`](python/guttersnipe/_guttersnipe.pyi), `py.typed`):
+PEP 561 typed ([`python/pdf4rag/_pdf4rag.pyi`](python/pdf4rag/_pdf4rag.pyi), `py.typed`):
 
 - `parse(input, output=None, output_dir=None, workers=None, resolution=None, model=None, api_key=None, image_summary=True, llm_concurrency=None, base_url=None, plain=False, write_files=True, include_blocks=True) -> ParseResult`
 - `parse_bytes(data, name="document.pdf", ..., write_files=False, include_blocks=True) -> ParseResult`
@@ -321,7 +321,7 @@ export LLM_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai LLM_
 export LLM_BASE_URL=http://localhost:11434/v1 LLM_API_KEY=none LLM_MODEL=qwen2.5vl
 ```
 
-Figure summaries cache by SHA-256 hash under `IMG_SUMMARY_CACHE_DIR` → `$XDG_CACHE_HOME/guttersnipe` → `~/.cache/guttersnipe`.
+Figure summaries cache by SHA-256 hash under `IMG_SUMMARY_CACHE_DIR` → `$XDG_CACHE_HOME/pdf4rag` → `~/.cache/pdf4rag`.
 
 </details>
 
@@ -333,15 +333,15 @@ Figure summaries cache by SHA-256 hash under `IMG_SUMMARY_CACHE_DIR` → `$XDG_C
 cargo build --release
 
 # Build Python wheel locally
-./scripts/build_wheel.sh && pip install target/wheels/guttersnipe-*.whl
+./scripts/build_wheel.sh && pip install target/wheels/pdf4rag-*.whl
 
 # Idempotent setup script
 ./setup.sh --skip-toolchain   # or --no-embed
 
 # Docker
-docker build -t guttersnipe .
-docker run --rm -v /path/to/pdfs:/data guttersnipe \
-    python3 -c "import guttersnipe; print(guttersnipe.parse('/data/input.pdf').markdown[:200])"
+docker build -t pdf4rag .
+docker run --rm -v /path/to/pdfs:/data pdf4rag \
+    python3 -c "import pdf4rag; print(pdf4rag.parse('/data/input.pdf').markdown[:200])"
 
 # Tests & checks
 cargo fmt -- --check

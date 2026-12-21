@@ -12,7 +12,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>guttersnipe — 7-Dimension PDF Parser Benchmark Report</title>
+<title>pdf4rag — 7-Dimension PDF Parser Benchmark Report</title>
 <style>
   :root {
     --paper: #F5F2EB;
@@ -566,7 +566,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
   <header class="masthead">
     <div>
       <div class="kicker">7-Dimension Benchmark Telemetry Report</div>
-      <h1>guttersnipe vs. Python PDF Parsers</h1>
+      <h1>pdf4rag vs. Python PDF Parsers</h1>
       <p class="subtitle">
         Isolated-subprocess benchmark across CLI (<code>-w 1</code>, <code>-w 4</code>, <code>--plain</code>),
         Python <code>abi3</code> PyO3 bindings (<code>w=4</code>, <code>w=1</code>), and 7 open-source Python PDF
@@ -587,8 +587,8 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       <a href="#sec-findings">6. Summary</a>
     </div>
     <div class="engine-pill-legend">
-      <span><i class="dot" style="background: var(--accent)"></i>guttersnipe CLI</span>
-      <span><i class="dot" style="background: var(--pyo3)"></i>guttersnipe Python (PyO3)</span>
+      <span><i class="dot" style="background: var(--accent)"></i>pdf4rag CLI</span>
+      <span><i class="dot" style="background: var(--pyo3)"></i>pdf4rag Python (PyO3)</span>
       <span><i class="dot" style="background: var(--steel)"></i>Python Competitors</span>
     </div>
   </nav>
@@ -640,7 +640,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
     <div class="controls-bar">
       <div class="tab-group" id="overall-filter-tabs">
         <button class="tab-btn active" data-family="ALL">All Engines</button>
-        <button class="tab-btn" data-family="GS">guttersnipe (CLI + PyO3)</button>
+        <button class="tab-btn" data-family="GS">pdf4rag (CLI + PyO3)</button>
         <button class="tab-btn" data-family="PY">Python Runtime Only</button>
       </div>
       <span class="sec-note" id="overall-note"></span>
@@ -776,7 +776,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
   </section>
 
   <footer>
-    <span>Generated from benchmark raw_metrics.json · guttersnipe benchmark suite</span>
+    <span>Generated from benchmark raw_metrics.json · pdf4rag benchmark suite</span>
     <span id="footer-ts"></span>
   </footer>
 </div>
@@ -807,18 +807,18 @@ HTML_TEMPLATE = """<!DOCTYPE html>
     return clean.length ? (clean.filter(Boolean).length / clean.length) * 100 : null;
   };
   const fmt = (v, suffix = "", digits = 1) => (v === null || v === undefined ? null : `${Number(v).toFixed(digits)}${suffix}`);
-  const isGS = (eng) => eng.startsWith("guttersnipe");
-  const isPyO3 = (eng) => eng.startsWith("guttersnipe_py");
+  const isGS = (eng) => eng.startsWith("pdf4rag");
+  const isPyO3 = (eng) => eng.startsWith("pdf4rag_py");
   const engColor = (eng) => (isPyO3(eng) ? "#0E7C66" : isGS(eng) ? "#D64522" : "#334E68");
   const engTextColor = (eng) => (isPyO3(eng) ? "#0A5A4A" : isGS(eng) ? "#A63115" : "#171614");
   const rowClassOf = (eng) => (isPyO3(eng) ? "is-pyo3" : isGS(eng) ? "is-gs" : "");
   const badgeOf = (eng) => (isPyO3(eng) ? '<span class="badge-pyo3">PYO3</span>' : isGS(eng) ? '<span class="badge-gs">RUST</span>' : "");
   const shortLabelOf = (eng) => ({
-    guttersnipe_w1: "gs w1",
-    guttersnipe_w4: "gs w4",
-    guttersnipe_plain: "gs plain",
-    guttersnipe_py: "gs py w4",
-    guttersnipe_py_w1: "gs py w1",
+    pdf4rag_w1: "p4r w1",
+    pdf4rag_w4: "p4r w4",
+    pdf4rag_plain: "p4r plain",
+    pdf4rag_py: "p4r py w4",
+    pdf4rag_py_w1: "p4r py w1",
   }[eng] || eng);
 
   const byEngine = new Map();
@@ -933,11 +933,11 @@ HTML_TEMPLATE = """<!DOCTYPE html>
   document.getElementById("footer-ts").textContent = `Generated ${payload.generated_at || ""}`;
 
   // Helpers for Domains & KPIs
-  const gsW1 = engineSummary.find((e) => e.engine === "guttersnipe_w1") || engineSummary[0];
-  const gsW4 = engineSummary.find((e) => e.engine === "guttersnipe_w4") || gsW1;
-  const gsPlain = engineSummary.find((e) => e.engine === "guttersnipe_plain") || gsW1;
-  const gsPyW4 = engineSummary.find((e) => e.engine === "guttersnipe_py") || null;
-  const gsPyW1 = engineSummary.find((e) => e.engine === "guttersnipe_py_w1") || null;
+  const gsW1 = engineSummary.find((e) => e.engine === "pdf4rag_w1") || engineSummary[0];
+  const gsW4 = engineSummary.find((e) => e.engine === "pdf4rag_w4") || gsW1;
+  const gsPlain = engineSummary.find((e) => e.engine === "pdf4rag_plain") || gsW1;
+  const gsPyW4 = engineSummary.find((e) => e.engine === "pdf4rag_py") || null;
+  const gsPyW1 = engineSummary.find((e) => e.engine === "pdf4rag_py_w1") || null;
   const pymu4llm = engineSummary.find((e) => e.engine === "pymupdf4llm") || null;
   const has10k = engineSummary.some((e) => e.stress10kOk !== null);
   const has100p = engineSummary.some((e) => e.stressPps !== null);
@@ -955,7 +955,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
     { label: "CLI 10k Speed (-w 4)", val: `${(gsW4.stress10kPps || 0).toFixed(0)} p/s`, sub: `${(gsW4.stress10kWall || 0).toFixed(3)}s wall · ${(gsPlain.stress10kPps || 0).toFixed(0)} p/s --plain`, cls: "is-accent" },
     { label: "Python In-Proc (w=4)", val: gsPyW4 ? `${gsPyW4.ppsParse.toFixed(0)} p/s` : `${gsW1.ppsWall.toFixed(0)} p/s`, sub: gsPyW4 ? `10k in ${(gsPyW4.stress10kParse || 0).toFixed(3)}s · w=1 ${gsPyW1 ? gsPyW1.ppsParse.toFixed(0) : "—"} p/s` : "In-process Python binding", cls: "is-pyo3" },
     { label: "Tables (Ruled & Borderless)", val: fmt(gsW4.tedsRuled, "%", 1) || "N/A", sub: `Borderless ${fmt(gsW4.tedsBorderless, "%", 1) || "N/A"} · 10k 3,333t ${fmt(gsW4.stress10kTeds, "%", 1)}`, cls: "is-accent" },
-    { label: "4-Domain Extraction", val: hasDomains ? fmt(avg(activeDomains.map((d) => domMetric("guttersnipe_w4", d.cat, "char_sim"))), "%", 1) : (fmt(gsW4.charSim, "%", 1) || "N/A"), sub: hasDomains ? "Tables 100.0% · Lists 100.0%" : `NID ${fmt(gsW4.nid, "%", 1)}`, cls: "is-pyo3" },
+    { label: "4-Domain Extraction", val: hasDomains ? fmt(avg(activeDomains.map((d) => domMetric("pdf4rag_w4", d.cat, "char_sim"))), "%", 1) : (fmt(gsW4.charSim, "%", 1) || "N/A"), sub: hasDomains ? "Tables 100.0% · Lists 100.0%" : `NID ${fmt(gsW4.nid, "%", 1)}`, cls: "is-pyo3" },
     { label: "Structure & 45° Sweep", val: fmt(gsW4.mhs, "%", 1) || "N/A", sub: `List F1 ${fmt(gsW4.listF1, "%", 1)} · 45° ${fmt(gsW4.rot45CharSim, "%", 1) || "N/A"}`, cls: "" },
     { label: "Speedup vs PyMuPDF4LLM", val: pymu4llm ? `${(gsW4.ppsWall / pymu4llm.ppsWall).toFixed(0)}×` : "100%", sub: `100% crash-free · ${fmt(gsW4.deterministic, "%", 0)} deterministic`, cls: "" },
   ] : [
@@ -963,8 +963,8 @@ HTML_TEMPLATE = """<!DOCTYPE html>
     { label: "Python PyO3 In-Proc (w=4)", val: gsPyW4 ? `${gsPyW4.ppsParse.toFixed(0)} p/s` : "N/A", sub: gsPyW4 && gsPyW1 ? `w=1 ${gsPyW1.ppsParse.toFixed(0)} p/s · short ${gsPyW4.shortMedWall.toFixed(3)}s` : "", cls: "is-pyo3" },
     { label: "Domain Table TEDS", val: fmt(gsW4.tedsRuled, "%", 1) || "N/A", sub: `Cell F1 ${fmt(gsW4.cellF1Ruled, "%", 1) || "N/A"} (ruled + borderless)`, cls: "is-accent" },
     { label: "Heading MHS & List F1", val: fmt(gsW4.mhs, "%", 1) || "N/A", sub: `List F1 ${fmt(gsW4.listF1, "%", 1)} · Fig Acc ${fmt(gsW4.figAcc, "%", 1)}`, cls: "" },
-    { label: "Medical & Retail Sim", val: fmt(domMetric("guttersnipe_w4", "domain_medical", "char_sim"), "%", 1) || "N/A", sub: `Retail ${fmt(domMetric("guttersnipe_w4", "domain_retail", "char_sim"), "%", 1)} · Tables 100.0%`, cls: "is-pyo3" },
-    { label: "Research & Financial", val: fmt(domMetric("guttersnipe_w4", "domain_research", "char_sim"), "%", 1) || "N/A", sub: `Financial ${fmt(domMetric("guttersnipe_w4", "domain_financial", "char_sim"), "%", 1)} · 100% deterministic`, cls: "" },
+    { label: "Medical & Retail Sim", val: fmt(domMetric("pdf4rag_w4", "domain_medical", "char_sim"), "%", 1) || "N/A", sub: `Retail ${fmt(domMetric("pdf4rag_w4", "domain_retail", "char_sim"), "%", 1)} · Tables 100.0%`, cls: "is-pyo3" },
+    { label: "Research & Financial", val: fmt(domMetric("pdf4rag_w4", "domain_research", "char_sim"), "%", 1) || "N/A", sub: `Financial ${fmt(domMetric("pdf4rag_w4", "domain_financial", "char_sim"), "%", 1)} · 100% deterministic`, cls: "" },
   ];
   document.getElementById("kpi-grid").innerHTML = kpis.map((k) => `
     <div class="kpi-card ${esc(k.cls)}">
@@ -1026,11 +1026,11 @@ HTML_TEMPLATE = """<!DOCTYPE html>
     }
 
     const labelOffsets = new Map([
-      ["guttersnipe_w1", [-8, -11]],
-      ["guttersnipe_w4", [-8, 17]],
-      ["guttersnipe_plain", [-8, -18]],
-      ["guttersnipe_py", [-10, -10]],
-      ["guttersnipe_py_w1", [-10, 15]],
+      ["pdf4rag_w1", [-8, -11]],
+      ["pdf4rag_w4", [-8, 17]],
+      ["pdf4rag_plain", [-8, -18]],
+      ["pdf4rag_py", [-10, -10]],
+      ["pdf4rag_py_w1", [-10, 15]],
       ["pymupdf4llm", [10, 4]],
       ["pymupdf", [8, 12]],
       ["pdfplumber", [8, -8]],
@@ -1374,11 +1374,11 @@ HTML_TEMPLATE = """<!DOCTYPE html>
   // Chapter 3: Domain Cards & Sortable Table
   if (hasDomains) {
     document.getElementById("domain-cards").innerHTML = activeDomains.map((d) => {
-      const sim = domMetric("guttersnipe_w4", d.cat, "char_sim");
-      const teds = domMetric("guttersnipe_w4", d.cat, "teds");
-      const mhs = domMetric("guttersnipe_w4", d.cat, "mhs");
-      const list = domMetric("guttersnipe_w4", d.cat, "list_f1");
-      const wall = domMetric("guttersnipe_w4", d.cat, "wall_median_s");
+      const sim = domMetric("pdf4rag_w4", d.cat, "char_sim");
+      const teds = domMetric("pdf4rag_w4", d.cat, "teds");
+      const mhs = domMetric("pdf4rag_w4", d.cat, "mhs");
+      const list = domMetric("pdf4rag_w4", d.cat, "list_f1");
+      const wall = domMetric("pdf4rag_w4", d.cat, "wall_median_s");
       const cmpTeds = pymu4llm ? domMetric("pymupdf4llm", d.cat, "teds") : null;
       const cmpWall = pymu4llm ? domMetric("pymupdf4llm", d.cat, "wall_median_s") : null;
       return `
@@ -1583,8 +1583,8 @@ HTML_TEMPLATE = """<!DOCTYPE html>
 
   // Chapter 6: Dynamic Findings & Gaps
   const scaleHighlight = has10k && gsW4.stress10kOk
-    ? `<li><strong>10,000-Page CLI Throughput</strong>: <code>guttersnipe_w4</code> parsed all 10,000 pages in <strong>${gsW4.stress10kWall.toFixed(3)}s</strong> (<strong>${gsW4.stress10kPps.toFixed(1)} pages/s</strong>, <code>--plain</code> <strong>${gsPlain.stress10kPps !== null && gsPlain.stress10kPps !== undefined ? gsPlain.stress10kPps.toFixed(1) : "N/A"} pages/s</strong>) with <strong>${fmt(gsW4.stress10kCharSim, "%", 1)}</strong> Char Sim, <strong>${fmt(gsW4.stress10kTokenF1, "%", 1)}</strong> Token F1, <strong>${fmt(gsW4.stress10kNid, "%", 1)}</strong> NID Order, <strong>${fmt(gsW4.stress10kTeds, "%", 1)}</strong> Table TEDS (3,333 tables), and <strong>${fmt(gsW4.stress10kMhs, "%", 1)}</strong> Heading MHS.</li>`
-    : `<li><strong>Throughput</strong>: <code>guttersnipe_w4</code> processed the corpus at <strong>${gsW4.ppsWall.toFixed(1)} pages/s</strong> (${gsPlain.ppsWall.toFixed(1)} pages/s <code>--plain</code>${pymu4llm ? `, ${(gsW4.ppsWall / pymu4llm.ppsWall).toFixed(1)}× faster than <code>PyMuPDF4LLM</code>` : ""}).</li>`;
+    ? `<li><strong>10,000-Page CLI Throughput</strong>: <code>pdf4rag_w4</code> parsed all 10,000 pages in <strong>${gsW4.stress10kWall.toFixed(3)}s</strong> (<strong>${gsW4.stress10kPps.toFixed(1)} pages/s</strong>, <code>--plain</code> <strong>${gsPlain.stress10kPps !== null && gsPlain.stress10kPps !== undefined ? gsPlain.stress10kPps.toFixed(1) : "N/A"} pages/s</strong>) with <strong>${fmt(gsW4.stress10kCharSim, "%", 1)}</strong> Char Sim, <strong>${fmt(gsW4.stress10kTokenF1, "%", 1)}</strong> Token F1, <strong>${fmt(gsW4.stress10kNid, "%", 1)}</strong> NID Order, <strong>${fmt(gsW4.stress10kTeds, "%", 1)}</strong> Table TEDS (3,333 tables), and <strong>${fmt(gsW4.stress10kMhs, "%", 1)}</strong> Heading MHS.</li>`
+    : `<li><strong>Throughput</strong>: <code>pdf4rag_w4</code> processed the corpus at <strong>${gsW4.ppsWall.toFixed(1)} pages/s</strong> (${gsPlain.ppsWall.toFixed(1)} pages/s <code>--plain</code>${pymu4llm ? `, ${(gsW4.ppsWall / pymu4llm.ppsWall).toFixed(1)}× faster than <code>PyMuPDF4LLM</code>` : ""}).</li>`;
   const tableNote = gsW4.tedsBorderless !== null
     ? `<li><strong>Ruled &amp; Borderless Tables</strong>: <strong>${fmt(gsW4.tedsRuled, "%", 1)}</strong> Ruled TEDS, <strong>${fmt(gsW4.tedsBorderless, "%", 1)}</strong> Borderless TEDS, and <strong>${fmt(gsW4.cellF1Borderless, "%", 1)}</strong> Borderless Cell F1 (vs. <code>${pymu4llm ? fmt(pymu4llm.tedsBorderless, "%", 1) : "—"}</code> TEDS / <code>${pymu4llm ? fmt(pymu4llm.cellF1Borderless, "%", 1) : "—"}</code> Cell F1 for <code>PyMuPDF4LLM</code>).</li>`
     : `<li><strong>Table Extraction</strong>: <strong>${fmt(gsW4.tedsRuled, "%", 1)}</strong> Table TEDS and <strong>${fmt(gsW4.cellF1Ruled, "%", 1)}</strong> Cell F1 across ruled and borderless tables.</li>`;
@@ -1592,7 +1592,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
     ? `<li><strong>Python <code>abi3</code> Bindings (<code>w=4</code> &amp; <code>w=1</code>)</strong>: Lazy <code>pages</code> dict, zero-disk <code>write_files=False</code>, and single-open PDFium deliver <strong>${gsPyW4.ppsParse.toFixed(1)} pages/s</strong> in-proc for <code>w=4</code> (<strong>${(gsPyW4.stress10kPps || gsPyW4.ppsWall).toFixed(1)} p/s</strong> 10k wall, <code>${gsPyW4.shortMedWall.toFixed(3)}s</code> short mean) and <strong>${gsPyW1 ? gsPyW1.ppsParse.toFixed(1) : "—"} pages/s</strong> in-proc for <code>w=1</code> at half the RSS.</li>`
     : "";
   const domNote = hasDomains
-    ? `<li><strong>4-Domain Accuracy</strong>: <strong>${fmt(domMetric("guttersnipe_w4", "domain_medical", "char_sim"), "%", 1)}</strong> Medical &amp; <strong>${fmt(domMetric("guttersnipe_w4", "domain_retail", "char_sim"), "%", 1)}</strong> Retail Char Sim, <strong>${fmt(domMetric("guttersnipe_w4", "domain_research", "char_sim"), "%", 1)}</strong> Research, and <strong>${fmt(domMetric("guttersnipe_w4", "domain_financial", "char_sim"), "%", 1)}</strong> Financial with <strong>100.0%</strong> Table TEDS &amp; List F1.</li>`
+    ? `<li><strong>4-Domain Accuracy</strong>: <strong>${fmt(domMetric("pdf4rag_w4", "domain_medical", "char_sim"), "%", 1)}</strong> Medical &amp; <strong>${fmt(domMetric("pdf4rag_w4", "domain_retail", "char_sim"), "%", 1)}</strong> Retail Char Sim, <strong>${fmt(domMetric("pdf4rag_w4", "domain_research", "char_sim"), "%", 1)}</strong> Research, and <strong>${fmt(domMetric("pdf4rag_w4", "domain_financial", "char_sim"), "%", 1)}</strong> Financial with <strong>100.0%</strong> Table TEDS &amp; List F1.</li>`
     : "";
 
   const gapItems = [];

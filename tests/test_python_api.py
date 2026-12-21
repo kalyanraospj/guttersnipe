@@ -1,4 +1,4 @@
-"""Integration tests for the guttersnipe Python bindings (PyO3 + worker pool).
+"""Integration tests for the pdf4rag Python bindings (PyO3 + worker pool).
 
 Generates tiny synthetic PDFs with reportlab so no checked-in binary fixtures
 are required. Run after installing the wheel:
@@ -15,7 +15,7 @@ import pytest
 from reportlab.lib.pagesizes import letter
 from reportlab.pdfgen import canvas
 
-import guttersnipe
+import pdf4rag
 
 
 def _make_sample_pdf(path: Path, title: str, body: str, with_vector_box: bool = False) -> Path:
@@ -48,8 +48,8 @@ def test_parse_structure_chunks_json_and_determinism(tmp_path: Path) -> None:
         "Quarterly Report",
         "Deterministic layout parsing verified end to end.",
     )
-    r1 = guttersnipe.parse(pdf, output_dir=tmp_path / "out1", workers=2, image_summary=False)
-    r2 = guttersnipe.parse(pdf, output_dir=tmp_path / "out2", workers=1, image_summary=False)
+    r1 = pdf4rag.parse(pdf, output_dir=tmp_path / "out1", workers=2, image_summary=False)
+    r2 = pdf4rag.parse(pdf, output_dir=tmp_path / "out2", workers=1, image_summary=False)
 
     assert r1.failures == 0
     assert len(r1.pages) == 1
@@ -74,7 +74,7 @@ def test_parse_bytes_matches_file_and_writes_nothing(tmp_path: Path) -> None:
         with_vector_box=True,
     )
     out_dir = tmp_path / "should_stay_empty"
-    mem = guttersnipe.parse_bytes(
+    mem = pdf4rag.parse_bytes(
         pdf.read_bytes(),
         name="mem.pdf",
         output_dir=out_dir,
@@ -82,7 +82,7 @@ def test_parse_bytes_matches_file_and_writes_nothing(tmp_path: Path) -> None:
         image_summary=False,
         write_files=False,
     )
-    file_res = guttersnipe.parse(
+    file_res = pdf4rag.parse(
         pdf,
         output_dir=tmp_path / "file_out",
         workers=1,
@@ -102,7 +102,7 @@ def test_parse_bytes_matches_file_and_writes_nothing(tmp_path: Path) -> None:
     assert not list(tmp_path.glob("should_stay_empty/**/*.png"))
 
     # Plain in-memory parse must match plain file parse identically
-    mem_plain = guttersnipe.parse_bytes(
+    mem_plain = pdf4rag.parse_bytes(
         pdf.read_bytes(),
         name="mem.pdf",
         workers=1,
@@ -117,7 +117,7 @@ def test_parse_batch_multiple_docs_and_error_validation(tmp_path: Path) -> None:
     a = _make_sample_pdf(tmp_path / "a.pdf", "Doc A", "First document body.")
     b = _make_sample_pdf(tmp_path / "b.pdf", "Doc B", "Second document body.")
     out_root = tmp_path / "batch_out"
-    results = guttersnipe.parse_batch([a, b], output_dir=out_root, workers=2, image_summary=False)
+    results = pdf4rag.parse_batch([a, b], output_dir=out_root, workers=2, image_summary=False)
     assert len(results) == 2
     assert "Doc A" in results[0].markdown
     assert "Doc B" in results[1].markdown
@@ -125,24 +125,24 @@ def test_parse_batch_multiple_docs_and_error_validation(tmp_path: Path) -> None:
     # Invalid second input must fail before creating directories for the first
     clean_out = tmp_path / "no_partial_dirs"
     with pytest.raises(FileNotFoundError):
-        guttersnipe.parse_batch([a, tmp_path / "missing.pdf"], output_dir=clean_out, workers=1)
+        pdf4rag.parse_batch([a, tmp_path / "missing.pdf"], output_dir=clean_out, workers=1)
     assert not clean_out.exists()
 
 
 def test_parse_exception_types(tmp_path: Path) -> None:
     with pytest.raises(FileNotFoundError):
-        guttersnipe.parse(tmp_path / "does_not_exist.pdf")
+        pdf4rag.parse(tmp_path / "does_not_exist.pdf")
 
     with pytest.raises(ValueError):
-        guttersnipe.parse(tmp_path)
+        pdf4rag.parse(tmp_path)
 
     pdf = _make_sample_pdf(tmp_path / "ok.pdf", "Opts", "Option validation check.")
     with pytest.raises(ValueError):
-        guttersnipe.parse(pdf, resolution=0)
+        pdf4rag.parse(pdf, resolution=0)
     with pytest.raises(ValueError):
-        guttersnipe.parse(pdf, llm_concurrency=0)
+        pdf4rag.parse(pdf, llm_concurrency=0)
 
 
 def test_version_attribute() -> None:
-    assert isinstance(guttersnipe.__version__, str)
-    assert len(guttersnipe.__version__) > 0
+    assert isinstance(pdf4rag.__version__, str)
+    assert len(pdf4rag.__version__) > 0

@@ -5,12 +5,12 @@
 
 use anyhow::Context;
 use clap::Parser;
-use guttersnipe::parser::{
+use pdf4rag::parser::{
     parse_pdf, process_page_range, resolve_output_paths_with, run_batch_worker_loop,
     run_persistent_worker_loop, ParseOptions, DEFAULT_LLM_CONCURRENCY, DEFAULT_MAX_CHUNK_TOKENS,
     DEFAULT_RESOLUTION,
 };
-use guttersnipe::LlmConfig;
+use pdf4rag::LlmConfig;
 use std::path::{Path, PathBuf};
 
 #[derive(clap::ValueEnum, Debug, Clone, Copy, PartialEq, Eq)]

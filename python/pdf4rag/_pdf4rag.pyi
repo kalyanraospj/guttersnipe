@@ -65,7 +65,7 @@ def parse(
 ) -> ParseResult:
     """Parse a PDF into Markdown.
 
-    Mirrors the ``guttersnipe`` CLI's behaviour and defaults.
+    Mirrors the ``pdf4rag`` CLI's behaviour and defaults.
 
     The LLM (scanned-page OCR fallback, figure summaries) is any
     OpenAI-compatible Chat Completions API. It is used only when ``base_url``,

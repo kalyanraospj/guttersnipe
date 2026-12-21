@@ -1,12 +1,12 @@
 # Contributing
 
-Thank you for contributing to `guttersnipe`!
+Thank you for contributing to `pdf4rag`!
 
 ## Getting a Working Checkout
 
 ```bash
-git clone https://github.com/kalyanraospj/guttersnipe.git
-cd guttersnipe
+git clone https://github.com/kalyanraospj/pdf4rag.git
+cd pdf4rag
 cargo build --release
 cargo test --release --lib
 ```
@@ -26,7 +26,7 @@ For the Python bindings:
 
 ```bash
 ./scripts/build_wheel.sh
-pip install target/wheels/guttersnipe-*.whl
+pip install target/wheels/pdf4rag-*.whl
 ```
 
 ## Before Opening a Pull Request

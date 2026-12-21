@@ -7,6 +7,12 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-21
+
+### Changed
+
+- **Renamed project from `guttersnipe` to `pdf4rag`** across the Rust crate/CLI, Python PyO3 package (`import pdf4rag`, `PDF4RAG_WORKER_BIN`), Docker image, benchmark harness, and documentation.
+
 ## [0.3.0] - 2026-12-20
 
 ### Added
