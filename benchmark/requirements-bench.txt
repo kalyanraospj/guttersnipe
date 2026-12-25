@@ -5,7 +5,7 @@ pymupdf4llm==2.3
 pdf-inspector==1.27.2
 pdfplumber==0.11.11
 pdfminer.six==20260107
-pypdf==7.4.1
+pypdf==7.4.2
 pdftext==0.7.1
 pypdfium2==5.15.2
 rapidfuzz==4.0.1
