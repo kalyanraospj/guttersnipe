@@ -7,6 +7,14 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+## [0.5.2] - 2026-12-25
+
+### Changed
+
+- **Dual licensing (`MIT OR Apache-2.0`)**: switched project licensing from MIT-only to `MIT OR Apache-2.0` (`LICENSE-MIT`, `LICENSE-APACHE`, updated `NOTICE`, `CONTRIBUTING.md`, `Cargo.toml`, and `pyproject.toml`) to combine MIT simplicity with Apache-2.0 explicit patent grants.
+- **PyPI, crates.io & docs.rs package metadata**: added 15 Python search keywords, `Documentation`/`Benchmarks`/`Integrations` URLs, Python 3.9–3.13 & AI classifiers in `pyproject.toml`; updated `homepage`, `documentation`, `parsing` category in `Cargo.toml`; expanded crate-level `docs.rs` landing documentation in `src/lib.rs`.
+- **Documentation & open-source benchmark proof (`docs/`, `benchmark/`)**: launched dedicated Python, Rust, vs-PyMuPDF4LLM, Integrations, and Open-Source Proof pages with JSON-LD Schema.org metadata, Bing IndexNow automation, committed 10-PDF MIT Upstage DP-Bench verification pack + CI workflow (`benchmark/verify_public_sample.py`), full 200-PDF raw CSVs, and Ai2 `olmOCR-bench` binary unit-test evaluator (`benchmark/eval_olmocr.py`).
+
 ## [0.5.1] - 2026-12-21
 
 ### Added

@@ -4,7 +4,7 @@ build-backend = "maturin"
 
 [project]
 name = "pdf4rag"
-version = "0.5.1"
+version = "0.5.2"
 description = "Fast Python PDF to Markdown, table extraction, 8-strategy RAG chunking, and visual citation library powered by safe Rust and PDFium (MIT / Apache-2.0, zero ML deps)"
 readme = "README.md"
 license = "MIT OR Apache-2.0"

@@ -1,6 +1,6 @@
 [package]
 name = "pdf4rag"
-version = "0.5.1"
+version = "0.5.2"
 edition = "2021"
 description = "Fast, deterministic Rust PDF to Markdown, JSON, table extraction, and 8-strategy RAG-chunk parser with visual citations on PDFium"
 license = "MIT OR Apache-2.0"
