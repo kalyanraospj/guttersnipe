@@ -57,7 +57,7 @@ embed-pdfium = []
 python = ["dep:pyo3", "pyo3/extension-module"]
 
 [dependencies]
-pdfium-render = "0.8"
+pdfium-render = "0.9"
 pyo3 = { version = "0.30", features = ["abi3-py39"], optional = true }
 image = "0.25"
 clap = { version = "4", features = ["derive"] }
