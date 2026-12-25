@@ -1,7 +1,4 @@
-# Canonical host redirect (www -> apex)
-https://www.pdf4rag.dev/* https://pdf4rag.dev/:splat 301!
-
-# Permanent trailing-slash canonicalization
+# Permanent trailing-slash canonicalization (host-level www -> apex redirect is configured in Cloudflare Redirect Rules)
 /python /python/ 301
 /vs-pymupdf4llm /vs-pymupdf4llm/ 301
 /benchmarks /benchmarks/ 301
