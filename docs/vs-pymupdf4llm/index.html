@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>pdf4rag vs PyMuPDF4LLM vs pdfplumber — Python PDF Benchmark</title>
+  <meta name="description" content="Side-by-side benchmark and migration guide: pdf4rag (MIT/Apache-2.0) vs PyMuPDF4LLM (AGPL-3.0) vs pdfplumber on 200 real PDFs and 10,000-page stress tests." />
+  <link rel="canonical" href="https://kalyanraospj.github.io/pdf4rag/vs-pymupdf4llm/" />
+  <meta property="og:site_name" content="pdf4rag" />
+  <meta property="og:type" content="article" />
+  <meta property="og:title" content="pdf4rag vs PyMuPDF4LLM vs pdfplumber — Python PDF Benchmark" />
+  <meta property="og:description" content="MIT / Apache-2.0 PyMuPDF4LLM alternative: 77× faster in-process (177.4 vs 2.3 p/s), 93.0% vs 76.8% Table TEDS, 7× lower RAM, and 100% deterministic output." />
+  <meta property="og:url" content="https://kalyanraospj.github.io/pdf4rag/vs-pymupdf4llm/" />
+  <meta property="og:image" content="https://kalyanraospj.github.io/pdf4rag/og-card.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="pdf4rag vs PyMuPDF4LLM vs pdfplumber — Python PDF Benchmark" />
+  <meta name="twitter:description" content="MIT / Apache-2.0 alternative to PyMuPDF4LLM: 77× faster in-process, 93.0% Table TEDS, 59.7 MB RAM, zero timeout on 10,000-page PDFs." />
+  <meta name="twitter:image" content="https://kalyanraospj.github.io/pdf4rag/og-card.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../subpage.css" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          { "@type": "ListItem", "position": 1, "name": "pdf4rag", "item": "https://kalyanraospj.github.io/pdf4rag/" },
+          { "@type": "ListItem", "position": 2, "name": "pdf4rag vs PyMuPDF4LLM", "item": "https://kalyanraospj.github.io/pdf4rag/vs-pymupdf4llm/" }
+        ]
+      },
+      {
+        "@type": "TechArticle",
+        "headline": "pdf4rag vs PyMuPDF4LLM vs pdfplumber — Python PDF Parser Benchmark (MIT / Apache-2.0)",
+        "description": "Reproducible benchmark comparing pdf4rag, PyMuPDF4LLM, pdfplumber, and pdf-inspector on speed, memory, table extraction TEDS, heading accuracy, determinism, and licensing.",
+        "url": "https://kalyanraospj.github.io/pdf4rag/vs-pymupdf4llm/",
+        "datePublished": "2026-12-25",
+        "dateModified": "2026-12-25",
+        "author": { "@type": "Person", "name": "Kalyan Rao", "url": "https://github.com/kalyanraospj" },
+        "image": "https://kalyanraospj.github.io/pdf4rag/og-card.png"
+      },
+      {
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "Is pdf4rag a drop-in MIT / Apache-2.0 alternative to PyMuPDF4LLM?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Yes. pdf4rag is dual-licensed under MIT OR Apache-2.0 (no AGPL-3.0 copyleft restrictions for commercial SaaS or closed-source products) and replaces pymupdf4llm.to_markdown(path) with pdf4rag.parse(path).markdown while adding 8 RAG chunking strategies and yellow-highlight citations."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Why did PyMuPDF4LLM show 40% determinism in the Tier B benchmark?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Across repeated isolated runs on the 200-PDF opendataloader-bench corpus, PyMuPDF4LLM 2.3 produced non-identical output on 60% of files, whereas pdf4rag produces 100% byte-identical output across runs in offline mode."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "When should I still choose pdfplumber or raw PyMuPDF instead of pdf4rag?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Use pdfplumber if you need low-level custom Python scripts inspecting individual PDF curves, rects, or custom cropping heuristics. Use raw pypdfium2 or PyMuPDF if you need PDF editing, form filling, or raw text dumps without Markdown, tables, or RAG chunking."
+            }
+          }
+        ]
+      }
+    ]
+  }
+  </script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+  <header class="nav">
+    <div class="nav-inner">
+      <a class="brand" href="../"><span class="brand-mark" aria-hidden="true">p4</span><span>pdf4rag</span></a>
+      <nav class="nav-links" aria-label="Primary">
+        <a href="../python/">Python</a>
+        <a href="../vs-pymupdf4llm/" aria-current="page">vs PyMuPDF4LLM</a>
+        <a href="../benchmarks/">Open-Source Proof</a>
+        <a href="../integrations/">Integrations</a>
+        <a href="../rust/">Rust</a>
+        <a class="nav-gh" href="https://github.com/kalyanraospj/pdf4rag">GitHub <span aria-hidden="true">↗</span></a>
+      </nav>
+      <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="mobile-nav" aria-label="Open navigation menu">
+        <svg class="icon-menu" width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M3 5.5H17M3 10H17M3 14.5H17" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+        <svg class="icon-close" width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M5 5L15 15M15 5L5 15" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+    <nav class="mobile-nav" id="mobile-nav" aria-label="Mobile navigation" hidden>
+      <div class="mobile-nav-list">
+        <a href="../">Overview</a>
+        <a href="../python/">Python</a>
+        <a href="../vs-pymupdf4llm/" aria-current="page">vs PyMuPDF4LLM</a>
+        <a href="../benchmarks/">Open-Source Proof</a>
+        <a href="../integrations/">Integrations</a>
+        <a href="../rust/">Rust</a>
+        <a href="https://github.com/kalyanraospj/pdf4rag">GitHub <span aria-hidden="true">↗</span></a>
+      </div>
+    </nav>
+  </header>
+
+  <main class="wrap" id="main">
+    <nav class="breadcrumbs" aria-label="Breadcrumb">
+      <a href="../">pdf4rag</a><span>/</span><span>vs PyMuPDF4LLM &amp; pdfplumber</span>
+    </nav>
+
+    <section class="hero">
+      <span class="eyebrow">Python PDF Parser Comparison · Reproducible Benchmarks</span>
+      <h1><code>pdf4rag</code> vs <code>PyMuPDF4LLM</code> vs <code>pdfplumber</code></h1>
+      <p class="deck">
+        Looking for a fast, permissive <strong>MIT / Apache-2.0 PyMuPDF4LLM alternative</strong> or a faster <strong>pdfplumber alternative</strong> for RAG? Here is the full apples-to-apples Python comparison on 200 real-world PDFs and a 10,000-page stress test.
+      </p>
+      <div class="cta-row">
+        <a class="btn btn-primary" href="../python/">Get started in Python</a>
+        <a class="btn" href="https://github.com/kalyanraospj/pdf4rag/tree/main/benchmark">Inspect benchmark scripts <span aria-hidden="true">↗</span></a>
+      </div>
+      <nav class="toc-strip" aria-label="On this page">
+        <span class="toc-label">On this page:</span>
+        <a href="#comparison">Benchmark Matrix</a>
+        <a href="#from-pymupdf4llm">From PyMuPDF4LLM</a>
+        <a href="#from-pdfplumber">From pdfplumber</a>
+        <a href="#faq">FAQ</a>
+      </nav>
+    </section>
+
+    <div class="stats-grid">
+      <div class="stat"><strong>77× faster</strong><span>In-process vs PyMuPDF4LLM</span></div>
+      <div class="stat"><strong>+16.2 pp</strong><span>Table TEDS over PyMuPDF4LLM</span></div>
+      <div class="stat"><strong>6.8× less RAM</strong><span>59.7 MB vs 409.3 MB peak RSS</span></div>
+      <div class="stat"><strong>MIT / Apache-2.0</strong><span>Commercial-safe (vs AGPL-3.0)</span></div>
+    </div>
+
+    <section class="prose">
+      <h2 id="comparison">Side-by-Side Capability &amp; Benchmark Comparison</h2>
+      <p>
+        All numbers were measured in isolated subprocesses on Apple Silicon ARM64 (Python 3.12, <code>--no-llm</code>) using pinned versions: <code>pdf4rag 0.5.1</code>, <code>pymupdf4llm 2.3</code>, <code>pdfplumber 0.11.10</code>, and <code>pdf-inspector 1.27.2</code>.
+      </p>
+    </section>
+
+    <div class="metric-key">
+      <strong>Metric &amp; suite key:</strong>
+      <strong>Tier A</strong> = synthetic stress/edge-case PDFs ·
+      <strong>Tier B</strong> = 200 real-world PDFs (<code>opendataloader-bench</code>) ·
+      <strong>In-proc p/s</strong> = pure parse speed inside Python ·
+      <strong><abbr title="Resident Set Size">RSS</abbr></strong> = peak memory ·
+      <strong><abbr title="Tree-Edit-Distance-based Similarity">TEDS</abbr></strong> = table structure + cell accuracy ·
+      <strong><abbr title="Markdown Heading Score">MHS</abbr></strong> = heading text + level accuracy.
+    </div>
+    <div class="table-wrap">
+      <table>
+        <caption class="sr-only">Side-by-side comparison of pdf4rag, PyMuPDF4LLM, pdfplumber, and pdf-inspector</caption>
+        <thead>
+          <tr>
+            <th scope="col">Dimension</th>
+            <th scope="col">pdf4rag (PyO3)</th>
+            <th scope="col">PyMuPDF4LLM</th>
+            <th scope="col">pdfplumber</th>
+            <th scope="col">pdf-inspector (PyO3)</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr class="hl">
+            <td>License</td>
+            <td class="ok">MIT OR Apache-2.0</td>
+            <td>AGPL-3.0 (commercial license required)</td>
+            <td>MIT</td>
+            <td>MIT</td>
+          </tr>
+          <tr>
+            <td>Tier B Speed (200 real PDFs, in-proc)</td>
+            <td class="ok">177.4 p/s (w=4) / 177.2 (w=1)</td>
+            <td>2.3 p/s</td>
+            <td>19.4 p/s</td>
+            <td>94.2 p/s</td>
+          </tr>
+          <tr>
+            <td>Tier B Peak RSS</td>
+            <td class="ok">59.7 MB</td>
+            <td>409.3 MB</td>
+            <td>229.0 MB</td>
+            <td>171.3 MB</td>
+          </tr>
+          <tr>
+            <td>Tier B Table TEDS (42 table PDFs)</td>
+            <td class="ok">93.0% (86.8% Cell F1)</td>
+            <td>76.8% (46.1% Cell F1)</td>
+            <td>42.5%</td>
+            <td>77.8%</td>
+          </tr>
+          <tr>
+            <td>Tier B Heading MHS / Text Sim</td>
+            <td class="ok">86.7% / 94.6%</td>
+            <td>84.5% / 93.6%</td>
+            <td>N/A / 87.7%</td>
+            <td>70.7% / 92.7%</td>
+          </tr>
+          <tr>
+            <td>Borderless &amp; Booktabs Tables</td>
+            <td class="ok">100% Tier A TEDS</td>
+            <td>94.7% borderless</td>
+            <td>0.0% borderless</td>
+            <td>100% borderless / 80.5% ruled</td>
+          </tr>
+          <tr>
+            <td>Rotated Text (0°–315°)</td>
+            <td class="ok">100.0%</td>
+            <td>65.0%</td>
+            <td>49.1%</td>
+            <td>84.2%</td>
+          </tr>
+          <tr>
+            <td>10,000-Page Stress PDF</td>
+            <td class="ok">0.472 s (212 MB) / 1.309 s (w=1)</td>
+            <td>TIMEOUT (&gt;300 s, 494 MB)</td>
+            <td>37.014 s (5,382 MB)</td>
+            <td>3.503 s (64.3% Sim)</td>
+          </tr>
+          <tr>
+            <td>Byte Determinism (repeated runs)</td>
+            <td class="ok">100%</td>
+            <td>40% (Tier B) / 75% (Tier A)</td>
+            <td>100%</td>
+            <td>100%</td>
+          </tr>
+          <tr>
+            <td>Built-in RAG Chunking + Visual Citations</td>
+            <td class="ok">8 strategies + yellow PNGs</td>
+            <td>Page/Markdown chunks only</td>
+            <td>None</td>
+            <td>None</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <section class="prose">
+      <h2 id="from-pymupdf4llm">Migrating from <code>PyMuPDF4LLM</code> to <code>pdf4rag</code></h2>
+      <p>
+        Replacing <code>pymupdf4llm</code> takes two lines and immediately removes AGPL-3.0 licensing constraints while adding deterministic table extraction and built-in RAG chunks.
+      </p>
+      <div class="code-win">
+        <div class="code-bar"><span>python · migrate_from_pymupdf4llm.py</span><span>Drop-in upgrade</span></div>
+        <pre><code># Before (PyMuPDF4LLM — AGPL-3.0, 2.3 p/s in-proc, 409 MB RSS)
+# import pymupdf4llm
+# md_text = pymupdf4llm.to_markdown("paper.pdf")
+
+# After (pdf4rag — MIT / Apache-2.0, 177.4 p/s in-proc, 59.7 MB RSS)
+import pdf4rag
+
+res = pdf4rag.parse("paper.pdf", plain=True, write_files=False)
+md_text = res.markdown
+
+# Bonus: structured RAG chunks with line-accurate bounding-box citations
+chunks = res.chunks(strategy="structure", chunk_size=384)
+pngs = res.highlight_chunk(chunks[0], dpi=150)</code></pre>
+      </div>
+
+      <h2 id="from-pdfplumber">Migrating from <code>pdfplumber</code> to <code>pdf4rag</code></h2>
+      <p>
+        When extracting tables and structured text for LLM pipelines, <code>pdf4rag</code> recovers ruled, booktabs (3-rule), zebra-striped, and borderless whitespace tables with <code>colspan</code>/<code>rowspan</code> HTML and Markdown — scoring <strong>93.0% Table TEDS</strong> vs <code>pdfplumber</code>'s <strong>42.5%</strong> on real-world PDFs.
+      </p>
+      <div class="code-win">
+        <div class="code-bar"><span>python · migrate_from_pdfplumber.py</span><span>Ruled + Booktabs + Borderless</span></div>
+        <pre><code>import pdf4rag
+
+res = pdf4rag.parse("statement.pdf", write_files=False)
+tables = [b for b in res.blocks if b["kind"] == "table"]
+for t in tables:
+    print(f"Page {t['page']} bbox={t['bbox']}")
+    print(t["text"])        # Aligned GFM Markdown table
+    print(t["table_html"])  # Semantic HTML table with colspan/rowspan</code></pre>
+      </div>
+
+      <div class="callout">
+        <strong>Honest trade-off:</strong> If you process purely scanned/image-only PDFs offline without any Vision LLM endpoint, <code>pdf4rag</code> does not ship a bundled Tesseract OCR engine; configure any OpenAI-compatible vision endpoint (OpenAI, Gemini, local Ollama/vLLM) for automatic hybrid OCR on scanned pages.
+      </div>
+
+      <h2 id="faq">Frequently Asked Questions</h2>
+      <div class="faq-list">
+        <details class="faq-item" open>
+          <summary>Is pdf4rag a drop-in MIT / Apache-2.0 alternative to PyMuPDF4LLM?</summary>
+          <p>Yes. <code>pdf4rag</code> is dual-licensed under MIT OR Apache-2.0 (no AGPL-3.0 copyleft restrictions for commercial SaaS or closed-source products) and replaces <code>pymupdf4llm.to_markdown(path)</code> with <code>pdf4rag.parse(path).markdown</code> while adding 8 RAG chunking strategies and yellow-highlight citations.</p>
+        </details>
+        <details class="faq-item">
+          <summary>Why did PyMuPDF4LLM show 40% determinism in the Tier B benchmark?</summary>
+          <p>Across repeated isolated runs on the 200-PDF <code>opendataloader-bench</code> corpus, <code>PyMuPDF4LLM 2.3</code> produced non-identical output on 60% of files, whereas <code>pdf4rag</code> produces 100% byte-identical output across runs in offline mode.</p>
+        </details>
+        <details class="faq-item">
+          <summary>When should I still choose pdfplumber or raw PyMuPDF instead of pdf4rag?</summary>
+          <p>Use <code>pdfplumber</code> if you need low-level custom Python scripts inspecting individual PDF curves, rects, or custom cropping heuristics. Use raw <code>pypdfium2</code> or <code>PyMuPDF</code> if you need PDF editing, form filling, or raw text dumps without Markdown, tables, or RAG chunking.</p>
+        </details>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="site-footer">
+    <div class="foot-inner">
+      <span>pdf4rag v0.5.1 · MIT / Apache-2.0 · Reproducible Benchmarks</span>
+      <div class="foot-links">
+        <a href="../">Overview</a>
+        <a href="../python/">Python Guide</a>
+        <a href="../vs-pymupdf4llm/" aria-current="page">vs PyMuPDF4LLM</a>
+        <a href="../benchmarks/">Open-Source Proof</a>
+        <a href="../integrations/">Integrations</a>
+        <a href="../rust/">Rust Crate</a>
+        <a href="https://pypi.org/project/pdf4rag/">PyPI</a>
+        <a href="https://github.com/kalyanraospj/pdf4rag">GitHub</a>
+      </div>
+    </div>
+  </footer>
+  <script src="../site.js" defer></script>
+</body>
+</html>

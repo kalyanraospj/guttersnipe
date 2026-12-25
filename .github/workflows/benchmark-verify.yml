@@ -1,0 +1,52 @@
+name: Open-Source DP-Bench Verification
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "python/**"
+      - "benchmark/public_sample/**"
+      - "benchmark/verify_public_sample.py"
+      - "benchmark/scoring.py"
+      - ".github/workflows/benchmark-verify.yml"
+  pull_request:
+    paths:
+      - "src/**"
+      - "python/**"
+      - "benchmark/public_sample/**"
+      - "benchmark/verify_public_sample.py"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify-dp-bench-sample:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Build native worker and Python wheel
+        run: |
+          cargo build --release --bin pdf4rag
+          mkdir -p python/pdf4rag/bin
+          cp target/release/pdf4rag python/pdf4rag/bin/pdf4rag
+          chmod +x python/pdf4rag/bin/pdf4rag
+          python -m pip install --upgrade pip maturin rapidfuzz beautifulsoup4 lxml
+          maturin build --release --out dist
+          whl="$(ls -1 dist/*.whl | head -n 1)"
+          python -m pip install "$whl"
+
+      - name: Run zero-download verification on committed MIT DP-Bench PDFs
+        run: |
+          python benchmark/verify_public_sample.py --check

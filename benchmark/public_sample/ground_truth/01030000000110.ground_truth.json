@@ -1,0 +1,183 @@
+{
+  "doc_id": "odl_01030000000110",
+  "category": "public_opendataloader",
+  "pages": 1,
+  "plain_text": "in the flow. There is also a transitional stage between laminar and turbulent flows, in which the\ndye stream will wander about and show intermittent bursts of mixing, followed by a more laminar\nbehavior.\nThe Reynolds number (Re), provides a useful way of characterizing the flow. It is defined as:\nRe=\\frac{vd}{\\nu}\n(1)\nwhere (v) is the kinematic viscosity of the water (Figure 7.2), v is the mean flow velocity and d is the\ndiameter of the pipe.\nThe Reynolds number is a dimensionless parameter that is the ratio of the inertial (destabilizing) force\nto the viscosity (stabilizing) force. As Re increases, the inertial force becomes relatively larger, and the\nflow destabilizes and becomes fully turbulent.\nThe Reynolds experiment determines the critical Reynolds number for pipe flow at which laminar\nflow (Re<2000 ) becomes transitional (2000<Re<4000 ) and the transitional flow becomes turbulent\n(Re>4000). The advantage of using a critical Reynolds number, instead of critical velocity, is that the\nresults of the experiments are applicable to all Newtonian fluid flows in pipes with a circular cross-\nsection.\nTemperature (degree C)\nKinematic viscosity v (m2/s)\nTemperature (degree C)\nKinematic viscosity v (m2/s)\n0\n1.793E-06\n25\n8.930E-07\n1\n1.732E-06\n26\n8.760E-07\n2\n1.674E-06\n27\n8.540E-07\n3\n1.619E-06\n28\n8.360E-07\n4\n1.522E-06\n29\n8.180E-07\n5\n1.520E-06\n30\n8.020E-07\n6\n1.474E-06\n31\n7.850E-07\n7\n1.429E-06\n32\n7.690E-07\n8\n1.386E-06\n33\n7.530E-07\n9\n1.346E-06\n34\n7.380E-07\n10\n1.307E-06\n35\n7.240E-07\n11\n1.270E-06\n36\n7.110E-07\n12\n1.235E-06\n37\n6.970E-07\n13\n1.201E-06\n38\n6.840E-07\n14\n1.169E-06\n39\n6.710E-07\n15\n1.138E-06\n40\n6.580E-07\n16\n1.108E-06\n45\n6.020E-07\n17\n1.080E-06\n50\n5.540E-07\n18\n1.053E-06\n55\n5.110E-07\n19\n1.027E-06\n60\n4.760E-07\n20\n1.002E-06\n65\n4.430E-07\n21\n9.780E-07\n70\n4.130E-07\n22\n9.550E-07\n75\n3.860E-07\n23\n9.330E-07\n80\n3.630E-07\n24\n9.110E-07\n85\n3.420E-07\nFigure 7.2: Kinematic Viscosity of Water at Atmospheric Pressure.\nEXPERIMENT #7: OSBORNE REYNOLDS' DEMONSTRATION 61",
+  "ground_truth_markdown": "in the flow. There is also a transitional stage between laminar and turbulent flows, in which the\ndye stream will wander about and show intermittent bursts of mixing, followed by a more laminar\nbehavior.\n\nThe Reynolds number (Re), provides a useful way of characterizing the flow. It is defined as:\n\nRe=\\frac{vd}{\\nu}\n\n(1)\n\nwhere (v) is the kinematic viscosity of the water (Figure 7.2), v is the mean flow velocity and d is the\ndiameter of the pipe.\n\nThe Reynolds number is a dimensionless parameter that is the ratio of the inertial (destabilizing) force\nto the viscosity (stabilizing) force. As Re increases, the inertial force becomes relatively larger, and the\nflow destabilizes and becomes fully turbulent.\n\nThe Reynolds experiment determines the critical Reynolds number for pipe flow at which laminar\nflow (Re<2000 ) becomes transitional (2000<Re<4000 ) and the transitional flow becomes turbulent\n(Re>4000). The advantage of using a critical Reynolds number, instead of critical velocity, is that the\nresults of the experiments are applicable to all Newtonian fluid flows in pipes with a circular cross-\nsection.\n\n<table>\n <tr>\n  <td>\n   Temperature (degree C)\n  </td>\n  <td>\n   Kinematic viscosity v (m2/s)\n  </td>\n  <td>\n   Temperature (degree C)\n  </td>\n  <td>\n   Kinematic viscosity v (m2/s)\n  </td>\n </tr>\n <tr>\n  <td>\n   0\n  </td>\n  <td>\n   1.793E-06\n  </td>\n  <td>\n   25\n  </td>\n  <td>\n   8.930E-07\n  </td>\n </tr>\n <tr>\n  <td>\n   1\n  </td>\n  <td>\n   1.732E-06\n  </td>\n  <td>\n   26\n  </td>\n  <td>\n   8.760E-07\n  </td>\n </tr>\n <tr>\n  <td>\n   2\n  </td>\n  <td>\n   1.674E-06\n  </td>\n  <td>\n   27\n  </td>\n  <td>\n   8.540E-07\n  </td>\n </tr>\n <tr>\n  <td>\n   3\n  </td>\n  <td>\n   1.619E-06\n  </td>\n  <td>\n   28\n  </td>\n  <td>\n   8.360E-07\n  </td>\n </tr>\n <tr>\n  <td>\n   4\n  </td>\n  <td>\n   1.522E-06\n  </td>\n  <td>\n   29\n  </td>\n  <td>\n   8.180E-07\n  </td>\n </tr>\n <tr>\n  <td>\n   5\n  </td>\n  <td>\n   1.520E-06\n  </td>\n  <td>\n   30\n  </td>\n  <td>\n   8.020E-07\n  </td>\n </tr>\n <tr>\n  <td>\n   6\n  </td>\n  <td>\n   1.474E-06\n  </td>\n  <td>\n   31\n  </td>\n  <td>\n   7.850E-07\n  </td>\n </tr>\n <tr>\n  <td>\n   7\n  </td>\n  <td>\n   1.429E-06\n  </td>\n  <td>\n   32\n  </td>\n  <td>\n   7.690E-07\n  </td>\n </tr>\n <tr>\n  <td>\n   8\n  </td>\n  <td>\n   1.386E-06\n  </td>\n  <td>\n   33\n  </td>\n  <td>\n   7.530E-07\n  </td>\n </tr>\n <tr>\n  <td>\n   9\n  </td>\n  <td>\n   1.346E-06\n  </td>\n  <td>\n   34\n  </td>\n  <td>\n   7.380E-07\n  </td>\n </tr>\n <tr>\n  <td>\n   10\n  </td>\n  <td>\n   1.307E-06\n  </td>\n  <td>\n   35\n  </td>\n  <td>\n   7.240E-07\n  </td>\n </tr>\n <tr>\n  <td>\n   11\n  </td>\n  <td>\n   1.270E-06\n  </td>\n  <td>\n   36\n  </td>\n  <td>\n   7.110E-07\n  </td>\n </tr>\n <tr>\n  <td>\n   12\n  </td>\n  <td>\n   1.235E-06\n  </td>\n  <td>\n   37\n  </td>\n  <td>\n   6.970E-07\n  </td>\n </tr>\n <tr>\n  <td>\n   13\n  </td>\n  <td>\n   1.201E-06\n  </td>\n  <td>\n   38\n  </td>\n  <td>\n   6.840E-07\n  </td>\n </tr>\n <tr>\n  <td>\n   14\n  </td>\n  <td>\n   1.169E-06\n  </td>\n  <td>\n   39\n  </td>\n  <td>\n   6.710E-07\n  </td>\n </tr>\n <tr>\n  <td>\n   15\n  </td>\n  <td>\n   1.138E-06\n  </td>\n  <td>\n   40\n  </td>\n  <td>\n   6.580E-07\n  </td>\n </tr>\n <tr>\n  <td>\n   16\n  </td>\n  <td>\n   1.108E-06\n  </td>\n  <td>\n   45\n  </td>\n  <td>\n   6.020E-07\n  </td>\n </tr>\n <tr>\n  <td>\n   17\n  </td>\n  <td>\n   1.080E-06\n  </td>\n  <td>\n   50\n  </td>\n  <td>\n   5.540E-07\n  </td>\n </tr>\n <tr>\n  <td>\n   18\n  </td>\n  <td>\n   1.053E-06\n  </td>\n  <td>\n   55\n  </td>\n  <td>\n   5.110E-07\n  </td>\n </tr>\n <tr>\n  <td>\n   19\n  </td>\n  <td>\n   1.027E-06\n  </td>\n  <td>\n   60\n  </td>\n  <td>\n   4.760E-07\n  </td>\n </tr>\n <tr>\n  <td>\n   20\n  </td>\n  <td>\n   1.002E-06\n  </td>\n  <td>\n   65\n  </td>\n  <td>\n   4.430E-07\n  </td>\n </tr>\n <tr>\n  <td>\n   21\n  </td>\n  <td>\n   9.780E-07\n  </td>\n  <td>\n   70\n  </td>\n  <td>\n   4.130E-07\n  </td>\n </tr>\n <tr>\n  <td>\n   22\n  </td>\n  <td>\n   9.550E-07\n  </td>\n  <td>\n   75\n  </td>\n  <td>\n   3.860E-07\n  </td>\n </tr>\n <tr>\n  <td>\n   23\n  </td>\n  <td>\n   9.330E-07\n  </td>\n  <td>\n   80\n  </td>\n  <td>\n   3.630E-07\n  </td>\n </tr>\n <tr>\n  <td>\n   24\n  </td>\n  <td>\n   9.110E-07\n  </td>\n  <td>\n   85\n  </td>\n  <td>\n   3.420E-07\n  </td>\n </tr>\n</table>\n\n\nFigure 7.2: Kinematic Viscosity of Water at Atmospheric Pressure.\n\nEXPERIMENT #7: OSBORNE REYNOLDS' DEMONSTRATION 61",
+  "ordered_chunks": [
+    "in the flow. There is also a transitional stage between laminar and turbulent flows, in which the\ndye stream will wander about and show intermittent bursts of mixing, followed by a more laminar\nbehavior.\nThe Reynolds number (Re), provides a useful way of characterizing the flow. It is defined as:\nRe=\\frac{vd}{\\nu}\n(1)\nwhere (v) is the kinematic viscosity of the water (Figure 7.2), v is the mean flow velocity and d is the\ndiameter of the pipe.\nThe Reynolds number is a dimensionless parameter that is the ratio of the inertial (destabilizing) force\nto the viscosity (stabilizing) force. As Re increases, the inertial force becomes relatively larger, and the\nflow destabilizes and becomes fully turbulent.\nThe Reynolds experiment determines the critical Reynolds number for pipe flow at which laminar\nflow (Re<2000 ) becomes transitional (2000<Re<4000 ) and the transitional flow becomes turbulent\n(Re>4000). The advantage of using a critical Reynolds number, instead of critical velocity, is that the\nresults of the experiments are applicable to all Newtonian fluid flows in pipes with a circular cross-\nsection.\nTemperature (degree C)\nKinematic viscosity v (m2/s)\nTemperature (degree C)\nKinematic viscosity v (m2/s)\n0\n1.793E-06\n25\n8.930E-07\n1\n1.732E-06\n26\n8.760E-07\n2\n1.674E-06\n27\n8.540E-07\n3\n1.619E-06\n28\n8.360E-07\n4\n1.522E-06\n29\n8.180E-07\n5\n1.520E-06\n30\n8.020E-07\n6\n1.474E-06\n31\n7.850E-07\n7\n1.429E-06\n32\n7.690E-07\n8\n1.386E-06\n33\n7.530E-07\n9\n1.346E-06\n34\n7.380E-07\n10\n1.307E-06\n35\n7.240E-07\n11\n1.270E-06\n36\n7.110E-07\n12\n1.235E-06\n37\n6.970E-07\n13\n1.201E-06\n38\n6.840E-07\n14\n1.169E-06\n39\n6.710E-07\n15\n1.138E-06\n40\n6.580E-07\n16\n1.108E-06\n45\n6.020E-07\n17\n1.080E-06\n50\n5.540E-07\n18\n1.053E-06\n55\n5.110E-07\n19\n1.027E-06\n60\n4.760E-07\n20\n1.002E-06\n65\n4.430E-07\n21\n9.780E-07\n70\n4.130E-07\n22\n9.550E-07\n75\n3.860E-07\n23\n9.330E-07\n80\n3.630E-07\n24\n9.110E-07\n85\n3.420E-07\nFigure 7.2: Kinematic Viscosity of Water at Atmospheric Pressure.\nEXPERIMENT #7: OSBORNE REYNOLDS' DEMONSTRATION 61"
+  ],
+  "headings": [],
+  "list_items": [],
+  "bold_run_ins": [],
+  "tables": [
+    {
+      "ruled": true,
+      "rows": [
+        [
+          "Temperature (degree C)",
+          "Kinematic viscosity v (m2/s)",
+          "Temperature (degree C)",
+          "Kinematic viscosity v (m2/s)"
+        ],
+        [
+          "0",
+          "1.793E-06",
+          "25",
+          "8.930E-07"
+        ],
+        [
+          "1",
+          "1.732E-06",
+          "26",
+          "8.760E-07"
+        ],
+        [
+          "2",
+          "1.674E-06",
+          "27",
+          "8.540E-07"
+        ],
+        [
+          "3",
+          "1.619E-06",
+          "28",
+          "8.360E-07"
+        ],
+        [
+          "4",
+          "1.522E-06",
+          "29",
+          "8.180E-07"
+        ],
+        [
+          "5",
+          "1.520E-06",
+          "30",
+          "8.020E-07"
+        ],
+        [
+          "6",
+          "1.474E-06",
+          "31",
+          "7.850E-07"
+        ],
+        [
+          "7",
+          "1.429E-06",
+          "32",
+          "7.690E-07"
+        ],
+        [
+          "8",
+          "1.386E-06",
+          "33",
+          "7.530E-07"
+        ],
+        [
+          "9",
+          "1.346E-06",
+          "34",
+          "7.380E-07"
+        ],
+        [
+          "10",
+          "1.307E-06",
+          "35",
+          "7.240E-07"
+        ],
+        [
+          "11",
+          "1.270E-06",
+          "36",
+          "7.110E-07"
+        ],
+        [
+          "12",
+          "1.235E-06",
+          "37",
+          "6.970E-07"
+        ],
+        [
+          "13",
+          "1.201E-06",
+          "38",
+          "6.840E-07"
+        ],
+        [
+          "14",
+          "1.169E-06",
+          "39",
+          "6.710E-07"
+        ],
+        [
+          "15",
+          "1.138E-06",
+          "40",
+          "6.580E-07"
+        ],
+        [
+          "16",
+          "1.108E-06",
+          "45",
+          "6.020E-07"
+        ],
+        [
+          "17",
+          "1.080E-06",
+          "50",
+          "5.540E-07"
+        ],
+        [
+          "18",
+          "1.053E-06",
+          "55",
+          "5.110E-07"
+        ],
+        [
+          "19",
+          "1.027E-06",
+          "60",
+          "4.760E-07"
+        ],
+        [
+          "20",
+          "1.002E-06",
+          "65",
+          "4.430E-07"
+        ],
+        [
+          "21",
+          "9.780E-07",
+          "70",
+          "4.130E-07"
+        ],
+        [
+          "22",
+          "9.550E-07",
+          "75",
+          "3.860E-07"
+        ],
+        [
+          "23",
+          "9.330E-07",
+          "80",
+          "3.630E-07"
+        ],
+        [
+          "24",
+          "9.110E-07",
+          "85",
+          "3.420E-07"
+        ]
+      ]
+    }
+  ],
+  "hyphen_tests": {
+    "rejoin_expected": [],
+    "preserve_hyphen": []
+  },
+  "headers_footers": [],
+  "expected_figures": null,
+  "edge_expectations": {}
+}

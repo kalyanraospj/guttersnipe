@@ -1,0 +1,240 @@
+{
+  "dataset": "allenai/olmOCR-bench",
+  "license": "ODC-BY-1.0",
+  "platform": "Darwin arm64",
+  "python": "3.12.13",
+  "pdfs_total": 120,
+  "pdfs_digital": 112,
+  "pdfs_scanned": 8,
+  "tests_total": 597,
+  "results": [
+    {
+      "engine": "pdf4rag",
+      "label": "pdf4rag (PyO3, w=1)",
+      "license": "MIT",
+      "pdfs": 120,
+      "elapsed_s": 0.79,
+      "pages_per_s": 152.5,
+      "errors": 0,
+      "all_pct": 57.5,
+      "digital_pct": 62.7,
+      "all_passed": 343,
+      "all_total": 597,
+      "digital_passed": 343,
+      "digital_total": 547,
+      "categories": {
+        "multi_column": {
+          "pdfs": 30,
+          "digital_pdfs": 28,
+          "all_passed": 64,
+          "all_total": 115,
+          "all_pct": 55.7,
+          "digital_passed": 64,
+          "digital_total": 106,
+          "digital_pct": 60.4
+        },
+        "table_tests": {
+          "pdfs": 30,
+          "digital_pdfs": 28,
+          "all_passed": 107,
+          "all_total": 183,
+          "all_pct": 58.5,
+          "digital_passed": 107,
+          "digital_total": 164,
+          "digital_pct": 65.2
+        },
+        "headers_footers": {
+          "pdfs": 30,
+          "digital_pdfs": 29,
+          "all_passed": 30,
+          "all_total": 100,
+          "all_pct": 30.0,
+          "digital_passed": 30,
+          "digital_total": 99,
+          "digital_pct": 30.3
+        },
+        "long_tiny_text": {
+          "pdfs": 30,
+          "digital_pdfs": 27,
+          "all_passed": 142,
+          "all_total": 199,
+          "all_pct": 71.4,
+          "digital_passed": 142,
+          "digital_total": 178,
+          "digital_pct": 79.8
+        }
+      }
+    },
+    {
+      "engine": "pdf_inspector",
+      "label": "pdf-inspector (PyO3)",
+      "license": "MIT",
+      "pdfs": 120,
+      "elapsed_s": 0.33,
+      "pages_per_s": 368.6,
+      "errors": 0,
+      "all_pct": 36.5,
+      "digital_pct": 39.9,
+      "all_passed": 218,
+      "all_total": 597,
+      "digital_passed": 218,
+      "digital_total": 547,
+      "categories": {
+        "multi_column": {
+          "pdfs": 30,
+          "digital_pdfs": 28,
+          "all_passed": 54,
+          "all_total": 115,
+          "all_pct": 47.0,
+          "digital_passed": 54,
+          "digital_total": 106,
+          "digital_pct": 50.9
+        },
+        "table_tests": {
+          "pdfs": 30,
+          "digital_pdfs": 28,
+          "all_passed": 89,
+          "all_total": 183,
+          "all_pct": 48.6,
+          "digital_passed": 89,
+          "digital_total": 164,
+          "digital_pct": 54.3
+        },
+        "headers_footers": {
+          "pdfs": 30,
+          "digital_pdfs": 29,
+          "all_passed": 48,
+          "all_total": 100,
+          "all_pct": 48.0,
+          "digital_passed": 48,
+          "digital_total": 99,
+          "digital_pct": 48.5
+        },
+        "long_tiny_text": {
+          "pdfs": 30,
+          "digital_pdfs": 27,
+          "all_passed": 27,
+          "all_total": 199,
+          "all_pct": 13.6,
+          "digital_passed": 27,
+          "digital_total": 178,
+          "digital_pct": 15.2
+        }
+      }
+    },
+    {
+      "engine": "pymupdf4llm",
+      "label": "PyMuPDF4LLM",
+      "license": "AGPL-3.0",
+      "pdfs": 120,
+      "elapsed_s": 44.64,
+      "pages_per_s": 2.7,
+      "errors": 0,
+      "all_pct": 45.1,
+      "digital_pct": 49.2,
+      "all_passed": 269,
+      "all_total": 597,
+      "digital_passed": 269,
+      "digital_total": 547,
+      "categories": {
+        "multi_column": {
+          "pdfs": 30,
+          "digital_pdfs": 28,
+          "all_passed": 68,
+          "all_total": 115,
+          "all_pct": 59.1,
+          "digital_passed": 68,
+          "digital_total": 106,
+          "digital_pct": 64.2
+        },
+        "table_tests": {
+          "pdfs": 30,
+          "digital_pdfs": 28,
+          "all_passed": 101,
+          "all_total": 183,
+          "all_pct": 55.2,
+          "digital_passed": 101,
+          "digital_total": 164,
+          "digital_pct": 61.6
+        },
+        "headers_footers": {
+          "pdfs": 30,
+          "digital_pdfs": 29,
+          "all_passed": 35,
+          "all_total": 100,
+          "all_pct": 35.0,
+          "digital_passed": 35,
+          "digital_total": 99,
+          "digital_pct": 35.4
+        },
+        "long_tiny_text": {
+          "pdfs": 30,
+          "digital_pdfs": 27,
+          "all_passed": 65,
+          "all_total": 199,
+          "all_pct": 32.7,
+          "digital_passed": 65,
+          "digital_total": 178,
+          "digital_pct": 36.5
+        }
+      }
+    },
+    {
+      "engine": "pdfplumber",
+      "label": "pdfplumber",
+      "license": "MIT",
+      "pdfs": 120,
+      "elapsed_s": 6.35,
+      "pages_per_s": 18.9,
+      "errors": 0,
+      "all_pct": 21.1,
+      "digital_pct": 23.0,
+      "all_passed": 126,
+      "all_total": 597,
+      "digital_passed": 126,
+      "digital_total": 547,
+      "categories": {
+        "multi_column": {
+          "pdfs": 30,
+          "digital_pdfs": 28,
+          "all_passed": 5,
+          "all_total": 115,
+          "all_pct": 4.3,
+          "digital_passed": 5,
+          "digital_total": 106,
+          "digital_pct": 4.7
+        },
+        "table_tests": {
+          "pdfs": 30,
+          "digital_pdfs": 28,
+          "all_passed": 52,
+          "all_total": 183,
+          "all_pct": 28.4,
+          "digital_passed": 52,
+          "digital_total": 164,
+          "digital_pct": 31.7
+        },
+        "headers_footers": {
+          "pdfs": 30,
+          "digital_pdfs": 29,
+          "all_passed": 37,
+          "all_total": 100,
+          "all_pct": 37.0,
+          "digital_passed": 37,
+          "digital_total": 99,
+          "digital_pct": 37.4
+        },
+        "long_tiny_text": {
+          "pdfs": 30,
+          "digital_pdfs": 27,
+          "all_passed": 32,
+          "all_total": 199,
+          "all_pct": 16.1,
+          "digital_passed": 32,
+          "digital_total": 178,
+          "digital_pct": 18.0
+        }
+      }
+    }
+  ]
+}

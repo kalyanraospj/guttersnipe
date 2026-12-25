@@ -1,4 +1,16 @@
-//! A layout-aware PDF → Markdown parser.
+//! Fast, deterministic Rust PDF to Markdown, structured JSON, table extraction,
+//! and RAG-chunking parser built on PDFium — zero ML dependencies, zero `unsafe` Rust.
+//!
+//! `pdf4rag` recovers document structure directly from PDF character coordinates and
+//! vector paths: recursive XY-cut multi-column reading order, arbitrary-angle
+//! (`0°–360°`) rotated text, ruled/booktabs/zebra/borderless tables with
+//! `colspan`/`rowspan`, heading hierarchies, nested lists, 8 built-in RAG chunking
+//! strategies, and line-accurate yellow-highlight PDF citation rendering.
+//!
+//! - **Docs & Benchmarks:** <https://kalyanraospj.github.io/pdf4rag/>
+//! - **Rust Guide:** <https://kalyanraospj.github.io/pdf4rag/rust/>
+//! - **Python Bindings (`pip install pdf4rag`):** <https://pypi.org/project/pdf4rag/>
+//! - **Source Repository:** <https://github.com/kalyanraospj/pdf4rag>
 //!
 //! # Getting started
 //!
@@ -13,13 +25,15 @@
 //!
 //! let opts = ParseOptions { num_workers: 4, image_summary: false, ..Default::default() };
 //! let outcome = parse_pdf(&pdf, &md_path, &assets_dir, &opts)?;
+//! let chunks = outcome.chunks(384, 0);
 //!
-//! println!("{}", outcome.markdown);
+//! println!("Parsed {} chunks", chunks.len());
 //! # Ok::<(), pdf4rag::Error>(())
 //! ```
 //!
-//! [`parse_pdf`] is the whole entry point; the modules below are public so that
-//! individual stages can be driven directly.
+//! [`parse_pdf`] and [`parse_pdf_bytes`] are the primary entry points, paired with
+//! [`chunk_document`] (8 RAG strategies) and [`highlight_chunks`] (yellow-highlight
+//! citation PNGs). The modules below are public so individual stages can be driven directly.
 //!
 //! # How to read this crate
 //!

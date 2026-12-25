@@ -2,16 +2,17 @@
 name = "pdf4rag"
 version = "0.5.1"
 edition = "2021"
-description = "Layout-aware PDF to Markdown, JSON, and RAG-chunk parser with table detection and reading-order analysis"
-license = "MIT"
+description = "Fast, deterministic Rust PDF to Markdown, JSON, table extraction, and 8-strategy RAG-chunk parser with visual citations on PDFium"
+license = "MIT OR Apache-2.0"
 readme = "README.md"
 repository = "https://github.com/kalyanraospj/pdf4rag"
-homepage = "https://github.com/kalyanraospj/pdf4rag"
+homepage = "https://kalyanraospj.github.io/pdf4rag/"
+documentation = "https://docs.rs/pdf4rag"
 # MSRV. A floor, expressed here rather than pinned in rust-toolchain.toml:
 # image 0.25 and libloading 0.9 need >= 1.88.
 rust-version = "1.88"
 keywords = ["pdf", "markdown", "rag", "pdfium", "table-extraction"]
-categories = ["text-processing", "command-line-utilities", "parser-implementations"]
+categories = ["text-processing", "command-line-utilities", "parser-implementations", "parsing"]
 # Keep the published .crate well under crates.io's 10 MiB ceiling (~3.56 MiB
 # compressed including vendor/libpdfium.so). Exclude Python/Docker/CI/benchmark
 # scaffolding that is irrelevant to Rust crate consumers. Verify before publishing:

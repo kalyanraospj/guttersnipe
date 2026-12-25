@@ -1,0 +1,48 @@
+{
+  "doc_id": "odl_01030000000197",
+  "category": "public_opendataloader",
+  "pages": 1,
+  "plain_text": "C Additional Information\nWe present additional information for the sake of\nspace in the main paper.\nFiltered task names. We present task names\nwe use to filter FLAN dervied datasets such as\nOpenOrca in Table 8.\nFiltered Task Name\ntask228arcanswergenerationeasy ai2arcARCChallenge:1.0.0 ai2arcARCEasy:1.0.0 task229arcanswergenerationhard hellaswag:1.1.0 task1389hellaswagcompletion cotgsm8k cotgsm8kii drop:2.0.0 winogrande:1.1.0\nTable 8: Task names that we use to filter data for FLAN\nderived datasets such as OpenOrca.\nARC\nHellaSwag\nMMLU\nTruthfulQA\nWinogrande\nGSM8K\n0.06\nN/A\n0.15\n0.28\nN/A\n0.70\nTable 9: Data contamination test results for SOLAR\n10.7B-Instruct. We show 'result < 0.1, %' values where\na value higher than 0.9 indicates high probability of data\ncontamination. HellaSwag and Winogrande datasets are\nnot currently supported. We set SOLAR 10.7B as our\nreference model when performing the data contamina-\ntion tests.\nResults on data contamination. To show the in-\ntegrity of SOLAR 10.7B-Instruct, we also report\nthe data contamination test (Shi et al., 2023) results\nin Table. 9. All four tested benchmark datasets\nyield results well below the contamination thresh-\nold, affirming the absence of data contamination\nin our model. One interesting point is that the\nvalue for GSM8K is noticeably higher than for\nother datasets, even without contamination. One\npotential reason for this is the stronger data similar-\nity in math-related instruction datasets.",
+  "ground_truth_markdown": "# C Additional Information\n\nWe present additional information for the sake of\nspace in the main paper.\n\nFiltered task names. We present task names\nwe use to filter FLAN dervied datasets such as\nOpenOrca in Table 8.\n\n<table>\n <tr>\n  <td>\n   Filtered Task Name\n  </td>\n  <td>\n   task228_arc_answer_generation_easy ai2_arcARCChallenge:1.0.0 ai2_arcARCEasy:1.0.0 task229_arc_answer_generation_hard hellaswag:1.1.0 task1389_hellaswag_completion cot_gsm8k cot_gsm8k_ii drop:2.0.0 winogrande:1.1.0\n  </td>\n </tr>\n</table>\n\n\nTable 8: Task names that we use to filter data for FLAN\nderived datasets such as OpenOrca.\n\n<table>\n <tr>\n  <td>\n   ARC\n  </td>\n  <td>\n   HellaSwag\n  </td>\n  <td>\n   MMLU\n  </td>\n  <td>\n   TruthfulQA\n  </td>\n  <td>\n   Winogrande\n  </td>\n  <td>\n   GSM8K\n  </td>\n </tr>\n <tr>\n  <td>\n   0.06\n  </td>\n  <td>\n   N/A\n  </td>\n  <td>\n   0.15\n  </td>\n  <td>\n   0.28\n  </td>\n  <td>\n   N/A\n  </td>\n  <td>\n   0.70\n  </td>\n </tr>\n</table>\n\n\nTable 9: Data contamination test results for SOLAR\n10.7B-Instruct. We show 'result < 0.1, %' values where\na value higher than 0.9 indicates high probability of data\ncontamination. HellaSwag and Winogrande datasets are\nnot currently supported. We set SOLAR 10.7B as our\nreference model when performing the data contamina-\ntion tests.\n\nResults on data contamination. To show the in-\ntegrity of SOLAR 10.7B-Instruct, we also report\nthe data contamination test (Shi et al., 2023) results\nin Table. 9. All four tested benchmark datasets\nyield results well below the contamination thresh-\nold, affirming the absence of data contamination\nin our model. One interesting point is that the\nvalue for GSM8K is noticeably higher than for\nother datasets, even without contamination. One\npotential reason for this is the stronger data similar-\nity in math-related instruction datasets.",
+  "ordered_chunks": [
+    "C Additional Information\nWe present additional information for the sake of\nspace in the main paper.\nFiltered task names. We present task names\nwe use to filter FLAN dervied datasets such as\nOpenOrca in Table 8.\nFiltered Task Name\ntask228arcanswergenerationeasy ai2arcARCChallenge:1.0.0 ai2arcARCEasy:1.0.0 task229arcanswergenerationhard hellaswag:1.1.0 task1389hellaswagcompletion cotgsm8k cotgsm8kii drop:2.0.0 winogrande:1.1.0\nTable 8: Task names that we use to filter data for FLAN\nderived datasets such as OpenOrca.\nARC\nHellaSwag\nMMLU\nTruthfulQA\nWinogrande\nGSM8K\n0.06\nN/A\n0.15\n0.28\nN/A\n0.70\nTable 9: Data contamination test results for SOLAR\n10.7B-Instruct. We show 'result < 0.1, %' values where\na value higher than 0.9 indicates high probability of data\ncontamination. HellaSwag and Winogrande datasets are\nnot currently supported. We set SOLAR 10.7B as our\nreference model when performing the data contamina-\ntion tests.\nResults on data contamination. To show the in-\ntegrity of SOLAR 10.7B-Instruct, we also report\nthe data contamination test (Shi et al., 2023) results\nin Table. 9. All four tested benchmark datasets\nyield results well below the contamination thresh-\nold, affirming the absence of data contamination\nin our model. One interesting point is that the\nvalue for GSM8K is noticeably higher than for\nother datasets, even without contamination. One\npotential reason for this is the stronger data similar-\nity in math-related instruction datasets."
+  ],
+  "headings": [
+    {
+      "level": 1,
+      "text": "C Additional Information"
+    }
+  ],
+  "list_items": [],
+  "bold_run_ins": [],
+  "tables": [
+    {
+      "ruled": true,
+      "rows": [
+        [
+          "ARC",
+          "HellaSwag",
+          "MMLU",
+          "TruthfulQA",
+          "Winogrande",
+          "GSM8K"
+        ],
+        [
+          "0.06",
+          "N/A",
+          "0.15",
+          "0.28",
+          "N/A",
+          "0.70"
+        ]
+      ]
+    }
+  ],
+  "hyphen_tests": {
+    "rejoin_expected": [],
+    "preserve_hyphen": []
+  },
+  "headers_footers": [],
+  "expected_figures": null,
+  "edge_expectations": {}
+}

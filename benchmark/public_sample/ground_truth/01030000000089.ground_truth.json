@@ -1,0 +1,69 @@
+{
+  "doc_id": "odl_01030000000089",
+  "category": "public_opendataloader",
+  "pages": 1,
+  "plain_text": "Restrictions on Land Ownership by Foreigners in Selected Jurisdictions\nJurisdiction\nGATS XVII Reservation (1994)\nForeign Ownership Permitted\nRestrictions on Foreign Ownership\nForeign Ownership Reporting Requirements\nby persons of same nationality must not exceed 40% of the quarter.\nCanada\nY\nY\nProhibition on ownership of residential property with exceptions; some provinces also restrict ownership, including of agricultural land.\nChile\nN\nY\nProhibition on acquisition of public lands within 10 kilometers from the border and favorable military report required for acquisition of land 5 kilometers from the coast; nationals of bordering countries and legal persons with their principal place of business in one of those countries cannot obtain rights to real estate located totally or partially in the border area.\nChina\nN (2001)\nN\nNo individuals, domestic or foreign, can privately own land. The state grants land use rights to land users for a certain number of years. Foreigners can obtain such land use rights, own residential houses and apartments, or incorporate foreign-invested enterprises to invest in real estate.\nEgypt\nY\nY\nProhibition on ownership of agriculture lands, land in Sinai Peninsula; otherwise, permitted to own up to two properties, up to 4,000 square meters, for residential purposes; no disposition for 5 years; approval required to acquire land in tourist areas; joint ownership with an Egyptian who has majority\nThe Law Library of Congress\n6",
+  "ground_truth_markdown": "Restrictions on Land Ownership by Foreigners in Selected Jurisdictions\n\n<table>\n <tr>\n  <td>\n   Jurisdiction\n  </td>\n  <td>\n   GATS XVII Reservation (1994)\n  </td>\n  <td>\n   Foreign Ownership Permitted\n  </td>\n  <td>\n   Restrictions on Foreign Ownership\n  </td>\n  <td>\n   Foreign Ownership Reporting Requirements\n  </td>\n </tr>\n <tr>\n  <td>\n  </td>\n  <td>\n  </td>\n  <td>\n  </td>\n  <td>\n   by persons of same nationality must not exceed 40% of the quarter.\n  </td>\n  <td>\n  </td>\n </tr>\n <tr>\n  <td>\n   Canada\n  </td>\n  <td>\n   Y\n  </td>\n  <td>\n   Y\n  </td>\n  <td>\n   Prohibition on ownership of residential property with exceptions; some provinces also restrict ownership, including of agricultural land.\n  </td>\n  <td>\n  </td>\n </tr>\n <tr>\n  <td>\n   Chile\n  </td>\n  <td>\n   N\n  </td>\n  <td>\n   Y\n  </td>\n  <td>\n   Prohibition on acquisition of public lands within 10 kilometers from the border and favorable military report required for acquisition of land 5 kilometers from the coast; nationals of bordering countries and legal persons with their principal place of business in one of those countries cannot obtain rights to real estate located totally or partially in the border area.\n  </td>\n  <td>\n  </td>\n </tr>\n <tr>\n  <td>\n   China\n  </td>\n  <td>\n   N (2001)\n  </td>\n  <td>\n   N\n  </td>\n  <td>\n   No individuals, domestic or foreign, can privately own land. The state grants land use rights to land users for a certain number of years. Foreigners can obtain such land use rights, own residential houses and apartments, or incorporate foreign-invested enterprises to invest in real estate.\n  </td>\n  <td>\n  </td>\n </tr>\n <tr>\n  <td>\n   Egypt\n  </td>\n  <td>\n   Y\n  </td>\n  <td>\n   Y\n  </td>\n  <td>\n   Prohibition on ownership of agriculture lands, land in Sinai Peninsula; otherwise, permitted to own up to two properties, up to 4,000 square meters, for residential purposes; no disposition for 5 years; approval required to acquire land in tourist areas; joint ownership with an Egyptian who has majority\n  </td>\n  <td>\n  </td>\n </tr>\n</table>\n\n\nThe Law Library of Congress\n\n6",
+  "ordered_chunks": [
+    "Restrictions on Land Ownership by Foreigners in Selected Jurisdictions\nJurisdiction\nGATS XVII Reservation (1994)\nForeign Ownership Permitted\nRestrictions on Foreign Ownership\nForeign Ownership Reporting Requirements\nby persons of same nationality must not exceed 40% of the quarter.\nCanada\nY\nY\nProhibition on ownership of residential property with exceptions; some provinces also restrict ownership, including of agricultural land.\nChile\nN\nY\nProhibition on acquisition of public lands within 10 kilometers from the border and favorable military report required for acquisition of land 5 kilometers from the coast; nationals of bordering countries and legal persons with their principal place of business in one of those countries cannot obtain rights to real estate located totally or partially in the border area.\nChina\nN (2001)\nN\nNo individuals, domestic or foreign, can privately own land. The state grants land use rights to land users for a certain number of years. Foreigners can obtain such land use rights, own residential houses and apartments, or incorporate foreign-invested enterprises to invest in real estate.\nEgypt\nY\nY\nProhibition on ownership of agriculture lands, land in Sinai Peninsula; otherwise, permitted to own up to two properties, up to 4,000 square meters, for residential purposes; no disposition for 5 years; approval required to acquire land in tourist areas; joint ownership with an Egyptian who has majority\nThe Law Library of Congress\n6"
+  ],
+  "headings": [],
+  "list_items": [],
+  "bold_run_ins": [],
+  "tables": [
+    {
+      "ruled": true,
+      "rows": [
+        [
+          "Jurisdiction",
+          "GATS XVII Reservation (1994)",
+          "Foreign Ownership Permitted",
+          "Restrictions on Foreign Ownership",
+          "Foreign Ownership Reporting Requirements"
+        ],
+        [
+          "",
+          "",
+          "",
+          "by persons of same nationality must not exceed 40% of the quarter.",
+          ""
+        ],
+        [
+          "Canada",
+          "Y",
+          "Y",
+          "Prohibition on ownership of residential property with exceptions; some provinces also restrict ownership, including of agricultural land.",
+          ""
+        ],
+        [
+          "Chile",
+          "N",
+          "Y",
+          "Prohibition on acquisition of public lands within 10 kilometers from the border and favorable military report required for acquisition of land 5 kilometers from the coast; nationals of bordering countries and legal persons with their principal place of business in one of those countries cannot obtain rights to real estate located totally or partially in the border area.",
+          ""
+        ],
+        [
+          "China",
+          "N (2001)",
+          "N",
+          "No individuals, domestic or foreign, can privately own land. The state grants land use rights to land users for a certain number of years. Foreigners can obtain such land use rights, own residential houses and apartments, or incorporate foreign-invested enterprises to invest in real estate.",
+          ""
+        ],
+        [
+          "Egypt",
+          "Y",
+          "Y",
+          "Prohibition on ownership of agriculture lands, land in Sinai Peninsula; otherwise, permitted to own up to two properties, up to 4,000 square meters, for residential purposes; no disposition for 5 years; approval required to acquire land in tourist areas; joint ownership with an Egyptian who has majority",
+          ""
+        ]
+      ]
+    }
+  ],
+  "hyphen_tests": {
+    "rejoin_expected": [],
+    "preserve_hyphen": []
+  },
+  "headers_footers": [],
+  "expected_figures": null,
+  "edge_expectations": {}
+}

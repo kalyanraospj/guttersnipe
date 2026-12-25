@@ -1,0 +1,54 @@
+{
+  "doc_id": "odl_01030000000180",
+  "category": "public_opendataloader",
+  "pages": 1,
+  "plain_text": "Version History\nThis page provides a record of edits and changes made to this book since its initial publication.\nWhenever edits or updates are made in the text, we provide a record and description of those\nchanges here. If the change is minor, the version number increases by 0.1. If the edits involve\nsubstantial updates, the edition number increases to the next whole number.\nThe files posted alongside this book always reflect the most recent version. If you find an error in\nthis book, please let us know in the Rebus Community forum, where reported errors will be visible\nto others.\nWe will contact the author, make the necessary changes, and replace all file types as soon as\npossible. Once we receive the updated files, this Version History page will be updated to reflect\nthe edits made.\nVersion History\nVersion History\nVersion\nDate\nChange\nAffected Sections\n1.0\nApril 30, 2022\nOriginal\n1.0\nJune 3, 2022\nSmall edits for clarity on Creative Commons licensing and attribution.\n1. Introduction to Open Educational Resources",
+  "ground_truth_markdown": "# Version History\n\nThis page provides a record of edits and changes made to this book since its initial publication.\nWhenever edits or updates are made in the text, we provide a record and description of those\nchanges here. If the change is minor, the version number increases by 0.1. If the edits involve\nsubstantial updates, the edition number increases to the next whole number.\n\nThe files posted alongside this book always reflect the most recent version. If you find an error in\nthis book, please let us know in the Rebus Community forum, where reported errors will be visible\nto others.\n\nWe will contact the author, make the necessary changes, and replace all file types as soon as\npossible. Once we receive the updated files, this Version History page will be updated to reflect\nthe edits made.\n\n# Version History\n\nVersion History\n\n<table>\n <tr>\n  <td>\n   Version\n  </td>\n  <td>\n   Date\n  </td>\n  <td>\n   Change\n  </td>\n  <td>\n   Affected Sections\n  </td>\n </tr>\n <tr>\n  <td>\n   1.0\n  </td>\n  <td>\n   April 30, 2022\n  </td>\n  <td>\n   Original\n  </td>\n  <td>\n  </td>\n </tr>\n <tr>\n  <td>\n   1.0\n  </td>\n  <td>\n   June 3, 2022\n  </td>\n  <td>\n   Small edits for clarity on Creative Commons licensing and attribution.\n  </td>\n  <td>\n   1. Introduction to Open Educational Resources\n  </td>\n </tr>\n</table>\n",
+  "ordered_chunks": [
+    "Version History\nThis page provides a record of edits and changes made to this book since its initial publication.\nWhenever edits or updates are made in the text, we provide a record and description of those\nchanges here. If the change is minor, the version number increases by 0.1. If the edits involve\nsubstantial updates, the edition number increases to the next whole number.\nThe files posted alongside this book always reflect the most recent version. If you find an error in\nthis book, please let us know in the Rebus Community forum, where reported errors will be visible\nto others.\nWe will contact the author, make the necessary changes, and replace all file types as soon as\npossible. Once we receive the updated files, this Version History page will be updated to reflect\nthe edits made.\nVersion History\nVersion History\nVersion\nDate\nChange\nAffected Sections\n1.0\nApril 30, 2022\nOriginal\n1.0\nJune 3, 2022\nSmall edits for clarity on Creative Commons licensing and attribution.\n1. Introduction to Open Educational Resources"
+  ],
+  "headings": [
+    {
+      "level": 1,
+      "text": "Version History"
+    },
+    {
+      "level": 1,
+      "text": "Version History"
+    }
+  ],
+  "list_items": [],
+  "bold_run_ins": [],
+  "tables": [
+    {
+      "ruled": true,
+      "rows": [
+        [
+          "Version",
+          "Date",
+          "Change",
+          "Affected Sections"
+        ],
+        [
+          "1.0",
+          "April 30, 2022",
+          "Original",
+          ""
+        ],
+        [
+          "1.0",
+          "June 3, 2022",
+          "Small edits for clarity on Creative Commons licensing and attribution.",
+          "1. Introduction to Open Educational Resources"
+        ]
+      ]
+    }
+  ],
+  "hyphen_tests": {
+    "rejoin_expected": [],
+    "preserve_hyphen": []
+  },
+  "headers_footers": [],
+  "expected_figures": null,
+  "edge_expectations": {}
+}

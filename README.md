@@ -9,19 +9,23 @@
 
 <p>
   <a href="https://github.com/kalyanraospj/pdf4rag/actions/workflows/ci-wheels.yml"><img src="https://github.com/kalyanraospj/pdf4rag/actions/workflows/ci-wheels.yml/badge.svg" alt="CI & Wheels" /></a>
+  <a href="https://github.com/kalyanraospj/pdf4rag/actions/workflows/benchmark-verify.yml"><img src="https://github.com/kalyanraospj/pdf4rag/actions/workflows/benchmark-verify.yml/badge.svg" alt="DP-Bench Verified" /></a>
   <a href="https://pypi.org/project/pdf4rag/"><img src="https://img.shields.io/pypi/v/pdf4rag.svg" alt="PyPI" /></a>
   <a href="https://crates.io/crates/pdf4rag"><img src="https://img.shields.io/crates/v/pdf4rag.svg" alt="crates.io" /></a>
   <a href="https://docs.rs/pdf4rag/latest/pdf4rag/"><img src="https://img.shields.io/docsrs/pdf4rag" alt="docs.rs" /></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="License: MIT" /></a>
+  <a href="LICENSE-MIT"><img src="https://img.shields.io/badge/License-MIT%20OR%20Apache--2.0-blue.svg" alt="License: MIT OR Apache-2.0" /></a>
   <a href="Cargo.toml"><img src="https://img.shields.io/badge/rust-1.88%2B-orange.svg" alt="Rust 1.88+" /></a>
   <a href="pyproject.toml"><img src="https://img.shields.io/badge/python-3.9%2B-3776ab.svg" alt="Python 3.9+" /></a>
 </p>
 
 <p>
   <a href="https://kalyanraospj.github.io/pdf4rag/"><strong>Docs</strong></a> ·
-  <a href="#quick-start"><strong>Quick Start</strong></a> ·
+  <a href="https://kalyanraospj.github.io/pdf4rag/python/"><strong>Python Guide</strong></a> ·
+  <a href="https://kalyanraospj.github.io/pdf4rag/vs-pymupdf4llm/"><strong>vs PyMuPDF4LLM</strong></a> ·
+  <a href="https://kalyanraospj.github.io/pdf4rag/benchmarks/"><strong>Open-Source Proof (DP-Bench)</strong></a> ·
+  <a href="https://kalyanraospj.github.io/pdf4rag/integrations/"><strong>MCP &amp; Agent SDKs</strong></a> ·
+  <a href="https://kalyanraospj.github.io/pdf4rag/rust/"><strong>Rust Crate</strong></a> ·
   <a href="#benchmarks"><strong>Benchmarks</strong></a> ·
-  <a href="#architecture"><strong>Architecture</strong></a> ·
   <a href="llms.txt"><strong><code>llms.txt</code></strong></a>
 </p>
 
@@ -163,7 +167,7 @@ from pdf4rag.integrations.vectordb import to_chroma_records, to_qdrant_points, t
 
 | Capability | `pdf4rag` | `pdf-inspector` | `PyMuPDF4LLM` | `pdfplumber` | Raw (`pypdf` / `PyMuPDF` / `pypdfium2`) |
 |---|:---:|:---:|:---:|:---:|:---:|
-| License | **MIT** | MIT | AGPL-3.0 | MIT | BSD / AGPL / Apache |
+| License | **MIT / Apache-2.0** | MIT | AGPL-3.0 | MIT | BSD / AGPL / Apache |
 | Multi-column reading order | XY-cut | Yes | Yes | Partial | Raw stream |
 | Rotated text (`0°–360°`) | **100%** | Partial | Partial | No | Partial |
 | Ruled, booktabs & zebra tables | Yes | Yes | Yes | Ruled only | No |
@@ -177,6 +181,10 @@ from pdf4rag.integrations.vectordb import to_chroma_records, to_qdrant_points, t
 ---
 
 ## Benchmarks
+
+> **Auditable Open-Source Proof:**
+> - **Upstage DP-Bench (MIT):** A 10-PDF SHA-256-verified subset is committed in [`benchmark/public_sample/`](benchmark/public_sample/) ([RESULTS.md](benchmark/public_sample/RESULTS.md) · `python benchmark/verify_public_sample.py --compare`), and all **200-PDF raw per-document CSVs** for Python & Rust live in [`benchmark/published_results/`](benchmark/published_results/).
+> - **Ai2 `olmOCR-bench` (ODC-BY-1.0):** Evaluated across 120 real PDFs / 597 binary unit tests via [`benchmark/eval_olmocr.py`](benchmark/eval_olmocr.py) — `pdf4rag` leads digital PDFs at **62.7%** (152.5 p/s) vs. `PyMuPDF4LLM` **49.2%** (2.7 p/s), `pdf-inspector` **39.9%**, and `pdfplumber` **23.0%** ([full results](benchmark/published_results/olmocr_bench_results.md)).
 
 Every number below is produced by [`benchmark/runner.py`](benchmark/runner.py) in isolated subprocesses with `--no-llm`. To keep comparisons strictly apples-to-apples, **Python (`pip`) packages are compared only against `pdf4rag` Python (PyO3)** and **native Rust crates are compared only against `pdf4rag` Rust (CLI)** — showing both **1-worker (`w=1` / `-w 1`)** single-core parity and **4-worker (`w=4` / `-w 4`)** scaling.
 
@@ -444,4 +452,4 @@ Pushing a `v*` tag triggers [`.github/workflows/ci-wheels.yml`](.github/workflow
 
 Contributions are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md), [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md), [SECURITY.md](SECURITY.md), and [CHANGELOG.md](CHANGELOG.md).
 
-Licensed under the [MIT License](LICENSE). Third-party attributions (PDFium BSD-3-Clause, `pdfplumber` / `pdfminer.six` MIT algorithms) are listed in [NOTICE](NOTICE).
+Dual-licensed under either of [MIT License](LICENSE-MIT) or [Apache License, Version 2.0](LICENSE-APACHE), at your option. Third-party attributions (PDFium BSD-3-Clause, `pdfplumber` / `pdfminer.six` MIT algorithms) are listed in [NOTICE](NOTICE).

@@ -75,3 +75,9 @@ pedantic clippy lints).
 - **Security & conduct.** Please review [`SECURITY.md`](SECURITY.md) for
   vulnerability reporting and [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md) for
   community expectations.
+
+## Licensing of Contributions
+
+Unless you explicitly state otherwise, any contribution intentionally submitted
+for inclusion in `pdf4rag` by you, as defined in the Apache-2.0 license, shall be
+dual-licensed under `MIT OR Apache-2.0`, without any additional terms or conditions.

@@ -1,0 +1,389 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Python PDF to Markdown &amp; RAG Chunking Library — pdf4rag</title>
+  <meta name="description" content="Install pdf4rag with pip for fast Python PDF to Markdown, 93.0% TEDS tables, 8 RAG chunking strategies, and visual citations. MIT / Apache-2.0, zero ML deps." />
+  <link rel="canonical" href="https://kalyanraospj.github.io/pdf4rag/python/" />
+  <meta property="og:site_name" content="pdf4rag" />
+  <meta property="og:type" content="article" />
+  <meta property="og:title" content="Python PDF to Markdown &amp; RAG Chunking Library — pdf4rag" />
+  <meta property="og:description" content="177.4 pages/s Python PyO3 engine (77× faster than PyMuPDF4LLM), 93.0% Table TEDS, 8 RAG chunkers, parse_bytes(), and yellow-highlight PDF citations. MIT / Apache-2.0." />
+  <meta property="og:url" content="https://kalyanraospj.github.io/pdf4rag/python/" />
+  <meta property="og:image" content="https://kalyanraospj.github.io/pdf4rag/og-card.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Python PDF to Markdown &amp; RAG Chunking Library — pdf4rag" />
+  <meta name="twitter:description" content="pip install pdf4rag: 177.4 p/s Python PDF parser powered by safe Rust. 93.0% Table TEDS, 8 chunking strategies, yellow-highlight citations, MIT / Apache-2.0." />
+  <meta name="twitter:image" content="https://kalyanraospj.github.io/pdf4rag/og-card.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../subpage.css" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          { "@type": "ListItem", "position": 1, "name": "pdf4rag", "item": "https://kalyanraospj.github.io/pdf4rag/" },
+          { "@type": "ListItem", "position": 2, "name": "Python Guide", "item": "https://kalyanraospj.github.io/pdf4rag/python/" }
+        ]
+      },
+      {
+        "@type": "TechArticle",
+        "headline": "Python PDF to Markdown & RAG Chunking Library — pdf4rag",
+        "description": "Complete Python guide to pdf4rag: pip installation, parse(), zero-disk parse_bytes(), batch parsing, 8 RAG chunking strategies, yellow-highlight citations, and verified Python benchmarks.",
+        "url": "https://kalyanraospj.github.io/pdf4rag/python/",
+        "datePublished": "2026-12-25",
+        "dateModified": "2026-12-25",
+        "author": { "@type": "Person", "name": "Kalyan Rao", "url": "https://github.com/kalyanraospj" },
+        "image": "https://kalyanraospj.github.io/pdf4rag/og-card.png",
+        "about": {
+          "@type": "SoftwareSourceCode",
+          "name": "pdf4rag",
+          "programmingLanguage": ["Python", "Rust"],
+          "downloadUrl": "https://pypi.org/project/pdf4rag/",
+          "codeRepository": "https://github.com/kalyanraospj/pdf4rag",
+          "license": [
+            "https://opensource.org/licenses/MIT",
+            "https://www.apache.org/licenses/LICENSE-2.0"
+          ]
+        }
+      },
+      {
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "Which Python versions and platforms does pdf4rag support?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "pdf4rag ships prebuilt abi3 wheels for Python 3.9+ on Linux x86_64 (embedded libpdfium.so with zero runtime dependencies), Linux aarch64, macOS arm64 and x86_64, and Windows x64."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Can pdf4rag parse PDF bytes in memory for FastAPI or AWS Lambda?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Yes. Call pdf4rag.parse_bytes(data, name='upload.pdf', plain=True, write_files=False) to extract Markdown, blocks, and RAG chunks without writing temporary files to disk."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "How do yellow-highlight PDF citations work in Python?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Every chunk returned by result.chunks(...) carries line-accurate highlights with page numbers, PDF point boxes (bbox), and normalized coordinates (bbox_norm). Calling result.highlight_chunk(chunk, dpi=150) renders annotated page PNGs showing the exact cited passage."
+            }
+          }
+        ]
+      }
+    ]
+  }
+  </script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+  <header class="nav">
+    <div class="nav-inner">
+      <a class="brand" href="../"><span class="brand-mark" aria-hidden="true">p4</span><span>pdf4rag</span></a>
+      <nav class="nav-links" aria-label="Primary">
+        <a href="../python/" aria-current="page">Python</a>
+        <a href="../vs-pymupdf4llm/">vs PyMuPDF4LLM</a>
+        <a href="../benchmarks/">Open-Source Proof</a>
+        <a href="../integrations/">Integrations</a>
+        <a href="../rust/">Rust</a>
+        <a class="nav-gh" href="https://github.com/kalyanraospj/pdf4rag">GitHub <span aria-hidden="true">↗</span></a>
+      </nav>
+      <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="mobile-nav" aria-label="Open navigation menu">
+        <svg class="icon-menu" width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M3 5.5H17M3 10H17M3 14.5H17" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+        <svg class="icon-close" width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M5 5L15 15M15 5L5 15" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+    <nav class="mobile-nav" id="mobile-nav" aria-label="Mobile navigation" hidden>
+      <div class="mobile-nav-list">
+        <a href="../">Overview</a>
+        <a href="../python/" aria-current="page">Python</a>
+        <a href="../vs-pymupdf4llm/">vs PyMuPDF4LLM</a>
+        <a href="../benchmarks/">Open-Source Proof</a>
+        <a href="../integrations/">Integrations</a>
+        <a href="../rust/">Rust</a>
+        <a href="https://github.com/kalyanraospj/pdf4rag">GitHub <span aria-hidden="true">↗</span></a>
+      </div>
+    </nav>
+  </header>
+
+  <main class="wrap" id="main">
+    <nav class="breadcrumbs" aria-label="Breadcrumb">
+      <a href="../">pdf4rag</a><span>/</span><span>Python Guide</span>
+    </nav>
+
+    <section class="hero">
+      <span class="eyebrow">Python 3.9+ · Prebuilt abi3 Wheels · MIT / Apache-2.0</span>
+      <h1>Python PDF to Markdown, Tables &amp; RAG Chunking with <code>pdf4rag</code></h1>
+      <p class="deck">
+        Parse multi-column PDFs, booktabs &amp; borderless tables, 8 RAG chunking strategies, and line-accurate <span class="cite-hl">yellow-highlight citations</span> at <strong>177.4 pages/s</strong> in Python — powered by a compiled safe-Rust core with zero PyTorch or ONNX dependencies.
+      </p>
+      <div class="cta-row">
+        <a class="btn btn-primary" href="https://pypi.org/project/pdf4rag/">View on PyPI <span aria-hidden="true">↗</span></a>
+        <a class="btn" href="../vs-pymupdf4llm/">Compare vs PyMuPDF4LLM</a>
+        <a class="btn" href="../integrations/">MCP, LangChain &amp; Vector DBs</a>
+      </div>
+      <nav class="toc-strip" aria-label="On this page">
+        <span class="toc-label">On this page:</span>
+        <a href="#install">Install</a>
+        <a href="#quickstart">Quickstart</a>
+        <a href="#parse-bytes">parse_bytes &amp; Batch</a>
+        <a href="#chunking">8 RAG Chunkers</a>
+        <a href="#benchmarks">Benchmarks</a>
+        <a href="#vision-fallback">Vision Fallback</a>
+      </nav>
+    </section>
+
+    <div class="stats-grid" role="region" aria-label="Python benchmark highlights">
+      <div class="stat"><strong>177.4 p/s</strong><span>PyO3 in-proc (200 real PDFs)</span></div>
+      <div class="stat"><strong>93.0%</strong><span>Table TEDS (vs 76.8% PyMuPDF4LLM)</span></div>
+      <div class="stat"><strong>0.472 s</strong><span>10,000-page PDF (w=4)</span></div>
+      <div class="stat"><strong>59.6 MB</strong><span>Peak RSS · 100% deterministic</span></div>
+    </div>
+
+    <section class="prose">
+      <h2 id="install">1. Install <code>pdf4rag</code> in Python</h2>
+      <p>
+        Prebuilt <code>abi3</code> wheels cover Linux (<code>x86_64</code> and <code>aarch64</code>), macOS (Apple Silicon &amp; Intel), and Windows (<code>x64</code>). On Linux <code>x86_64</code>, a SHA-256-verified <code>libpdfium.so</code> is embedded directly in the wheel for zero runtime dependencies.
+      </p>
+      <div class="code-win">
+        <div class="code-bar"><span>shell · pip / uv</span><span>Python ≥ 3.9</span></div>
+        <pre><code># Core Python PDF parser + zero-dependency Chroma/Qdrant/Pinecone formatters
+pip install pdf4rag
+
+# Optional framework extras
+pip install "pdf4rag[mcp]"          # MCP server (Claude Desktop, Cursor, Claude Code)
+pip install "pdf4rag[langchain]"    # LangChain BaseLoader
+pip install "pdf4rag[langgraph]"    # LangGraph ToolNode + ingest/citation nodes
+pip install "pdf4rag[llamaindex]"   # LlamaIndex BaseReader
+pip install "pdf4rag[haystack]"     # Haystack 2.x @component converter</code></pre>
+      </div>
+
+      <h2 id="quickstart">2. Parse PDF to Markdown, Structured JSON &amp; RAG Chunks</h2>
+      <p>
+        <code>pdf4rag.parse()</code> recovers multi-column reading order (recursive XY-cut), arbitrary-angle rotated text (<code>0°–360°</code>), headings, nested lists, and ruled/booktabs/zebra/borderless tables in a single pass.
+      </p>
+      <div class="code-win">
+        <div class="code-bar"><span>python · quickstart.py</span><span>PEP 561 typed</span></div>
+        <pre><code>import json
+import pdf4rag
+
+# Parse a local PDF with 4 isolated worker processes
+result = pdf4rag.parse("financial_report.pdf", output_dir="out/", workers=4)
+
+# Clean Markdown with headings, lists, and aligned GFM tables
+print(result.markdown[:600])
+
+# Chunk with any of 8 built-in RAG strategies
+chunks = result.chunks(strategy="structure", chunk_size=384, overlap=0)
+print(f"Created {len(chunks)} chunks; first heading path: {chunks[0]['heading_path']}")
+
+# Render yellow-highlighted citation PNGs for the exact lines of chunk 0
+pngs = result.highlight_chunk(chunks[0], dpi=150, save_dir="out/highlights")
+
+# Export structured JSON (blocks, table HTML, bounding boxes, and chunks)
+doc_json = json.loads(result.to_json(max_tokens=384))</code></pre>
+      </div>
+
+      <h2 id="parse-bytes">3. Zero-Disk <code>parse_bytes()</code> for FastAPI &amp; Serverless, plus <code>parse_batch()</code></h2>
+      <p>
+        When serving PDF uploads in FastAPI, Flask, or AWS Lambda, avoid temporary-file overhead with <code>parse_bytes()</code>. For corpus ingestion, <code>parse_batch()</code> reuses a persistent worker pool across hundreds of documents.
+      </p>
+      <div class="code-win">
+        <div class="code-bar"><span>python · api_and_batch.py</span><span>Zero-disk &amp; Batch</span></div>
+        <pre><code>import pdf4rag
+
+# FastAPI / serverless in-memory parsing (no disk writes)
+with open("upload.pdf", "rb") as f:
+    mem = pdf4rag.parse_bytes(f.read(), name="upload.pdf", plain=True, write_files=False)
+
+chunks = mem.chunks(strategy="parent_child", parent_size=1024, child_size=256)
+
+# High-throughput batch ingestion across a folder of PDFs
+results = pdf4rag.parse_batch(
+    ["q1.pdf", "q2.pdf", "q3.pdf", "q4.pdf"],
+    workers=4,
+    plain=True,
+    write_files=False,
+)
+total_chars = sum(len(r.markdown) for r in results)</code></pre>
+      </div>
+
+      <h2 id="chunking">4. Eight Built-In RAG Chunking Strategies &amp; Visual Citations</h2>
+      <p>
+        Instead of losing layout geometry by running a regex splitter over flattened text, <code>pdf4rag</code> chunks directly over structured blocks and preserves exact line coordinates (<code>highlights</code>) on every chunk.
+      </p>
+      <div class="cards">
+        <div class="card">
+          <h3><code>structure</code> &amp; <code>layout</code></h3>
+          <p>Respects heading hierarchy (<code>heading_path</code>), keeps tables atomic, and separates visual layout zones without splitting mid-table.</p>
+        </div>
+        <div class="card">
+          <h3><code>parent_child</code></h3>
+          <p>Emits fine child chunks (e.g. 256 tokens) linked via <code>parent_id</code> to wider parent context windows (e.g. 1024 tokens) for precision retrieval.</p>
+        </div>
+        <div class="card">
+          <h3><code>sentence</code> &amp; <code>recursive</code></h3>
+          <p>Groups N sentences (<code>size_unit="sentences"</code>) or recursively splits by paragraphs/lines for fine-grained citation highlighting.</p>
+        </div>
+        <div class="card">
+          <h3><code>fixed</code>, <code>page</code> &amp; <code>semantic</code></h3>
+          <p>Fixed token/char windows, 1-chunk-per-page, or semantic boundary splitting — all carrying <code>bbox</code> and <code>bbox_norm</code> coordinates.</p>
+        </div>
+      </div>
+
+      <h2 id="benchmarks">5. Python Benchmarks (200 Real-World PDFs &amp; 10,000-Page Stress Test)</h2>
+      <p>
+        Measured with <a href="https://github.com/kalyanraospj/pdf4rag/blob/main/benchmark/runner.py"><code>benchmark/runner.py</code></a> on 200 real-world PDFs from <code>opendataloader-bench</code> (Apple Silicon ARM64, Python 3.12, <code>--no-llm</code>). See the <a href="../vs-pymupdf4llm/">full PyMuPDF4LLM &amp; pdfplumber comparison</a>.
+      </p>
+    </section>
+
+    <div class="metric-key">
+      <strong>Metric key:</strong>
+      <strong>In-Proc p/s</strong> = pure <code>pdf4rag.parse()</code> throughput inside Python ·
+      <strong><abbr title="Resident Set Size">RSS</abbr></strong> = peak memory ·
+      <strong><abbr title="Tree-Edit-Distance-based Similarity">TEDS</abbr></strong> = table structure + cell accuracy ·
+      <strong><abbr title="Markdown Heading Score">MHS</abbr></strong> = heading text + level accuracy.
+    </div>
+    <div class="table-wrap">
+      <table>
+        <caption class="sr-only">Python PDF library benchmark comparison on 200 real-world PDFs and 10,000-page stress test</caption>
+        <thead>
+          <tr>
+            <th scope="col">Python Package</th>
+            <th scope="col">License</th>
+            <th scope="col" class="num">In-Proc p/s</th>
+            <th scope="col" class="num"><abbr title="Peak Resident Set Size">Peak RSS</abbr></th>
+            <th scope="col" class="num">Text Sim</th>
+            <th scope="col" class="num">Table <abbr title="Tree-Edit-Distance-based Similarity">TEDS</abbr></th>
+            <th scope="col" class="num">Heading <abbr title="Markdown Heading Score">MHS</abbr></th>
+            <th scope="col" class="num">10k Pages</th>
+            <th scope="col" class="num">Determ.</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr class="hl">
+            <td>pdf4rag (PyO3, w=4)</td>
+            <td>MIT / Apache-2.0</td>
+            <td class="num">177.4</td>
+            <td class="num">59.7 MB</td>
+            <td class="num">94.6%</td>
+            <td class="num ok">93.0%</td>
+            <td class="num ok">86.7%</td>
+            <td class="num ok">0.472 s</td>
+            <td class="num">100%</td>
+          </tr>
+          <tr>
+            <td>pdf4rag (PyO3, w=1)</td>
+            <td>MIT / Apache-2.0</td>
+            <td class="num">177.2</td>
+            <td class="num">59.6 MB</td>
+            <td class="num">94.6%</td>
+            <td class="num">93.0%</td>
+            <td class="num">86.7%</td>
+            <td class="num">1.309 s</td>
+            <td class="num">100%</td>
+          </tr>
+          <tr>
+            <td>pdf-inspector (PyO3)</td>
+            <td>MIT</td>
+            <td class="num">94.2</td>
+            <td class="num">171.3 MB</td>
+            <td class="num">92.7%</td>
+            <td class="num">77.8%</td>
+            <td class="num">70.7%</td>
+            <td class="num">3.503 s</td>
+            <td class="num">100%</td>
+          </tr>
+          <tr>
+            <td>PyMuPDF4LLM</td>
+            <td>AGPL-3.0</td>
+            <td class="num">2.3</td>
+            <td class="num">409.3 MB</td>
+            <td class="num">93.6%</td>
+            <td class="num">76.8%</td>
+            <td class="num">84.5%</td>
+            <td class="num">&gt;300 s (timeout)</td>
+            <td class="num">40%</td>
+          </tr>
+          <tr>
+            <td>pdfplumber</td>
+            <td>MIT</td>
+            <td class="num">19.4</td>
+            <td class="num">229.0 MB</td>
+            <td class="num">87.7%</td>
+            <td class="num">42.5%</td>
+            <td class="num">N/A</td>
+            <td class="num">37.014 s (5.4 GB)</td>
+            <td class="num">100%</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <section class="prose">
+      <h2 id="vision-fallback">6. Optional Vision LLM Fallback for Scanned Pages</h2>
+      <p>
+        Digital PDFs never touch an external API. For hybrid corpora containing scanned pages or charts, pass any OpenAI-compatible endpoint (OpenAI, Gemini, Ollama, or vLLM) via environment variables or kwargs — only low-text scanned pages and cropped figures are sent, with SHA-256 disk caching.
+      </p>
+      <div class="code-win">
+        <div class="code-bar"><span>python · hybrid_vision.py</span><span>OpenAI / Gemini / Ollama</span></div>
+        <pre><code>import pdf4rag
+
+res = pdf4rag.parse(
+    "scanned_invoice.pdf",
+    base_url="http://localhost:11434/v1",  # or OpenAI / Gemini OpenAI-compat URL
+    api_key="none",
+    model="qwen2.5vl",
+    image_summary=True,
+)</code></pre>
+      </div>
+
+      <h2>Frequently Asked Questions</h2>
+      <div class="faq-list">
+        <details class="faq-item" open>
+          <summary>Which Python versions and platforms does pdf4rag support?</summary>
+          <p><code>pdf4rag</code> ships prebuilt <code>abi3</code> wheels for Python 3.9+ on Linux <code>x86_64</code> (embedded <code>libpdfium.so</code> with zero runtime dependencies), Linux <code>aarch64</code>, macOS <code>arm64</code> and <code>x86_64</code>, and Windows <code>x64</code>.</p>
+        </details>
+        <details class="faq-item">
+          <summary>Can pdf4rag parse PDF bytes in memory for FastAPI or AWS Lambda?</summary>
+          <p>Yes. Call <code>pdf4rag.parse_bytes(data, name="upload.pdf", plain=True, write_files=False)</code> to extract Markdown, blocks, and RAG chunks without writing temporary files to disk.</p>
+        </details>
+        <details class="faq-item">
+          <summary>How do yellow-highlight PDF citations work in Python?</summary>
+          <p>Every chunk returned by <code>result.chunks(...)</code> carries line-accurate <code>highlights</code> with page numbers, PDF point boxes (<code>bbox</code>), and normalized coordinates (<code>bbox_norm</code>). Calling <code>result.highlight_chunk(chunk, dpi=150)</code> renders annotated page PNGs showing the exact cited passage.</p>
+        </details>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="site-footer">
+    <div class="foot-inner">
+      <span>pdf4rag v0.5.1 · MIT / Apache-2.0 · Python &amp; Safe Rust</span>
+      <div class="foot-links">
+        <a href="../">Overview</a>
+        <a href="../python/" aria-current="page">Python Guide</a>
+        <a href="../vs-pymupdf4llm/">vs PyMuPDF4LLM</a>
+        <a href="../benchmarks/">Open-Source Proof</a>
+        <a href="../integrations/">Integrations</a>
+        <a href="../rust/">Rust Crate</a>
+        <a href="https://pypi.org/project/pdf4rag/">PyPI</a>
+        <a href="https://github.com/kalyanraospj/pdf4rag">GitHub</a>
+      </div>
+    </div>
+  </footer>
+  <script src="../site.js" defer></script>
+</body>
+</html>

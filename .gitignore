@@ -17,7 +17,9 @@
 # ---- PDFs: deny by default -------------------------------------------------
 # Inverted on purpose so sample or client PDFs dropped into the tree are never
 # committed accidentally. Synthetic benchmark PDFs are generated on demand.
+# Exception: the curated, MIT-licensed Upstage DP-Bench public verification sample.
 *.pdf
+!/benchmark/public_sample/pdfs/*.pdf
 
 # ---- Rust ------------------------------------------------------------------
 /target

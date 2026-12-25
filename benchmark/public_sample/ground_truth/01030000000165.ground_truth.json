@@ -1,0 +1,56 @@
+{
+  "doc_id": "odl_01030000000165",
+  "category": "public_opendataloader",
+  "pages": 1,
+  "plain_text": "Record your observations in Table 13.2.\nTable 13.2. Effect of cations on flocculation of a clay suspension.\nAdded cation\nRelative Size &amp; Settling Rates of Floccules\nK+\nNa+\nCa2+\nAl3+\nCheck\nActivity 4. Determining CEC by replacing adsorbed cations.\nIn this activity, you will titrate the filtrate with a 0.01 molar solution of NaOH using phenolphthalein as an indicator.\nPhenolphthalein changes from colorless to faint pink when the quantity of OH- ions added via the NaOH equals the\nquantity of H+ ions in the solution (that is, when the pH is raised to 7). For this activity, assume the soil samples have\nbeen extracted and the filtrates are now available for analysis.\n- 1. Place 10 ml of each filtrate into separate 125 ml flasks. This 10 ml quantity is the amount of filtrate from 1.0 gram of\nsoil.\n2. Add 10 drops of the phenolphthalein indicator.\n3. Titrate the extract with the NaOH solution to a faint pink endpoint. The titration must be done very carefully to\nobtain meaningful results. If you put too much NaOH in the flask and get a bright pink color, discard the solution\nand repeat the process. In the table below, record the milliliters of NaOH solution used to achieve the endpoint.\nCalculate the CEC and record your data in Table 13.3.\nHere is an example of how to calculate the CEC, assuming 2.5 mL of NaOH was required to achieve an end point.\nThe reaction occurring during titration is\n\\mathrm{NaOH}+\\mathrm{H}^{+}\\rightarrow\\mathrm{Na}^{+}+\\mathrm{H}2\\mathrm{O}\nThus, one mole of NaOH reacts with one mole of H+. Therefore, at the phenolphthalein end point, moles of NaOH added\n= moles of H+ in solution.\nThe solution of 0.01 molar NaOH contains 1 cmol charge per liter (1 cmolc/L). Therefore 2.5 mL NaOH contains\n1 L 0.01 mol NaOH 1 molc 100 cmolc\ncmolc of NaOH = 2.5 mL NaOH \u00d7 \u00d7 \u00d7 \u00d7 = 0.0025 molc NaOH\n1000 mL 1 L 1 mol NaOH 1 molc\nThus, the CEC is\n\\frac{\\mathrm{cmol}{\\mathrm{c}}}{\\mathrm{kg}\\text{soil}}=\\frac{0.0025\\mathrm{cmol}{\\mathrm{c}}}{1\\mathrm{~g}\\mathrm{soil}}\\times\\frac{1000\\mathrm{~g}\\mathrm{soil}}{1\\mathrm{~kg}\\text{soil}}=\\frac{2.5\\mathrm{\\textit{cmolc}}}{\\mathrm{kg}\\text{soil}}\n114 | Soil Colloids",
+  "ground_truth_markdown": "Record your observations in Table 13.2.\n\nTable 13.2. Effect of cations on flocculation of a clay suspension.\n\n<table>\n <tr>\n  <td>\n   Added cation\n  </td>\n  <td>\n   Relative Size &amp; Settling Rates of Floccules\n  </td>\n </tr>\n <tr>\n  <td>\n   K+\n  </td>\n  <td>\n  </td>\n </tr>\n <tr>\n  <td>\n   Na+\n  </td>\n  <td>\n  </td>\n </tr>\n <tr>\n  <td>\n   Ca2+\n  </td>\n  <td>\n  </td>\n </tr>\n <tr>\n  <td>\n   Al3+\n  </td>\n  <td>\n  </td>\n </tr>\n <tr>\n  <td>\n   Check\n  </td>\n  <td>\n  </td>\n </tr>\n</table>\n\n\n# Activity 4. Determining CEC by replacing adsorbed cations.\n\nIn this activity, you will titrate the filtrate with a 0.01 molar solution of NaOH using phenolphthalein as an indicator.\nPhenolphthalein changes from colorless to faint pink when the quantity of OH- ions added via the NaOH equals the\nquantity of H+ ions in the solution (that is, when the pH is raised to 7). For this activity, assume the soil samples have\nbeen extracted and the filtrates are now available for analysis.\n\n- 1. Place 10 ml of each filtrate into separate 125 ml flasks. This 10 ml quantity is the amount of filtrate from 1.0 gram of\nsoil.\n2. Add 10 drops of the phenolphthalein indicator.\n3. Titrate the extract with the NaOH solution to a faint pink endpoint. The titration must be done very carefully to\nobtain meaningful results. If you put too much NaOH in the flask and get a bright pink color, discard the solution\nand repeat the process. In the table below, record the milliliters of NaOH solution used to achieve the endpoint.\n\nCalculate the CEC and record your data in Table 13.3.\n\nHere is an example of how to calculate the CEC, assuming 2.5 mL of NaOH was required to achieve an end point.\nThe reaction occurring during titration is\n\n\\mathrm{NaOH}+\\mathrm{H}^{+}\\rightarrow\\mathrm{Na}^{+}+\\mathrm{H}_2\\mathrm{O}\n\nThus, one mole of NaOH reacts with one mole of H+. Therefore, at the phenolphthalein end point, moles of NaOH added\n= moles of H+ in solution.\n\nThe solution of 0.01 molar NaOH contains 1 cmol charge per liter (1 cmolc/L). Therefore 2.5 mL NaOH contains\n\n1 L 0.01 mol NaOH 1 molc 100 cmolc\ncmolc of NaOH = 2.5 mL NaOH \u00d7 \u00d7 \u00d7 \u00d7 = 0.0025 molc NaOH\n1000 mL 1 L 1 mol NaOH 1 molc\n\nThus, the CEC is\n\n\\frac{\\mathrm{cmol}_{\\mathrm{c}}}{\\mathrm{kg}\\text{soil}}=\\frac{0.0025\\mathrm{cmol}_{\\mathrm{c}}}{1\\mathrm{~g}\\mathrm{soil}}\\times\\frac{1000\\mathrm{~g}\\mathrm{soil}}{1\\mathrm{~kg}\\text{soil}}=\\frac{2.5\\mathrm{\\textit{cmolc}}}{\\mathrm{kg}\\text{soil}}\n\n114 | Soil Colloids",
+  "ordered_chunks": [
+    "Record your observations in Table 13.2.\nTable 13.2. Effect of cations on flocculation of a clay suspension.\nAdded cation\nRelative Size &amp; Settling Rates of Floccules\nK+\nNa+\nCa2+\nAl3+\nCheck\nActivity 4. Determining CEC by replacing adsorbed cations.\nIn this activity, you will titrate the filtrate with a 0.01 molar solution of NaOH using phenolphthalein as an indicator.\nPhenolphthalein changes from colorless to faint pink when the quantity of OH- ions added via the NaOH equals the\nquantity of H+ ions in the solution (that is, when the pH is raised to 7). For this activity, assume the soil samples have\nbeen extracted and the filtrates are now available for analysis.\n- 1. Place 10 ml of each filtrate into separate 125 ml flasks. This 10 ml quantity is the amount of filtrate from 1.0 gram of\nsoil.\n2. Add 10 drops of the phenolphthalein indicator.\n3. Titrate the extract with the NaOH solution to a faint pink endpoint. The titration must be done very carefully to\nobtain meaningful results. If you put too much NaOH in the flask and get a bright pink color, discard the solution\nand repeat the process. In the table below, record the milliliters of NaOH solution used to achieve the endpoint.\nCalculate the CEC and record your data in Table 13.3.\nHere is an example of how to calculate the CEC, assuming 2.5 mL of NaOH was required to achieve an end point.\nThe reaction occurring during titration is\n\\mathrm{NaOH}+\\mathrm{H}^{+}\\rightarrow\\mathrm{Na}^{+}+\\mathrm{H}2\\mathrm{O}\nThus, one mole of NaOH reacts with one mole of H+. Therefore, at the phenolphthalein end point, moles of NaOH added\n= moles of H+ in solution.\nThe solution of 0.01 molar NaOH contains 1 cmol charge per liter (1 cmolc/L). Therefore 2.5 mL NaOH contains\n1 L 0.01 mol NaOH 1 molc 100 cmolc\ncmolc of NaOH = 2.5 mL NaOH \u00d7 \u00d7 \u00d7 \u00d7 = 0.0025 molc NaOH\n1000 mL 1 L 1 mol NaOH 1 molc\nThus, the CEC is\n\\frac{\\mathrm{cmol}{\\mathrm{c}}}{\\mathrm{kg}\\text{soil}}=\\frac{0.0025\\mathrm{cmol}{\\mathrm{c}}}{1\\mathrm{~g}\\mathrm{soil}}\\times\\frac{1000\\mathrm{~g}\\mathrm{soil}}{1\\mathrm{~kg}\\text{soil}}=\\frac{2.5\\mathrm{\\textit{cmolc}}}{\\mathrm{kg}\\text{soil}}\n114 | Soil Colloids"
+  ],
+  "headings": [
+    {
+      "level": 1,
+      "text": "Activity 4. Determining CEC by replacing adsorbed cations."
+    }
+  ],
+  "list_items": [],
+  "bold_run_ins": [],
+  "tables": [
+    {
+      "ruled": true,
+      "rows": [
+        [
+          "Added cation",
+          "Relative Size & Settling Rates of Floccules"
+        ],
+        [
+          "K+",
+          ""
+        ],
+        [
+          "Na+",
+          ""
+        ],
+        [
+          "Ca2+",
+          ""
+        ],
+        [
+          "Al3+",
+          ""
+        ],
+        [
+          "Check",
+          ""
+        ]
+      ]
+    }
+  ],
+  "hyphen_tests": {
+    "rejoin_expected": [],
+    "preserve_hyphen": []
+  },
+  "headers_footers": [],
+  "expected_figures": null,
+  "edge_expectations": {}
+}

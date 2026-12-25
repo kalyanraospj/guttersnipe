@@ -1,0 +1,83 @@
+{
+  "doc_id": "odl_01030000000187",
+  "category": "public_opendataloader",
+  "pages": 1,
+  "plain_text": "Properties\nTraining Datasets\nInstruction\nAlignment\nAlpaca-GPT4\nOpenOrca\nSynth. Math-Instruct\nOrca DPO Pairs\nUltrafeedback Cleaned\nSynth. Math-Alignment\nTotal # Samples\n52K\n2.91M\n126K\n12.9K\n60.8K\n126K\nMaximum # Samples Used\n52K\n100K\n52K\n12.9K\n60.8K\n20.1K\nOpen Source\nO\nO\nX\nO\nO\nX\nTable 1: Training datasets used for the instruction and alignment tuning stages, respectively. For the instruction\ntuning process, we utilized the Alpaca-GPT4 (Peng et al., 2023), OpenOrca (Mukherjee et al., 2023), and Synth.\nMath-Instruct datasets, while for the alignment tuning, we employed the Orca DPO Pairs (Intel, 2023), Ultrafeedback\nCleaned (Cui et al., 2023; Ivison et al., 2023), and Synth. Math-Alignment datasets. The 'Total # Samples' indicates\nthe total number of samples in the entire dataset. The 'Maximum # Samples Used' indicates the actual maximum\nnumber of samples that were used in training, which could be lower than the total number of samples in a given\ndataset. 'Open Source' indicates whether the dataset is open-sourced.\npretraining to quickly recover performance. We\nattribute the success of DUS to reducing such dis-\ncrepancies in both the depthwise scaling and the\ncontinued pretraining steps. We also hypothesize\nthat other methods of depthwise scaling could also\nwork for DUS, as long as the discrepancy in the\nscaled model is sufficiently contained before the\ncontinued pretraining step.\nComparison to other up-scaling methods. Un-\nlike Komatsuzaki et al. (2022), depthwise scaled\nmodels do not require additional modules like gat-\ning networks or dynamic expert selection. Conse-\nquently, scaled models in DUS do not necessitate\na distinct training framework for optimal training\nefficiency, nor do they require specialized CUDA\nkernels for fast inference. A DUS model can seam-\nlessly integrate into existing training and inference\nframeworks while maintaining high efficiency.\n3 Training Details\nAfter DUS, including continued pretraining, we\nperform fine-tuning of SOLAR 10.7B in two stages:\n1) instruction tuning and 2) alignment tuning.\nInstruction tuning. In the instruction tuning\nstage, the model is trained to follow instructions in\na QA format (Zhang et al., 2023b). We mostly use\nopen-source datasets but also synthesize a math QA\ndataset to enhance the model's mathematical capa-\nbilities. A rundown of how we crafted the dataset is\nas follows. First, seed math data are collected from\nthe Math (Hendrycks et al., 2021) dataset only, to\navoid contamination with commonly used bench-\nmark datasets such as GSM8K (Cobbe et al., 2021).\nThen, using a process similar to MetaMath (Yu\net al., 2023), we rephrase the questions and an-\nswers of the seed math data. We use the resulting\nrephrased question-answer pairs as a QA dataset\nand call it 'Synth. Math-Instruct'.\nAlignment tuning. In the alignment tuning stage,\nthe instruction-tuned model is further fine-tuned to\nbe more aligned with human or strong AI (e.g.,\nGPT4 (OpenAI, 2023)) preferences using direct\npreference optimization (DPO) (Rafailov et al.,\n2023). Similar to the instruction tuning stage, we\nuse mostly open-source datasets but also synthe-\nsize a math-focused alignment dataset utilizing the\n'Synth. Math-Instruct' dataset mentioned in the\ninstruction tuning stage.\nThe alignment data synthesis process is as\nfollows. We take advantage of the fact that\nthe rephrased question-answer pairs in Synth.\nMath-Instruct data are beneficial in enhancing the\nmodel's mathematical capabilities (see Sec. 4.3.1).\nThus, we speculate that the rephrased answer to the\nrephrased question is a better answer than the orig-\ninal answer, possibly due to the interim rephrasing\nstep. Consequently, we set the rephrased question\nas the prompt and use the rephrased answer as the\nchosen response and the original answer as the re-\njected response and create the {prompt, chosen,\nrejected} DPO tuple. We aggregate the tuples from\nthe rephrased question-answer pairs and call the\nresulting dataset 'Synth. Math-Alignment'.\n4 Results\n4.1 Experimental Details\nTraining datasets. We present details regarding\nour training datasets for the instruction and align-\nment tuning stages in Tab. 1. We do not always\nuse the entire dataset and instead subsample a set\namount. Note that most of our training data is\nopen-source, and the undisclosed datasets can be\nsubstituted for open-source alternatives such as the\nMetaMathQA (Yu et al., 2023) dataset.",
+  "ground_truth_markdown": "<table>\n <tr>\n  <td rowspan=\"3\">\n   Properties\n  </td>\n  <td colspan=\"6\">\n   Training Datasets\n  </td>\n </tr>\n <tr>\n  <td colspan=\"3\">\n   Instruction\n  </td>\n  <td colspan=\"3\">\n   Alignment\n  </td>\n </tr>\n <tr>\n  <td>\n   Alpaca-GPT4\n  </td>\n  <td>\n   OpenOrca\n  </td>\n  <td>\n   Synth. Math-Instruct\n  </td>\n  <td>\n   Orca DPO Pairs\n  </td>\n  <td>\n   Ultrafeedback Cleaned\n  </td>\n  <td>\n   Synth. Math-Alignment\n  </td>\n </tr>\n <tr>\n  <td>\n   Total # Samples\n  </td>\n  <td>\n   52K\n  </td>\n  <td>\n   2.91M\n  </td>\n  <td>\n   126K\n  </td>\n  <td>\n   12.9K\n  </td>\n  <td>\n   60.8K\n  </td>\n  <td>\n   126K\n  </td>\n </tr>\n <tr>\n  <td>\n   Maximum # Samples Used\n  </td>\n  <td>\n   52K\n  </td>\n  <td>\n   100K\n  </td>\n  <td>\n   52K\n  </td>\n  <td>\n   12.9K\n  </td>\n  <td>\n   60.8K\n  </td>\n  <td>\n   20.1K\n  </td>\n </tr>\n <tr>\n  <td>\n   Open Source\n  </td>\n  <td>\n   O\n  </td>\n  <td>\n   O\n  </td>\n  <td>\n   X\n  </td>\n  <td>\n   O\n  </td>\n  <td>\n   O\n  </td>\n  <td>\n   X\n  </td>\n </tr>\n</table>\n\n\nTable 1: Training datasets used for the instruction and alignment tuning stages, respectively. For the instruction\ntuning process, we utilized the Alpaca-GPT4 (Peng et al., 2023), OpenOrca (Mukherjee et al., 2023), and Synth.\nMath-Instruct datasets, while for the alignment tuning, we employed the Orca DPO Pairs (Intel, 2023), Ultrafeedback\nCleaned (Cui et al., 2023; Ivison et al., 2023), and Synth. Math-Alignment datasets. The 'Total # Samples' indicates\nthe total number of samples in the entire dataset. The 'Maximum # Samples Used' indicates the actual maximum\nnumber of samples that were used in training, which could be lower than the total number of samples in a given\ndataset. 'Open Source' indicates whether the dataset is open-sourced.\n\npretraining to quickly recover performance. We\nattribute the success of DUS to reducing such dis-\ncrepancies in both the depthwise scaling and the\ncontinued pretraining steps. We also hypothesize\nthat other methods of depthwise scaling could also\nwork for DUS, as long as the discrepancy in the\nscaled model is sufficiently contained before the\ncontinued pretraining step.\n\nComparison to other up-scaling methods. Un-\nlike Komatsuzaki et al. (2022), depthwise scaled\nmodels do not require additional modules like gat-\ning networks or dynamic expert selection. Conse-\nquently, scaled models in DUS do not necessitate\na distinct training framework for optimal training\nefficiency, nor do they require specialized CUDA\nkernels for fast inference. A DUS model can seam-\nlessly integrate into existing training and inference\nframeworks while maintaining high efficiency.\n\n# 3 Training Details\n\nAfter DUS, including continued pretraining, we\nperform fine-tuning of SOLAR 10.7B in two stages:\n1) instruction tuning and 2) alignment tuning.\n\nInstruction tuning. In the instruction tuning\nstage, the model is trained to follow instructions in\na QA format (Zhang et al., 2023b). We mostly use\nopen-source datasets but also synthesize a math QA\ndataset to enhance the model's mathematical capa-\nbilities. A rundown of how we crafted the dataset is\nas follows. First, seed math data are collected from\nthe Math (Hendrycks et al., 2021) dataset only, to\navoid contamination with commonly used bench-\nmark datasets such as GSM8K (Cobbe et al., 2021).\nThen, using a process similar to MetaMath (Yu\net al., 2023), we rephrase the questions and an-\nswers of the seed math data. We use the resulting\nrephrased question-answer pairs as a QA dataset\n\nand call it 'Synth. Math-Instruct'.\n\nAlignment tuning. In the alignment tuning stage,\nthe instruction-tuned model is further fine-tuned to\nbe more aligned with human or strong AI (e.g.,\nGPT4 (OpenAI, 2023)) preferences using direct\npreference optimization (DPO) (Rafailov et al.,\n2023). Similar to the instruction tuning stage, we\nuse mostly open-source datasets but also synthe-\nsize a math-focused alignment dataset utilizing the\n'Synth. Math-Instruct' dataset mentioned in the\ninstruction tuning stage.\n\nThe alignment data synthesis process is as\nfollows. We take advantage of the fact that\nthe rephrased question-answer pairs in Synth.\nMath-Instruct data are beneficial in enhancing the\nmodel's mathematical capabilities (see Sec. 4.3.1).\nThus, we speculate that the rephrased answer to the\nrephrased question is a better answer than the orig-\ninal answer, possibly due to the interim rephrasing\nstep. Consequently, we set the rephrased question\nas the prompt and use the rephrased answer as the\nchosen response and the original answer as the re-\njected response and create the {prompt, chosen,\nrejected} DPO tuple. We aggregate the tuples from\nthe rephrased question-answer pairs and call the\nresulting dataset 'Synth. Math-Alignment'.\n\n# 4 Results\n\n# 4.1 Experimental Details\n\nTraining datasets. We present details regarding\nour training datasets for the instruction and align-\nment tuning stages in Tab. 1. We do not always\nuse the entire dataset and instead subsample a set\namount. Note that most of our training data is\nopen-source, and the undisclosed datasets can be\nsubstituted for open-source alternatives such as the\nMetaMathQA (Yu et al., 2023) dataset.",
+  "ordered_chunks": [
+    "Properties\nTraining Datasets\nInstruction\nAlignment\nAlpaca-GPT4\nOpenOrca\nSynth. Math-Instruct\nOrca DPO Pairs\nUltrafeedback Cleaned\nSynth. Math-Alignment\nTotal # Samples\n52K\n2.91M\n126K\n12.9K\n60.8K\n126K\nMaximum # Samples Used\n52K\n100K\n52K\n12.9K\n60.8K\n20.1K\nOpen Source\nO\nO\nX\nO\nO\nX\nTable 1: Training datasets used for the instruction and alignment tuning stages, respectively. For the instruction\ntuning process, we utilized the Alpaca-GPT4 (Peng et al., 2023), OpenOrca (Mukherjee et al., 2023), and Synth.\nMath-Instruct datasets, while for the alignment tuning, we employed the Orca DPO Pairs (Intel, 2023), Ultrafeedback\nCleaned (Cui et al., 2023; Ivison et al., 2023), and Synth. Math-Alignment datasets. The 'Total # Samples' indicates\nthe total number of samples in the entire dataset. The 'Maximum # Samples Used' indicates the actual maximum\nnumber of samples that were used in training, which could be lower than the total number of samples in a given\ndataset. 'Open Source' indicates whether the dataset is open-sourced.\npretraining to quickly recover performance. We\nattribute the success of DUS to reducing such dis-\ncrepancies in both the depthwise scaling and the\ncontinued pretraining steps. We also hypothesize\nthat other methods of depthwise scaling could also\nwork for DUS, as long as the discrepancy in the\nscaled model is sufficiently contained before the\ncontinued pretraining step.\nComparison to other up-scaling methods. Un-\nlike Komatsuzaki et al. (2022), depthwise scaled\nmodels do not require additional modules like gat-\ning networks or dynamic expert selection. Conse-\nquently, scaled models in DUS do not necessitate\na distinct training framework for optimal training\nefficiency, nor do they require specialized CUDA\nkernels for fast inference. A DUS model can seam-\nlessly integrate into existing training and inference\nframeworks while maintaining high efficiency.\n3 Training Details\nAfter DUS, including continued pretraining, we\nperform fine-tuning of SOLAR 10.7B in two stages:\n1) instruction tuning and 2) alignment tuning.\nInstruction tuning. In the instruction tuning\nstage, the model is trained to follow instructions in\na QA format (Zhang et al., 2023b). We mostly use\nopen-source datasets but also synthesize a math QA\ndataset to enhance the model's mathematical capa-\nbilities. A rundown of how we crafted the dataset is\nas follows. First, seed math data are collected from\nthe Math (Hendrycks et al., 2021) dataset only, to\navoid contamination with commonly used bench-\nmark datasets such as GSM8K (Cobbe et al., 2021).\nThen, using a process similar to MetaMath (Yu\net al., 2023), we rephrase the questions and an-\nswers of the seed math data. We use the resulting\nrephrased question-answer pairs as a QA dataset\nand call it 'Synth. Math-Instruct'.\nAlignment tuning. In the alignment tuning stage,\nthe instruction-tuned model is further fine-tuned to\nbe more aligned with human or strong AI (e.g.,\nGPT4 (OpenAI, 2023)) preferences using direct\npreference optimization (DPO) (Rafailov et al.,\n2023). Similar to the instruction tuning stage, we\nuse mostly open-source datasets but also synthe-\nsize a math-focused alignment dataset utilizing the\n'Synth. Math-Instruct' dataset mentioned in the\ninstruction tuning stage.\nThe alignment data synthesis process is as\nfollows. We take advantage of the fact that\nthe rephrased question-answer pairs in Synth.\nMath-Instruct data are beneficial in enhancing the\nmodel's mathematical capabilities (see Sec. 4.3.1).\nThus, we speculate that the rephrased answer to the\nrephrased question is a better answer than the orig-\ninal answer, possibly due to the interim rephrasing\nstep. Consequently, we set the rephrased question\nas the prompt and use the rephrased answer as the\nchosen response and the original answer as the re-\njected response and create the {prompt, chosen,\nrejected} DPO tuple. We aggregate the tuples from\nthe rephrased question-answer pairs and call the\nresulting dataset 'Synth. Math-Alignment'.\n4 Results\n4.1 Experimental Details\nTraining datasets. We present details regarding\nour training datasets for the instruction and align-\nment tuning stages in Tab. 1. We do not always\nuse the entire dataset and instead subsample a set\namount. Note that most of our training data is\nopen-source, and the undisclosed datasets can be\nsubstituted for open-source alternatives such as the\nMetaMathQA (Yu et al., 2023) dataset."
+  ],
+  "headings": [
+    {
+      "level": 1,
+      "text": "3 Training Details"
+    },
+    {
+      "level": 1,
+      "text": "4 Results"
+    },
+    {
+      "level": 1,
+      "text": "4.1 Experimental Details"
+    }
+  ],
+  "list_items": [],
+  "bold_run_ins": [],
+  "tables": [
+    {
+      "ruled": true,
+      "rows": [
+        [
+          "Properties",
+          "Training Datasets"
+        ],
+        [
+          "Instruction",
+          "Alignment"
+        ],
+        [
+          "Alpaca-GPT4",
+          "OpenOrca",
+          "Synth. Math-Instruct",
+          "Orca DPO Pairs",
+          "Ultrafeedback Cleaned",
+          "Synth. Math-Alignment"
+        ],
+        [
+          "Total # Samples",
+          "52K",
+          "2.91M",
+          "126K",
+          "12.9K",
+          "60.8K",
+          "126K"
+        ],
+        [
+          "Maximum # Samples Used",
+          "52K",
+          "100K",
+          "52K",
+          "12.9K",
+          "60.8K",
+          "20.1K"
+        ],
+        [
+          "Open Source",
+          "O",
+          "O",
+          "X",
+          "O",
+          "O",
+          "X"
+        ]
+      ]
+    }
+  ],
+  "hyphen_tests": {
+    "rejoin_expected": [],
+    "preserve_hyphen": []
+  },
+  "headers_footers": [],
+  "expected_figures": null,
+  "edge_expectations": {}
+}

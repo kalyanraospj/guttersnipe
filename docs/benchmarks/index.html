@@ -1,0 +1,387 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Open-Source PDF Benchmarks (DP-Bench &amp; olmOCR-bench) — pdf4rag</title>
+  <meta name="description" content="Audit pdf4rag on MIT Upstage DP-Bench (200 PDFs) and Ai2 olmOCR-bench (597 binary unit tests): committed PDFs, raw CSVs, visual citations, and CI proof." />
+  <link rel="canonical" href="https://kalyanraospj.github.io/pdf4rag/benchmarks/" />
+  <meta property="og:site_name" content="pdf4rag" />
+  <meta property="og:type" content="article" />
+  <meta property="og:title" content="Open-Source PDF Benchmark (MIT DP-Bench) — pdf4rag" />
+  <meta property="og:description" content="Reproducible open-source PDF parsing benchmarks with committed MIT DP-Bench PDFs, 200-PDF raw Python &amp; Rust CSVs, live yellow-highlight citation output, and GitHub Actions verification." />
+  <meta property="og:url" content="https://kalyanraospj.github.io/pdf4rag/benchmarks/" />
+  <meta property="og:image" content="https://kalyanraospj.github.io/pdf4rag/og-card.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Open-Source PDF Benchmark (MIT DP-Bench) — pdf4rag" />
+  <meta name="twitter:description" content="Verify pdf4rag in 1 command on committed MIT Upstage DP-Bench PDFs + download all 200-PDF raw Python &amp; Rust benchmark CSVs." />
+  <meta name="twitter:image" content="https://kalyanraospj.github.io/pdf4rag/og-card.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../subpage.css" />
+  <style>
+    .cite-fig {
+      margin: 24px 0 32px;
+      border: 1px solid var(--line-strong);
+      border-radius: 14px;
+      background: var(--surface);
+      padding: 18px;
+    }
+    .cite-fig img {
+      display: block;
+      width: 100%;
+      max-width: 680px;
+      height: auto;
+      margin: 0 auto;
+      border-radius: 8px;
+      border: 1px solid var(--line);
+      background: #ffffff;
+    }
+    .cite-fig figcaption {
+      margin-top: 14px;
+      font-size: 13.5px;
+      color: var(--ink-2);
+      text-align: center;
+    }
+  </style>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          { "@type": "ListItem", "position": 1, "name": "pdf4rag", "item": "https://kalyanraospj.github.io/pdf4rag/" },
+          { "@type": "ListItem", "position": 2, "name": "Open-Source Benchmarks", "item": "https://kalyanraospj.github.io/pdf4rag/benchmarks/" }
+        ]
+      },
+      {
+        "@type": "TechArticle",
+        "headline": "Open-Source PDF Benchmark & Verification Dataset (MIT DP-Bench) — pdf4rag",
+        "description": "Publicly auditable PDF parsing benchmark results for pdf4rag using the MIT-licensed Upstage DP-Bench corpus, committed 10-PDF SHA-256 verification pack, and full 200-PDF raw CSV files.",
+        "url": "https://kalyanraospj.github.io/pdf4rag/benchmarks/",
+        "datePublished": "2026-12-25",
+        "dateModified": "2026-12-25",
+        "author": { "@type": "Person", "name": "Kalyan Rao", "url": "https://github.com/kalyanraospj" },
+        "image": "https://kalyanraospj.github.io/pdf4rag/benchmarks/sample-highlight.png"
+      },
+      {
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "Which open-source dataset is used to benchmark pdf4rag?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "pdf4rag is evaluated on the third-party, MIT-licensed Upstage DP-Bench corpus (200 real-world PDFs) paired with Apache-2.0 Markdown ground truth from opendataloader-bench. A 10-document SHA-256-verified subset is committed directly inside the pdf4rag GitHub repository for instant zero-download verification."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "How can I independently verify pdf4rag's benchmark claims?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Clone the repository and run python benchmark/verify_public_sample.py --compare to test pdf4rag side-by-side against PyMuPDF4LLM, pdfplumber, and pdf-inspector on the committed MIT DP-Bench PDFs, or inspect the full 200-PDF raw CSVs under benchmark/published_results/ and the automated GitHub Actions CI logs."
+            }
+          }
+        ]
+      }
+    ]
+  }
+  </script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+  <header class="nav">
+    <div class="nav-inner">
+      <a class="brand" href="../"><span class="brand-mark" aria-hidden="true">p4</span><span>pdf4rag</span></a>
+      <nav class="nav-links" aria-label="Primary">
+        <a href="../python/">Python</a>
+        <a href="../vs-pymupdf4llm/">vs PyMuPDF4LLM</a>
+        <a href="../benchmarks/" aria-current="page">Open-Source Proof</a>
+        <a href="../integrations/">Integrations</a>
+        <a href="../rust/">Rust</a>
+        <a class="nav-gh" href="https://github.com/kalyanraospj/pdf4rag">GitHub <span aria-hidden="true">↗</span></a>
+      </nav>
+      <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="mobile-nav" aria-label="Open navigation menu">
+        <svg class="icon-menu" width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M3 5.5H17M3 10H17M3 14.5H17" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+        <svg class="icon-close" width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M5 5L15 15M15 5L5 15" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+    <nav class="mobile-nav" id="mobile-nav" aria-label="Mobile navigation" hidden>
+      <div class="mobile-nav-list">
+        <a href="../">Overview</a>
+        <a href="../python/">Python</a>
+        <a href="../vs-pymupdf4llm/">vs PyMuPDF4LLM</a>
+        <a href="../benchmarks/" aria-current="page">Open-Source Proof</a>
+        <a href="../integrations/">Integrations</a>
+        <a href="../rust/">Rust</a>
+        <a href="https://github.com/kalyanraospj/pdf4rag">GitHub <span aria-hidden="true">↗</span></a>
+      </div>
+    </nav>
+  </header>
+
+  <main class="wrap" id="main">
+    <nav class="breadcrumbs" aria-label="Breadcrumb">
+      <a href="../">pdf4rag</a><span>/</span><span>Open-Source Proof &amp; DP-Bench Dataset</span>
+    </nav>
+
+    <section class="hero">
+      <span class="eyebrow">MIT Upstage DP-Bench · Committed In-Repo · GitHub Actions CI Verified</span>
+      <h1>Open-Source PDF Benchmark Proof &amp; Auditable Raw Data</h1>
+      <p class="deck">
+        Don't take benchmark tables on faith. We commit a <strong>10-PDF SHA-256-verified subset</strong> of the third-party, <strong>MIT-licensed Upstage DP-Bench</strong> corpus (including 2 honest hard/failure cases), publish all <strong>200-PDF raw Python &amp; Rust CSVs</strong>, and verify them automatically in GitHub Actions CI.
+      </p>
+      <div class="cta-row">
+        <a class="btn btn-primary" href="https://github.com/kalyanraospj/pdf4rag/tree/main/benchmark/public_sample">Inspect Committed PDFs <span aria-hidden="true">↗</span></a>
+        <a class="btn" href="https://github.com/kalyanraospj/pdf4rag/tree/main/benchmark/published_results">Download 200-PDF Raw CSVs <span aria-hidden="true">↗</span></a>
+        <a class="btn" href="https://github.com/kalyanraospj/pdf4rag/actions/workflows/benchmark-verify.yml">View Live CI Runs <span aria-hidden="true">↗</span></a>
+      </div>
+      <nav class="toc-strip" aria-label="On this page">
+        <span class="toc-label">On this page:</span>
+        <a href="#visual-proof">Visual Proof</a>
+        <a href="#verify-sample">10-PDF Verification</a>
+        <a href="#raw-csvs">200-PDF Raw CSVs</a>
+        <a href="#faq">FAQ</a>
+      </nav>
+    </section>
+
+    <div class="stats-grid">
+      <div class="stat"><strong>492.2 p/s</strong><span>Committed 10-PDF MIT sample</span></div>
+      <div class="stat"><strong>96.4%</strong><span>Digital Table TEDS (sample)</span></div>
+      <div class="stat"><strong>93.0%</strong><span>Full 200-PDF DP-Bench TEDS</span></div>
+      <div class="stat"><strong>100%</strong><span>Byte-deterministic · SHA-256</span></div>
+    </div>
+
+    <section class="prose">
+      <h2 id="visual-proof">1. Live Visual Proof on an MIT DP-Bench Document</h2>
+      <p>
+        Below is an unmodified output of <code>result.highlight_chunk(chunk, dpi=144)</code> rendered directly from <code>01030000000178.pdf</code> inside the committed <a href="https://huggingface.co/datasets/upstage/dp-bench">Upstage DP-Bench (MIT)</a> corpus — demonstrating exact line-level bounding-box traceability for RAG citations without an ML model.
+      </p>
+    </section>
+
+    <figure class="cite-fig">
+      <img src="sample-highlight.png" alt="Real yellow-highlighted PDF citation rendered by pdf4rag on MIT-licensed Upstage DP-Bench document 01030000000178.pdf" width="1100" height="1424" loading="eager" />
+      <figcaption>
+        <strong>Real open-source PDF citation output:</strong> <code>pdf4rag</code> highlighting chunk 0 (heading, intro paragraph, and Table 7.1 caption) on MIT DP-Bench <code>01030000000178.pdf</code> — 99.7% Text Sim, 99.8% Table TEDS, parsed in 1.9 ms.
+      </figcaption>
+    </figure>
+
+    <section class="prose">
+      <h2 id="verify-sample">2. Zero-Download Verification (10 Committed MIT DP-Bench PDFs)</h2>
+      <p>
+        Every file in <a href="https://github.com/kalyanraospj/pdf4rag/tree/main/benchmark/public_sample"><code>benchmark/public_sample/</code></a> (615.6 KB total) carries a pinned SHA-256 checksum in <code>manifest.json</code> and original MIT / Apache-2.0 attribution in <code>LICENSE.md</code>. To prevent cherry-picking, the 10-PDF pack explicitly includes <strong>2 hard/failure cases</strong>: <code>01030000000187.pdf</code> (complex table, 71.1% TEDS) and <code>01030000000110.pdf</code> (embedded raster image table where all offline non-OCR parsers score 0% TEDS).
+      </p>
+      <div class="code-win">
+        <div class="code-bar"><span>shell · reproduce in 10 seconds (zero external downloads)</span><span>MIT DP-Bench</span></div>
+        <pre><code>git clone https://github.com/kalyanraospj/pdf4rag.git
+cd pdf4rag
+pip install pdf4rag rapidfuzz beautifulsoup4 lxml
+
+# Verify pdf4rag on all 10 committed MIT DP-Bench PDFs
+python benchmark/verify_public_sample.py --check
+
+# Compare side-by-side against installed PyMuPDF4LLM, pdfplumber &amp; pdf-inspector
+python benchmark/verify_public_sample.py --compare</code></pre>
+      </div>
+    </section>
+
+    <div class="metric-key">
+      <strong>Metric key:</strong>
+      <strong>In-Proc p/s</strong> = pure parse speed inside Python ·
+      <strong><abbr title="Normalized Indel Distance">NID</abbr></strong> = reading-order score ·
+      <strong><abbr title="Tree-Edit-Distance-based Similarity">TEDS</abbr></strong> = table structure + cell accuracy ·
+      <strong><abbr title="Markdown Heading Score">MHS</abbr></strong> = heading text + level accuracy.
+    </div>
+    <div class="table-wrap">
+      <table>
+        <caption class="sr-only">Python engine benchmark on the 10 committed MIT DP-Bench PDFs</caption>
+        <thead>
+          <tr>
+            <th scope="col">Python Engine (10 MIT DP-Bench PDFs)</th>
+            <th scope="col">License</th>
+            <th scope="col" class="num">In-Proc p/s</th>
+            <th scope="col" class="num">Text Sim</th>
+            <th scope="col" class="num"><abbr title="Normalized Indel Distance (reading order)">NID</abbr> Order</th>
+            <th scope="col" class="num">Table <abbr title="Tree-Edit-Distance-based Similarity">TEDS</abbr> (Digital)</th>
+            <th scope="col" class="num">Table <abbr title="Tree-Edit-Distance-based Similarity">TEDS</abbr> (All incl. Raster)</th>
+            <th scope="col" class="num">Heading <abbr title="Markdown Heading Score">MHS</abbr></th>
+            <th scope="col" class="num">Determ.</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr class="hl">
+            <td>pdf4rag (PyO3, w=1)</td>
+            <td>MIT / Apache-2.0</td>
+            <td class="num ok">492.2</td>
+            <td class="num ok">96.0%</td>
+            <td class="num ok">92.7%</td>
+            <td class="num ok">96.4%</td>
+            <td class="num ok">85.7%</td>
+            <td class="num ok">93.3%</td>
+            <td class="num">100%</td>
+          </tr>
+          <tr>
+            <td>pdf-inspector (PyO3)</td>
+            <td>MIT</td>
+            <td class="num">438.4</td>
+            <td class="num">94.2%</td>
+            <td class="num">92.1%</td>
+            <td class="num">84.3%</td>
+            <td class="num">74.9%</td>
+            <td class="num">81.9%</td>
+            <td class="num">100%</td>
+          </tr>
+          <tr>
+            <td>PyMuPDF4LLM</td>
+            <td>AGPL-3.0</td>
+            <td class="num">5.7</td>
+            <td class="num">94.9%</td>
+            <td class="num">91.7%</td>
+            <td class="num">78.4%</td>
+            <td class="num">69.7%</td>
+            <td class="num">86.0%</td>
+            <td class="num">100%</td>
+          </tr>
+          <tr>
+            <td>pdfplumber</td>
+            <td>MIT</td>
+            <td class="num">27.9</td>
+            <td class="num">80.0%</td>
+            <td class="num">70.5%</td>
+            <td class="num">43.7%</td>
+            <td class="num">38.8%</td>
+            <td class="num">N/A</td>
+            <td class="num">100%</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <section class="prose">
+      <h2 id="raw-csvs">3. Full 200-PDF Raw Per-Document Evidence (Python &amp; Rust)</h2>
+      <p>
+        Every single per-document score behind our headline 200-PDF numbers is committed as plain CSV so you can filter, slice, and audit every outlier:
+      </p>
+      <div class="cards">
+        <div class="card">
+          <h3><a href="https://github.com/kalyanraospj/pdf4rag/blob/main/benchmark/published_results/dp_bench_200pdfs_python.csv"><code>dp_bench_200pdfs_python.csv</code> →</a></h3>
+          <p>2,600 rows across 200 real PDFs comparing <code>pdf4rag</code> (PyO3), <code>pdf-inspector</code>, <code>PyMuPDF4LLM</code>, <code>pdfplumber</code>, <code>PyMuPDF</code>, <code>pdfminer.six</code>, <code>pypdf</code>, <code>pdftext</code>, and <code>pypdfium2</code>.</p>
+        </div>
+        <div class="card">
+          <h3><a href="https://github.com/kalyanraospj/pdf4rag/blob/main/benchmark/published_results/dp_bench_200pdfs_rust.csv"><code>dp_bench_200pdfs_rust.csv</code> →</a></h3>
+          <p>1,600 rows across 200 real PDFs comparing native <code>--release</code> Rust binaries: <code>pdf4rag</code>, <code>pdf-inspector</code>, <code>pdf_oxide</code>, <code>pdf-extract</code>, and <code>lopdf</code>.</p>
+        </div>
+      </div>
+
+      <h2>4. Independent Ai2 <code>olmOCR-bench</code> Unit-Test Evaluation (597 Binary Predicates)</h2>
+      <p>
+        To cross-check beyond string-similarity metrics, we also evaluated <code>pdf4rag</code> on <strong>120 real PDFs (597 binary pass/fail unit tests)</strong> from Allen Institute for AI's <a href="https://huggingface.co/datasets/allenai/olmOCR-bench"><code>allenai/olmOCR-bench</code></a> (ODC-BY-1.0) using <a href="https://github.com/kalyanraospj/pdf4rag/blob/main/benchmark/eval_olmocr.py"><code>benchmark/eval_olmocr.py</code></a>. Full raw output is published in <a href="https://github.com/kalyanraospj/pdf4rag/blob/main/benchmark/published_results/olmocr_bench_results.md"><code>olmocr_bench_results.md</code></a>.
+      </p>
+    </section>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Engine (Ai2 olmOCR-bench, 112 Digital / 120 Total PDFs)</th>
+            <th>License</th>
+            <th class="num">Speed (p/s)</th>
+            <th class="num">Multi-Column Order</th>
+            <th class="num">Tables</th>
+            <th class="num">Headers / Footers</th>
+            <th class="num">Long Tiny Text</th>
+            <th class="num">Digital Overall</th>
+            <th class="num">All (incl. Scans)</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr class="hl">
+            <td>pdf4rag (PyO3, w=1)</td>
+            <td>MIT / Apache-2.0</td>
+            <td class="num">152.5</td>
+            <td class="num">60.4%</td>
+            <td class="num ok">65.2%</td>
+            <td class="num">30.3%</td>
+            <td class="num ok">79.8%</td>
+            <td class="num ok">62.7% (343/547)</td>
+            <td class="num ok">57.5% (343/597)</td>
+          </tr>
+          <tr>
+            <td>PyMuPDF4LLM</td>
+            <td>AGPL-3.0</td>
+            <td class="num">2.7</td>
+            <td class="num ok">64.2%</td>
+            <td class="num">61.6%</td>
+            <td class="num">35.4%</td>
+            <td class="num">36.5%</td>
+            <td class="num">49.2% (269/547)</td>
+            <td class="num">45.1% (269/597)</td>
+          </tr>
+          <tr>
+            <td>pdf-inspector (PyO3)</td>
+            <td>MIT</td>
+            <td class="num ok">368.6</td>
+            <td class="num">50.9%</td>
+            <td class="num">54.3%</td>
+            <td class="num ok">48.5%</td>
+            <td class="num">15.2%</td>
+            <td class="num">39.9% (218/547)</td>
+            <td class="num">36.5% (218/597)</td>
+          </tr>
+          <tr>
+            <td>pdfplumber</td>
+            <td>MIT</td>
+            <td class="num">18.9</td>
+            <td class="num">4.7%</td>
+            <td class="num">31.7%</td>
+            <td class="num">37.4%</td>
+            <td class="num">18.0%</td>
+            <td class="num">23.0% (126/547)</td>
+            <td class="num">21.1% (126/597)</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <section class="prose">
+      <div class="callout">
+        <strong>Honest breakdown:</strong> On Ai2's binary unit tests, <code>pdf4rag</code> leads overall by <strong>+13.5 pp</strong> over <code>PyMuPDF4LLM</code> (56× faster) and <strong>+22.8 pp</strong> over <code>pdf-inspector</code>, driven by <strong>65.2%</strong> Tables and <strong>79.8%</strong> Long Tiny Text. Where others win: <code>PyMuPDF4LLM</code> edges out <code>multi_column</code> (64.2% vs 60.4%), and <code>pdf-inspector</code> strips single-page headers/footers more aggressively (48.5% vs 30.3%, since <code>pdf4rag</code> removes headers/footers only when they repeat across multi-page documents).
+      </div>
+
+      <h2 id="faq">Frequently Asked Questions</h2>
+      <div class="faq-list">
+        <details class="faq-item" open>
+          <summary>Which open-source dataset is used to benchmark pdf4rag?</summary>
+          <p><code>pdf4rag</code> is evaluated on the third-party, MIT-licensed <a href="https://huggingface.co/datasets/upstage/dp-bench">Upstage DP-Bench</a> corpus (200 real-world PDFs) paired with Apache-2.0 Markdown ground truth from <a href="https://github.com/opendataloader-project/opendataloader-bench">opendataloader-bench</a>. A 10-document SHA-256-verified subset is committed directly inside the <code>pdf4rag</code> GitHub repository for instant zero-download verification.</p>
+        </details>
+        <details class="faq-item">
+          <summary>How can I independently verify pdf4rag's benchmark claims?</summary>
+          <p>Clone the repository and run <code>python benchmark/verify_public_sample.py --compare</code> to test <code>pdf4rag</code> side-by-side against <code>PyMuPDF4LLM</code>, <code>pdfplumber</code>, and <code>pdf-inspector</code> on the committed MIT DP-Bench PDFs, or inspect the full 200-PDF raw CSVs under <code>benchmark/published_results/</code> and the automated GitHub Actions CI logs.</p>
+        </details>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="site-footer">
+    <div class="foot-inner">
+      <span>pdf4rag v0.5.1 · MIT / Apache-2.0 · Open-Source Benchmark Proof</span>
+      <div class="foot-links">
+        <a href="../">Overview</a>
+        <a href="../python/">Python Guide</a>
+        <a href="../vs-pymupdf4llm/">vs PyMuPDF4LLM</a>
+        <a href="../benchmarks/" aria-current="page">Open-Source Proof</a>
+        <a href="../integrations/">Integrations</a>
+        <a href="../rust/">Rust Crate</a>
+        <a href="https://pypi.org/project/pdf4rag/">PyPI</a>
+        <a href="https://github.com/kalyanraospj/pdf4rag">GitHub</a>
+      </div>
+    </div>
+  </footer>
+  <script src="../site.js" defer></script>
+</body>
+</html>

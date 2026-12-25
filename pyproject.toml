@@ -5,11 +5,28 @@ build-backend = "maturin"
 [project]
 name = "pdf4rag"
 version = "0.5.1"
-description = "Layout-aware PDF to Markdown, JSON, and RAG-chunk parser with table detection and reading-order analysis"
+description = "Fast Python PDF to Markdown, table extraction, 8-strategy RAG chunking, and visual citation library powered by safe Rust and PDFium (MIT / Apache-2.0, zero ML deps)"
 readme = "README.md"
-license = "MIT"
-license-files = ["LICENSE", "NOTICE"]
+license = "MIT OR Apache-2.0"
+license-files = ["LICENSE-MIT", "LICENSE-APACHE", "NOTICE"]
 requires-python = ">=3.9"
+keywords = [
+    "pdf",
+    "rag",
+    "pdf-to-markdown",
+    "pdf-parser",
+    "table-extraction",
+    "chunking",
+    "pdfium",
+    "rust",
+    "pyo3",
+    "mcp",
+    "langchain",
+    "langgraph",
+    "llamaindex",
+    "citations",
+    "document-parsing",
+]
 # On Linux x86_64 the bundled worker embeds a vetted libpdfium.so, so zero
 # runtime dependencies are needed. Other platforms (macOS, Windows, Linux
 # ARM64) pull `pypdfium2` to provide the matching native PDFium shared library.
@@ -24,7 +41,14 @@ classifiers = [
     "Operating System :: Microsoft :: Windows",
     "Programming Language :: Rust",
     "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: Implementation :: CPython",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+    "Topic :: Software Development :: Libraries :: Python Modules",
     "Topic :: Text Processing :: Markup :: Markdown",
     "Topic :: Utilities",
     "Typing :: Typed",
@@ -47,7 +71,10 @@ all = ["mcp>=1.2", "langchain-core>=0.2", "langgraph>=0.2", "llama-index-core>=0
 pdf4rag-mcp = "pdf4rag.mcp_server:main"
 
 [project.urls]
-Homepage = "https://github.com/kalyanraospj/pdf4rag"
+Homepage = "https://kalyanraospj.github.io/pdf4rag/"
+Documentation = "https://kalyanraospj.github.io/pdf4rag/python/"
+Benchmarks = "https://kalyanraospj.github.io/pdf4rag/vs-pymupdf4llm/"
+Integrations = "https://kalyanraospj.github.io/pdf4rag/integrations/"
 Repository = "https://github.com/kalyanraospj/pdf4rag"
 Changelog = "https://github.com/kalyanraospj/pdf4rag/blob/main/CHANGELOG.md"
 Issues = "https://github.com/kalyanraospj/pdf4rag/issues"

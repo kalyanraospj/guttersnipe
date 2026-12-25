@@ -1,0 +1,137 @@
+{
+  "evaluator": "opendataloader-project/opendataloader-bench/src/evaluator.py (unmodified)",
+  "document_count": 200,
+  "pdf4rag": {
+    "total_elapsed_s": 0.2449,
+    "elapsed_per_doc_s": 0.00122,
+    "pages_per_s": 816.7,
+    "metrics": {
+      "overall": 0.9075,
+      "nid": 0.9295,
+      "nid_s": 0.9271,
+      "teds": 0.9155,
+      "teds_s": 0.9257,
+      "mhs": 0.8456,
+      "mhs_s": 0.9125
+    }
+  },
+  "leaderboard": [
+    {
+      "engine": "pdf4rag (ours, CPU)",
+      "license": "MIT",
+      "overall": 0.9075,
+      "nid": 0.9295,
+      "teds": 0.9155,
+      "mhs": 0.8456,
+      "elapsed_per_doc": 0.00122
+    },
+    {
+      "engine": "opendataloader-hybrid",
+      "license": "Apache-2.0",
+      "overall": 0.9066,
+      "nid": 0.9337,
+      "teds": 0.9276,
+      "mhs": 0.8208,
+      "elapsed_per_doc": 0.4627
+    },
+    {
+      "engine": "nutrient",
+      "license": "Commercial",
+      "overall": 0.8851,
+      "nid": 0.925,
+      "teds": 0.7081,
+      "mhs": 0.819,
+      "elapsed_per_doc": 0.0083
+    },
+    {
+      "engine": "docling",
+      "license": "MIT",
+      "overall": 0.8817,
+      "nid": 0.8984,
+      "teds": 0.8871,
+      "mhs": 0.824,
+      "elapsed_per_doc": 0.7622
+    },
+    {
+      "engine": "marker",
+      "license": "GPL-3.0",
+      "overall": 0.8608,
+      "nid": 0.8897,
+      "teds": 0.8076,
+      "mhs": 0.7956,
+      "elapsed_per_doc": 53.9322
+    },
+    {
+      "engine": "unstructured-hires",
+      "license": "Apache-2.0",
+      "overall": 0.8414,
+      "nid": 0.9038,
+      "teds": 0.5883,
+      "mhs": 0.7486,
+      "elapsed_per_doc": 3.0081
+    },
+    {
+      "engine": "edgeparse",
+      "license": "Apache-2.0",
+      "overall": 0.837,
+      "nid": 0.8938,
+      "teds": 0.7174,
+      "mhs": 0.7061,
+      "elapsed_per_doc": 0.0363
+    },
+    {
+      "engine": "opendataloader",
+      "license": "Apache-2.0",
+      "overall": 0.8312,
+      "nid": 0.9023,
+      "teds": 0.4887,
+      "mhs": 0.7395,
+      "elapsed_per_doc": 0.015
+    },
+    {
+      "engine": "mineru",
+      "license": "AGPL-3.0",
+      "overall": 0.8311,
+      "nid": 0.8574,
+      "teds": 0.873,
+      "mhs": 0.743,
+      "elapsed_per_doc": 5.9615
+    },
+    {
+      "engine": "pymupdf4llm",
+      "license": "AGPL-3.0",
+      "overall": 0.7316,
+      "nid": 0.8851,
+      "teds": 0.401,
+      "mhs": 0.4122,
+      "elapsed_per_doc": 0.0909
+    },
+    {
+      "engine": "unstructured",
+      "license": "Apache-2.0",
+      "overall": 0.6858,
+      "nid": 0.8818,
+      "teds": 0.0,
+      "mhs": 0.3877,
+      "elapsed_per_doc": 0.0773
+    },
+    {
+      "engine": "markitdown",
+      "license": "MIT",
+      "overall": 0.5885,
+      "nid": 0.8437,
+      "teds": 0.2729,
+      "mhs": 0.0,
+      "elapsed_per_doc": 0.114
+    },
+    {
+      "engine": "liteparse",
+      "license": "Apache-2.0",
+      "overall": 0.5756,
+      "nid": 0.866,
+      "teds": 0.0,
+      "mhs": 0.0,
+      "elapsed_per_doc": 1.0606
+    }
+  ]
+}

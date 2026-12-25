@@ -4,10 +4,17 @@
 
 `pdf4rag` recovers document structure instead of dumping raw text: multi-column reading order (recursive XY-cut), arbitrary-angle rotated text (`0°–360°`), ruled and borderless tables (with `colspan`/`rowspan` HTML & JSON output), headings, nested lists, hyphen-rejoined paragraphs, cropped PNG figures, `[x0, top, x1, bottom]` bounding boxes, and semantic RAG chunks — 100% offline and byte-deterministic by default, with optional OpenAI-compatible Vision LLM fallback for scanned pages and figure summaries.
 
-- Version: `0.5.1` (MIT license, zero `unsafe` Rust enforced via `unsafe_code = "deny"`)
+- Version: `0.5.1` (`MIT OR Apache-2.0` dual license, zero `unsafe` Rust enforced via `unsafe_code = "deny"`)
 - Repository: https://github.com/kalyanraospj/pdf4rag
 - PyPI: https://pypi.org/project/pdf4rag/
+- crates.io: https://crates.io/crates/pdf4rag
+- docs.rs: https://docs.rs/pdf4rag/latest/pdf4rag/
 - Docs: https://kalyanraospj.github.io/pdf4rag/
+- Python Guide: https://kalyanraospj.github.io/pdf4rag/python/
+- vs PyMuPDF4LLM & pdfplumber: https://kalyanraospj.github.io/pdf4rag/vs-pymupdf4llm/
+- Open-Source DP-Bench Proof & Raw CSVs: https://kalyanraospj.github.io/pdf4rag/benchmarks/
+- MCP, LangChain, LangGraph, LlamaIndex & Vector DBs: https://kalyanraospj.github.io/pdf4rag/integrations/
+- Rust Crate & CLI Guide: https://kalyanraospj.github.io/pdf4rag/rust/
 - Releases: https://github.com/kalyanraospj/pdf4rag/releases
 
 ## Install

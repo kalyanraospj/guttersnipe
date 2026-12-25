@@ -1,0 +1,338 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Rust PDF to Markdown, Table &amp; RAG Parser Crate — pdf4rag</title>
+  <meta name="description" content="pdf4rag Rust crate &amp; CLI: 10,000 PDF pages in 0.433 s, 93.0% Table TEDS, 45.6 MB peak RSS, zero unsafe Rust, process-isolated PDFium. MIT / Apache-2.0." />
+  <link rel="canonical" href="https://kalyanraospj.github.io/pdf4rag/rust/" />
+  <meta property="og:site_name" content="pdf4rag" />
+  <meta property="og:type" content="article" />
+  <meta property="og:title" content="Rust PDF to Markdown, Table &amp; RAG Parser Crate — pdf4rag" />
+  <meta property="og:description" content="Zero unsafe Rust PDF parser on PDFium: 0.433 s on 10k pages, 93.0% Table TEDS, 86.7% Heading MHS, 8 RAG chunking strategies, and yellow-highlight citations." />
+  <meta property="og:url" content="https://kalyanraospj.github.io/pdf4rag/rust/" />
+  <meta property="og:image" content="https://kalyanraospj.github.io/pdf4rag/og-card.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Rust PDF to Markdown, Table &amp; RAG Parser Crate — pdf4rag" />
+  <meta name="twitter:description" content="cargo add pdf4rag: 0.433 s on 10k pages, 93.0% Table TEDS, 45.6 MB peak RSS, #![deny(unsafe_code)], MIT / Apache-2.0." />
+  <meta name="twitter:image" content="https://kalyanraospj.github.io/pdf4rag/og-card.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../subpage.css" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          { "@type": "ListItem", "position": 1, "name": "pdf4rag", "item": "https://kalyanraospj.github.io/pdf4rag/" },
+          { "@type": "ListItem", "position": 2, "name": "Rust Crate & CLI", "item": "https://kalyanraospj.github.io/pdf4rag/rust/" }
+        ]
+      },
+      {
+        "@type": "TechArticle",
+        "headline": "Rust PDF to Markdown, Table & RAG Parser Crate — pdf4rag",
+        "description": "Guide and native Rust benchmarks for the pdf4rag crate and CLI: cargo install, Rust API, zero unsafe_code architecture, and comparisons against pdf-inspector, pdf_oxide, pdf-extract, and lopdf.",
+        "url": "https://kalyanraospj.github.io/pdf4rag/rust/",
+        "datePublished": "2026-12-25",
+        "dateModified": "2026-12-25",
+        "author": { "@type": "Person", "name": "Kalyan Rao", "url": "https://github.com/kalyanraospj" },
+        "image": "https://kalyanraospj.github.io/pdf4rag/og-card.png",
+        "about": {
+          "@type": "SoftwareSourceCode",
+          "name": "pdf4rag",
+          "programmingLanguage": "Rust",
+          "codeRepository": "https://github.com/kalyanraospj/pdf4rag",
+          "downloadUrl": "https://crates.io/crates/pdf4rag",
+          "license": [
+            "https://opensource.org/licenses/MIT",
+            "https://www.apache.org/licenses/LICENSE-2.0"
+          ]
+        }
+      },
+      {
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "How does pdf4rag compare to pdf-inspector, pdf_oxide, pdf-extract, and lopdf in Rust?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "On 200 real-world PDFs (opendataloader-bench), pdf4rag achieves 93.0% Table TEDS and 86.7% Heading MHS at 59.6 pages/s and 45.7 MB peak RSS — beating pdf-inspector (77.8% TEDS, 155.3 MB RSS) and pdf_oxide (14.8% TEDS, 29.4% MHS), while pdf-extract and lopdf extract raw text only."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "How does pdf4rag handle libpdfium on Linux, macOS, and Windows?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "On Linux x86_64, the default embed-pdfium feature embeds a SHA-256-verified libpdfium.so with zero external setup. On macOS, Windows, or ARM64 Linux (or with --no-default-features), pdf4rag resolves PDFIUM_LIB_PATH, auto-discovered pypdfium2_raw, or system library paths at runtime."
+            }
+          }
+        ]
+      }
+    ]
+  }
+  </script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+  <header class="nav">
+    <div class="nav-inner">
+      <a class="brand" href="../"><span class="brand-mark" aria-hidden="true">p4</span><span>pdf4rag</span></a>
+      <nav class="nav-links" aria-label="Primary">
+        <a href="../python/">Python</a>
+        <a href="../vs-pymupdf4llm/">vs PyMuPDF4LLM</a>
+        <a href="../benchmarks/">Open-Source Proof</a>
+        <a href="../integrations/">Integrations</a>
+        <a href="../rust/" aria-current="page">Rust</a>
+        <a class="nav-gh" href="https://github.com/kalyanraospj/pdf4rag">GitHub <span aria-hidden="true">↗</span></a>
+      </nav>
+      <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="mobile-nav" aria-label="Open navigation menu">
+        <svg class="icon-menu" width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M3 5.5H17M3 10H17M3 14.5H17" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+        <svg class="icon-close" width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M5 5L15 15M15 5L5 15" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+    <nav class="mobile-nav" id="mobile-nav" aria-label="Mobile navigation" hidden>
+      <div class="mobile-nav-list">
+        <a href="../">Overview</a>
+        <a href="../python/">Python</a>
+        <a href="../vs-pymupdf4llm/">vs PyMuPDF4LLM</a>
+        <a href="../benchmarks/">Open-Source Proof</a>
+        <a href="../integrations/">Integrations</a>
+        <a href="../rust/" aria-current="page">Rust</a>
+        <a href="https://github.com/kalyanraospj/pdf4rag">GitHub <span aria-hidden="true">↗</span></a>
+      </div>
+    </nav>
+  </header>
+
+  <main class="wrap" id="main">
+    <nav class="breadcrumbs" aria-label="Breadcrumb">
+      <a href="../">pdf4rag</a><span>/</span><span>Rust Crate &amp; CLI</span>
+    </nav>
+
+    <section class="hero">
+      <span class="eyebrow">Rust 1.88+ · #![deny(unsafe_code)] · MIT / Apache-2.0</span>
+      <h1>Rust PDF to Markdown, Table &amp; RAG Parser Crate (<code>pdf4rag</code>)</h1>
+      <p class="deck">
+        Parse 10,000 PDF pages in <strong>0.433 seconds</strong> (23,075 p/s) with <strong>93.0% Table TEDS</strong>, <strong>45.6 MB peak RSS</strong>, and zero <code>unsafe</code> Rust — available as both a standalone CLI and a library crate on crates.io.
+      </p>
+      <div class="cta-row">
+        <a class="btn btn-primary" href="https://crates.io/crates/pdf4rag">View on crates.io <span aria-hidden="true">↗</span></a>
+        <a class="btn" href="https://docs.rs/pdf4rag/latest/pdf4rag/">API Docs (docs.rs) <span aria-hidden="true">↗</span></a>
+        <a class="btn" href="../python/">Python Bindings</a>
+      </div>
+      <nav class="toc-strip" aria-label="On this page">
+        <span class="toc-label">On this page:</span>
+        <a href="#install">Install</a>
+        <a href="#library-api">Library API</a>
+        <a href="#cli">CLI Examples</a>
+        <a href="#benchmarks">Rust Benchmarks</a>
+        <a href="#safety">Safety &amp; Isolation</a>
+      </nav>
+    </section>
+
+    <div class="stats-grid">
+      <div class="stat"><strong>0.433 s</strong><span>10,000-page PDF (-w 4)</span></div>
+      <div class="stat"><strong>93.0%</strong><span>Tier B Table TEDS</span></div>
+      <div class="stat"><strong>45.6 MB</strong><span>Peak RSS (--plain)</span></div>
+      <div class="stat"><strong>0 unsafe</strong><span>unsafe_code = "deny"</span></div>
+    </div>
+
+    <section class="prose">
+      <h2 id="install">1. Install the Rust Crate or CLI</h2>
+      <div class="code-win">
+        <div class="code-bar"><span>shell · cargo</span><span>MSRV 1.88</span></div>
+        <pre><code># Add as a Rust library dependency
+cargo add pdf4rag
+
+# Or install the standalone CLI binary
+cargo install pdf4rag</code></pre>
+      </div>
+
+      <h2 id="library-api">2. Rust Library API (<code>parse_pdf</code>, <code>parse_pdf_bytes</code>, Chunking &amp; Highlights)</h2>
+      <div class="code-win">
+        <div class="code-bar"><span>rust · src/main.rs</span><span>Safe Rust + PDFium</span></div>
+        <pre><code>use std::path::Path;
+use pdf4rag::{
+    chunk_document, highlight_chunks, parse_pdf, resolve_output_paths,
+    ChunkConfig, ChunkStrategy, HighlightOptions, ParseOptions, PdfSource,
+};
+
+fn main() -&gt; Result&lt;(), pdf4rag::Error&gt; {
+    let (pdf, _out_dir, assets_dir, md_path) =
+        resolve_output_paths(Path::new("paper.pdf"), None, Some(Path::new("out/")))?;
+
+    let opts = ParseOptions {
+        num_workers: 4,
+        image_summary: false,
+        ..Default::default()
+    };
+
+    let outcome = parse_pdf(&amp;pdf, &amp;md_path, &amp;assets_dir, &amp;opts)?;
+    let chunks = chunk_document(
+        &amp;outcome.blocks,
+        &amp;ChunkConfig {
+            strategy: ChunkStrategy::Structure,
+            chunk_size: 384,
+            ..Default::default()
+        },
+    );
+
+    let _pages = highlight_chunks(
+        PdfSource::Path(&amp;pdf),
+        &amp;chunks[..1.min(chunks.len())],
+        &amp;HighlightOptions::default(),
+    )?;
+
+    println!("Extracted {} blocks into {} RAG chunks", outcome.blocks.len(), chunks.len());
+    Ok(())
+}</code></pre>
+      </div>
+
+      <h2 id="cli">3. Native Rust CLI Examples</h2>
+      <div class="code-win">
+        <div class="code-bar"><span>shell · pdf4rag CLI</span><span>100% offline &amp; deterministic</span></div>
+        <pre><code># Markdown + cropped PNG figures
+pdf4rag -i paper.pdf --output-dir out/ --no-llm
+
+# High-speed content-only mode (45.6 MB peak RSS)
+pdf4rag -i paper.pdf --plain --no-llm -w 4
+
+# Structured JSON with sentence chunking + yellow-highlighted citation PNGs
+pdf4rag -i paper.pdf --output-dir out/ --format json \
+  --chunk-strategy sentence --chunk-size 3 --chunk-size-unit sentences \
+  --highlight-dir out/highlights --no-llm</code></pre>
+      </div>
+
+      <h2 id="benchmarks">4. Native Rust Benchmarks (<code>pdf4rag</code> vs Rust PDF Crates)</h2>
+      <p>
+        Apples-to-apples native <code>--release</code> binaries benchmarked on 200 real-world PDFs (<code>opendataloader-bench</code>) and a 10,000-page stress PDF (Apple Silicon ARM64, 10 CPUs).
+      </p>
+    </section>
+
+    <div class="metric-key">
+      <strong>Metric &amp; suite key:</strong>
+      <strong>Tier B</strong> = 200 real-world PDFs (<code>opendataloader-bench</code>) ·
+      <strong><abbr title="Resident Set Size">RSS</abbr></strong> = peak memory ·
+      <strong><abbr title="Tree-Edit-Distance-based Similarity">TEDS</abbr></strong> = table structure + cell accuracy ·
+      <strong><abbr title="Markdown Heading Score">MHS</abbr></strong> = heading text + level accuracy ·
+      <strong><abbr title="Word Error Rate">WER</abbr></strong> = word error rate (lower is better).
+    </div>
+    <div class="table-wrap">
+      <table>
+        <caption class="sr-only">Native Rust PDF crate benchmarks on 200 real-world PDFs and 10,000-page stress PDF</caption>
+        <thead>
+          <tr>
+            <th scope="col">Rust Crate / Binary</th>
+            <th scope="col" class="num">Tier B p/s</th>
+            <th scope="col" class="num">Tier B <abbr title="Peak Resident Set Size">RSS</abbr></th>
+            <th scope="col" class="num">Text Sim</th>
+            <th scope="col" class="num">Table <abbr title="Tree-Edit-Distance-based Similarity">TEDS</abbr></th>
+            <th scope="col" class="num">Heading <abbr title="Markdown Heading Score">MHS</abbr></th>
+            <th scope="col" class="num">10k Pages</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr class="hl">
+            <td>pdf4rag (CLI, -w 4 --plain)</td>
+            <td class="num">59.6</td>
+            <td class="num">45.7 MB</td>
+            <td class="num ok">94.6%</td>
+            <td class="num ok">93.0%</td>
+            <td class="num ok">86.7%</td>
+            <td class="num ok">0.433 s</td>
+          </tr>
+          <tr>
+            <td>pdf4rag (CLI, -w 1 --plain)</td>
+            <td class="num">58.9</td>
+            <td class="num">45.6 MB</td>
+            <td class="num">94.6%</td>
+            <td class="num">93.0%</td>
+            <td class="num">86.7%</td>
+            <td class="num">1.247 s</td>
+          </tr>
+          <tr>
+            <td>pdf-inspector 1.27.2</td>
+            <td class="num">59.2</td>
+            <td class="num">155.3 MB</td>
+            <td class="num">92.7%</td>
+            <td class="num">77.8%</td>
+            <td class="num">70.7%</td>
+            <td class="num">2.858 s (64.3% Sim)</td>
+          </tr>
+          <tr>
+            <td>pdf_oxide 0.3.78</td>
+            <td class="num">63.5</td>
+            <td class="num">38.2 MB</td>
+            <td class="num">90.2%</td>
+            <td class="num">14.8%</td>
+            <td class="num">29.4%</td>
+            <td class="num">24.228 s</td>
+          </tr>
+          <tr>
+            <td>pdf-extract 0.12.1 (raw text)</td>
+            <td class="num">65.2</td>
+            <td class="num">150.1 MB</td>
+            <td class="num">90.7%</td>
+            <td class="num">N/A</td>
+            <td class="num">N/A</td>
+            <td class="num">1.643 s</td>
+          </tr>
+          <tr>
+            <td>lopdf 0.48.0 (raw text)</td>
+            <td class="num">65.3</td>
+            <td class="num">154.4 MB</td>
+            <td class="num">89.6% (36.1% WER)</td>
+            <td class="num">N/A</td>
+            <td class="num">N/A</td>
+            <td class="num">0.171 s</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <section class="prose">
+      <h2 id="safety">5. Safety &amp; Process-Isolated Concurrency</h2>
+      <p>
+        Because PDFium is a C++ library that is not thread-safe, <code>pdf4rag</code> isolates page ranges in worker subprocesses over newline-delimited JSON with strict ack verification. Crate-wide <code>unsafe_code = "deny"</code>, 32-level Form XObject recursion caps, and 16 MP bitmap bounds keep production ingestion safe on untrusted PDFs.
+      </p>
+
+      <h2>Frequently Asked Questions</h2>
+      <div class="faq-list">
+        <details class="faq-item" open>
+          <summary>How does pdf4rag compare to pdf-inspector, pdf_oxide, pdf-extract, and lopdf in Rust?</summary>
+          <p>On 200 real-world PDFs (<code>opendataloader-bench</code>), <code>pdf4rag</code> achieves 93.0% Table TEDS and 86.7% Heading MHS at 59.6 pages/s and 45.7 MB peak RSS — beating <code>pdf-inspector</code> (77.8% TEDS, 155.3 MB RSS) and <code>pdf_oxide</code> (14.8% TEDS, 29.4% MHS), while <code>pdf-extract</code> and <code>lopdf</code> extract raw text only.</p>
+        </details>
+        <details class="faq-item">
+          <summary>How does pdf4rag handle libpdfium on Linux, macOS, and Windows?</summary>
+          <p>On Linux <code>x86_64</code>, the default <code>embed-pdfium</code> feature embeds a SHA-256-verified <code>libpdfium.so</code> with zero external setup. On macOS, Windows, or ARM64 Linux (or with <code>--no-default-features</code>), <code>pdf4rag</code> resolves <code>PDFIUM_LIB_PATH</code>, auto-discovered <code>pypdfium2_raw</code>, or system library paths at runtime.</p>
+        </details>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="site-footer">
+    <div class="foot-inner">
+      <span>pdf4rag v0.5.1 · MIT / Apache-2.0 · Safe Rust PDF Parser</span>
+      <div class="foot-links">
+        <a href="../">Overview</a>
+        <a href="../python/">Python Guide</a>
+        <a href="../vs-pymupdf4llm/">vs PyMuPDF4LLM</a>
+        <a href="../benchmarks/">Open-Source Proof</a>
+        <a href="../integrations/">Integrations</a>
+        <a href="../rust/" aria-current="page">Rust Crate</a>
+        <a href="https://crates.io/crates/pdf4rag">crates.io</a>
+        <a href="https://docs.rs/pdf4rag/latest/pdf4rag/">docs.rs</a>
+        <a href="https://github.com/kalyanraospj/pdf4rag">GitHub</a>
+      </div>
+    </div>
+  </footer>
+  <script src="../site.js" defer></script>
+</body>
+</html>

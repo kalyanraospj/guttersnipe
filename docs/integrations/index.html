@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>PDF MCP Server, LangChain, LangGraph &amp; LlamaIndex — pdf4rag</title>
+  <meta name="description" content="Connect pdf4rag to Claude Desktop &amp; Cursor via MCP, LangChain, LangGraph, LlamaIndex, Haystack, CrewAI, PydanticAI, Chroma, Qdrant, and Pinecone." />
+  <link rel="canonical" href="https://kalyanraospj.github.io/pdf4rag/integrations/" />
+  <meta property="og:site_name" content="pdf4rag" />
+  <meta property="og:type" content="article" />
+  <meta property="og:title" content="PDF MCP Server, LangChain, LangGraph &amp; LlamaIndex — pdf4rag" />
+  <meta property="og:description" content="First-party Python integrations for MCP, LangChain, LangGraph, LlamaIndex, Haystack, CrewAI, PydanticAI, OpenAI Agents, Google ADK, and Chroma/Qdrant/Pinecone." />
+  <meta property="og:url" content="https://kalyanraospj.github.io/pdf4rag/integrations/" />
+  <meta property="og:image" content="https://kalyanraospj.github.io/pdf4rag/og-card.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="PDF MCP Server, LangChain, LangGraph &amp; LlamaIndex — pdf4rag" />
+  <meta name="twitter:description" content="Drop-in local PDF parsing, 8-strategy RAG chunking, and yellow-highlight citations for MCP, LangChain, LangGraph, LlamaIndex, and Vector DBs." />
+  <meta name="twitter:image" content="https://kalyanraospj.github.io/pdf4rag/og-card.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../subpage.css" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          { "@type": "ListItem", "position": 1, "name": "pdf4rag", "item": "https://kalyanraospj.github.io/pdf4rag/" },
+          { "@type": "ListItem", "position": 2, "name": "Integrations", "item": "https://kalyanraospj.github.io/pdf4rag/integrations/" }
+        ]
+      },
+      {
+        "@type": "TechArticle",
+        "headline": "PDF MCP Server, LangChain, LangGraph, LlamaIndex & Vector DB Integrations for pdf4rag",
+        "description": "Ready-to-run Python code examples connecting pdf4rag to MCP clients, LangChain, LangGraph, LlamaIndex, Haystack, CrewAI, PydanticAI, OpenAI Agents SDK, Google ADK, Chroma, Qdrant, and Pinecone.",
+        "url": "https://kalyanraospj.github.io/pdf4rag/integrations/",
+        "datePublished": "2026-12-25",
+        "dateModified": "2026-12-25",
+        "author": { "@type": "Person", "name": "Kalyan Rao", "url": "https://github.com/kalyanraospj" },
+        "image": "https://kalyanraospj.github.io/pdf4rag/og-card.png"
+      }
+    ]
+  }
+  </script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to main content</a>
+  <header class="nav">
+    <div class="nav-inner">
+      <a class="brand" href="../"><span class="brand-mark" aria-hidden="true">p4</span><span>pdf4rag</span></a>
+      <nav class="nav-links" aria-label="Primary">
+        <a href="../python/">Python</a>
+        <a href="../vs-pymupdf4llm/">vs PyMuPDF4LLM</a>
+        <a href="../benchmarks/">Open-Source Proof</a>
+        <a href="../integrations/" aria-current="page">Integrations</a>
+        <a href="../rust/">Rust</a>
+        <a class="nav-gh" href="https://github.com/kalyanraospj/pdf4rag">GitHub <span aria-hidden="true">↗</span></a>
+      </nav>
+      <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="mobile-nav" aria-label="Open navigation menu">
+        <svg class="icon-menu" width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M3 5.5H17M3 10H17M3 14.5H17" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+        <svg class="icon-close" width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M5 5L15 15M15 5L5 15" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+    <nav class="mobile-nav" id="mobile-nav" aria-label="Mobile navigation" hidden>
+      <div class="mobile-nav-list">
+        <a href="../">Overview</a>
+        <a href="../python/">Python</a>
+        <a href="../vs-pymupdf4llm/">vs PyMuPDF4LLM</a>
+        <a href="../benchmarks/">Open-Source Proof</a>
+        <a href="../integrations/" aria-current="page">Integrations</a>
+        <a href="../rust/">Rust</a>
+        <a href="https://github.com/kalyanraospj/pdf4rag">GitHub <span aria-hidden="true">↗</span></a>
+      </div>
+    </nav>
+  </header>
+
+  <main class="wrap" id="main">
+    <nav class="breadcrumbs" aria-label="Breadcrumb">
+      <a href="../">pdf4rag</a><span>/</span><span>MCP, RAG &amp; Agent Integrations</span>
+    </nav>
+
+    <section class="hero">
+      <span class="eyebrow">First-Party Python Integrations · MIT / Apache-2.0</span>
+      <h1>PDF MCP Server, LangChain, LangGraph, LlamaIndex &amp; Vector DBs</h1>
+      <p class="deck">
+        Every integration below carries <code>pdf4rag</code>'s full layout recovery, 8 RAG chunking strategies, heading paths, and line-accurate <span class="cite-hl">yellow-highlight citation</span> metadata — with zero GPU or PyTorch overhead.
+      </p>
+      <div class="cta-row">
+        <a class="btn btn-primary" href="../python/">Python Quick Start</a>
+        <a class="btn" href="https://pypi.org/project/pdf4rag/">View on PyPI <span aria-hidden="true">↗</span></a>
+      </div>
+      <nav class="toc-strip" aria-label="On this page">
+        <span class="toc-label">Jump to:</span>
+        <a href="#mcp">MCP Server</a>
+        <a href="#langchain">LangChain &amp; LangGraph</a>
+        <a href="#llamaindex">LlamaIndex &amp; Haystack</a>
+        <a href="#crewai">CrewAI &amp; PydanticAI</a>
+        <a href="#openai-adk">OpenAI &amp; Google ADK</a>
+        <a href="#vectordb">Chroma / Qdrant / Pinecone</a>
+      </nav>
+    </section>
+
+    <section class="prose">
+      <h2 id="mcp">1. PDF MCP Server (Claude Desktop, Cursor, Windsurf &amp; Claude Code)</h2>
+      <p>
+        Run <code>pdf4rag-mcp</code> over stdio to give AI coding and research agents five deterministic local PDF tools: <code>inspect_pdf</code>, <code>parse_pdf</code>, <code>chunk_pdf</code> (all 8 strategies), <code>highlight_chunk</code> (yellow PNGs), and <code>extract_tables</code>.
+      </p>
+      <div class="code-win">
+        <div class="code-bar"><span>json · claude_desktop_config.json / .cursor/mcp.json</span><span>pdf4rag[mcp]</span></div>
+        <pre><code>{
+  "mcpServers": {
+    "pdf4rag": {
+      "command": "uvx",
+      "args": ["--from", "pdf4rag[mcp]", "pdf4rag-mcp"]
+    }
+  }
+}</code></pre>
+      </div>
+
+      <h2 id="langchain">2. LangChain Loader &amp; LangGraph StateGraph Nodes</h2>
+      <p>
+        Install <code>pip install "pdf4rag[langchain]"</code> or <code>pip install "pdf4rag[langgraph]"</code> for a native <code>BaseLoader</code> plus prebuilt <code>ToolNode</code> tools and ingestion/citation graph nodes.
+      </p>
+      <div class="code-win">
+        <div class="code-bar"><span>python · langchain_langgraph.py</span><span>pdf4rag[langgraph]</span></div>
+        <pre><code>from pdf4rag.integrations.langchain import Pdf4RagLoader
+from langgraph.prebuilt import ToolNode
+from pdf4rag.integrations.langgraph import (
+    get_pdf4rag_tools,
+    make_pdf_ingest_node,
+    make_citation_highlight_node,
+)
+
+# LangChain BaseLoader with parent-child chunking and highlight coordinates
+loader = Pdf4RagLoader(
+    "paper.pdf",
+    mode="chunks",
+    chunk_strategy="parent_child",
+    chunk_size=384,
+)
+docs = loader.load()
+print(docs[0].page_content)
+print(docs[0].metadata["heading_path"], docs[0].metadata["highlights"])
+
+# LangGraph ToolNode + StateGraph nodes
+tool_node = ToolNode(get_pdf4rag_tools())
+ingest_node = make_pdf_ingest_node(chunk_strategy="sentence", chunk_size=3, size_unit="sentences")
+cite_node = make_citation_highlight_node(dpi=150)</code></pre>
+      </div>
+
+      <h2 id="llamaindex">3. LlamaIndex BaseReader &amp; Haystack 2.x Converter</h2>
+      <p>
+        Plug deterministic layout-aware chunking directly into LlamaIndex <code>VectorStoreIndex</code> or Haystack 2.x <code>Pipeline</code> graphs with <code>pip install "pdf4rag[llamaindex]"</code> or <code>"pdf4rag[haystack]"</code>.
+      </p>
+      <div class="code-win">
+        <div class="code-bar"><span>python · llamaindex_haystack.py</span><span>pdf4rag[llamaindex] · [haystack]</span></div>
+        <pre><code># LlamaIndex
+from pdf4rag.integrations.llamaindex import Pdf4RagReader
+
+reader = Pdf4RagReader(mode="chunks", chunk_strategy="structure", max_tokens=384)
+docs = reader.load_data("paper.pdf", extra_info={"tenant": "research"})
+print(len(docs), docs[0].metadata["heading_path"], docs[0].metadata["highlights"])
+
+# Haystack 2.x
+from pdf4rag.integrations.haystack import Pdf4RagConverter
+
+converter = Pdf4RagConverter(mode="chunks", chunk_strategy="layout", chunk_size=384)
+out = converter.run(sources=["paper.pdf"])
+haystack_docs = out["documents"]
+print(haystack_docs[0].content[:200], haystack_docs[0].meta["page_sizes"])</code></pre>
+      </div>
+
+      <h2 id="crewai">4. CrewAI &amp; PydanticAI Tool Bundles</h2>
+      <p>
+        Give multi-agent crews and typed PydanticAI agents local PDF inspection, table extraction, and yellow-highlight citation tools with <code>pdf4rag[crewai]</code> or <code>pdf4rag[pydantic-ai]</code>.
+      </p>
+      <div class="code-win">
+        <div class="code-bar"><span>python · crewai_pydantic_ai.py</span><span>pdf4rag[crewai] · [pydantic-ai]</span></div>
+        <pre><code># CrewAI
+from crewai import Agent
+from pdf4rag.integrations.crewai import get_crewai_tools
+
+analyst = Agent(
+    role="Financial PDF Analyst",
+    goal="Extract verified tables and cite exact PDF pages",
+    backstory="Deterministic document specialist",
+    tools=get_crewai_tools(),
+)
+
+# PydanticAI
+from pydantic_ai import Agent as PydanticAgent
+from pdf4rag.integrations.pydantic_ai import get_pydantic_ai_tools
+
+agent = PydanticAgent(
+    "openai:gpt-4o-mini",
+    tools=get_pydantic_ai_tools(),
+    system_prompt="Inspect PDFs first, extract tables cleanly, and highlight cited chunks.",
+)</code></pre>
+      </div>
+
+      <h2 id="openai-adk">5. OpenAI Agents SDK &amp; Google ADK</h2>
+      <p>
+        Register <code>@function_tool</code> or ADK <code>FunctionTool</code> bundles directly with <code>pdf4rag[openai-agents]</code> or <code>pdf4rag[adk]</code>.
+      </p>
+      <div class="code-win">
+        <div class="code-bar"><span>python · openai_agents_adk.py</span><span>pdf4rag[openai-agents] · [adk]</span></div>
+        <pre><code># OpenAI Agents SDK
+from agents import Agent, Runner
+from pdf4rag.integrations.openai_agents import get_openai_agent_tools
+
+pdf_agent = Agent(
+    name="PDF Analyst",
+    instructions="Use pdf4rag tools to inspect, extract tables, and highlight cited chunks.",
+    tools=get_openai_agent_tools(),
+)
+res = Runner.run_sync(pdf_agent, "Extract all tables from paper.pdf")
+
+# Google ADK
+from google.adk.agents import Agent as AdkAgent
+from pdf4rag.integrations.adk import get_adk_tools
+
+adk_agent = AdkAgent(
+    name="pdf_analyst",
+    model="gemini-2.5-flash",
+    instruction="Parse local PDFs deterministically and produce verifiable citations.",
+    tools=get_adk_tools(),
+)</code></pre>
+      </div>
+
+      <h2 id="vectordb">6. Chroma, Qdrant &amp; Pinecone Formatters (Zero Extra Deps)</h2>
+      <p>
+        Included in the base <code>pip install pdf4rag</code> package — convert <code>result.chunks(...)</code> into upsert-ready records with deterministic IDs, heading paths, parent/child links, and line-level highlight boxes intact.
+      </p>
+      <div class="code-win">
+        <div class="code-bar"><span>python · vectordb_upsert.py</span><span>Included by default</span></div>
+        <pre><code>import pdf4rag
+from pdf4rag.integrations.vectordb import (
+    to_chroma_records,
+    to_qdrant_points,
+    to_pinecone_records,
+)
+
+res = pdf4rag.parse("paper.pdf", workers=4, write_files=False)
+chunks = res.chunks(strategy="parent_child", parent_size=1024, child_size=256)
+
+# 1. Chroma (flattened highlights_json + page_sizes_json)
+chroma_batch = to_chroma_records(chunks, source="paper.pdf", page_sizes=res.page_sizes)
+
+# 2. Qdrant (deterministic UUIDv5 IDs + native JSON highlights payload)
+qdrant_points = to_qdrant_points(chunks, vectors=embeddings, source="paper.pdf", page_sizes=res.page_sizes)
+
+# 3. Pinecone (upsert records with full metadata)
+pinecone_records = to_pinecone_records(chunks, vectors=embeddings, source="paper.pdf", page_sizes=res.page_sizes)</code></pre>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="site-footer">
+    <div class="foot-inner">
+      <span>pdf4rag v0.5.1 · MIT / Apache-2.0 · First-Party Python Integrations</span>
+      <div class="foot-links">
+        <a href="../">Overview</a>
+        <a href="../python/">Python Guide</a>
+        <a href="../vs-pymupdf4llm/">vs PyMuPDF4LLM</a>
+        <a href="../benchmarks/">Open-Source Proof</a>
+        <a href="../integrations/" aria-current="page">Integrations</a>
+        <a href="../rust/">Rust Crate</a>
+        <a href="https://pypi.org/project/pdf4rag/">PyPI</a>
+        <a href="https://github.com/kalyanraospj/pdf4rag">GitHub</a>
+      </div>
+    </div>
+  </footer>
+  <script src="../site.js" defer></script>
+</body>
+</html>
