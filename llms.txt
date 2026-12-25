@@ -9,12 +9,12 @@
 - PyPI: https://pypi.org/project/pdf4rag/
 - crates.io: https://crates.io/crates/pdf4rag
 - docs.rs: https://docs.rs/pdf4rag/latest/pdf4rag/
-- Docs: https://kalyanraospj.github.io/pdf4rag/
-- Python Guide: https://kalyanraospj.github.io/pdf4rag/python/
-- vs PyMuPDF4LLM & pdfplumber: https://kalyanraospj.github.io/pdf4rag/vs-pymupdf4llm/
-- Open-Source DP-Bench Proof & Raw CSVs: https://kalyanraospj.github.io/pdf4rag/benchmarks/
-- MCP, LangChain, LangGraph, LlamaIndex & Vector DBs: https://kalyanraospj.github.io/pdf4rag/integrations/
-- Rust Crate & CLI Guide: https://kalyanraospj.github.io/pdf4rag/rust/
+- Docs: https://pdf4rag.dev/
+- Python Guide: https://pdf4rag.dev/python/
+- vs PyMuPDF4LLM & pdfplumber: https://pdf4rag.dev/vs-pymupdf4llm/
+- Open-Source DP-Bench Proof & Raw CSVs: https://pdf4rag.dev/benchmarks/
+- MCP, LangChain, LangGraph, LlamaIndex & Vector DBs: https://pdf4rag.dev/integrations/
+- Rust Crate & CLI Guide: https://pdf4rag.dev/rust/
 - Releases: https://github.com/kalyanraospj/pdf4rag/releases
 
 ## Install

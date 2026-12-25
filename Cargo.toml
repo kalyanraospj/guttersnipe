@@ -6,7 +6,7 @@ description = "Fast, deterministic Rust PDF to Markdown, JSON, table extraction,
 license = "MIT OR Apache-2.0"
 readme = "README.md"
 repository = "https://github.com/kalyanraospj/pdf4rag"
-homepage = "https://kalyanraospj.github.io/pdf4rag/"
+homepage = "https://pdf4rag.dev/"
 documentation = "https://docs.rs/pdf4rag"
 # MSRV. A floor, expressed here rather than pinned in rust-toolchain.toml:
 # image 0.25 and libloading 0.9 need >= 1.88.

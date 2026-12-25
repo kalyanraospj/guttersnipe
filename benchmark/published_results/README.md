@@ -1,6 +1,6 @@
 # Published Raw Benchmark Evidence (200 Real-World PDFs — Upstage DP-Bench)
 
-Every aggregate number cited in the root [`README.md`](../../README.md) and on the [documentation site](https://kalyanraospj.github.io/pdf4rag/benchmarks/) comes from the full 200-document **Upstage DP-Bench** (MIT) / **opendataloader-bench** (Apache-2.0) evaluation stored here as raw, per-document CSVs:
+Every aggregate number cited in the root [`README.md`](../../README.md) and on the [documentation site](https://pdf4rag.dev/benchmarks/) comes from the full 200-document **Upstage DP-Bench** (MIT) / **opendataloader-bench** (Apache-2.0) evaluation stored here as raw, per-document CSVs:
 
 | File | Scope | Rows / Tests | Engines |
 | --- | --- | ---: | --- |

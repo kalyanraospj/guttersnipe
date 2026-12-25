@@ -19,12 +19,12 @@
 </p>
 
 <p>
-  <a href="https://kalyanraospj.github.io/pdf4rag/"><strong>Docs</strong></a> ·
-  <a href="https://kalyanraospj.github.io/pdf4rag/python/"><strong>Python Guide</strong></a> ·
-  <a href="https://kalyanraospj.github.io/pdf4rag/vs-pymupdf4llm/"><strong>vs PyMuPDF4LLM</strong></a> ·
-  <a href="https://kalyanraospj.github.io/pdf4rag/benchmarks/"><strong>Open-Source Proof (DP-Bench)</strong></a> ·
-  <a href="https://kalyanraospj.github.io/pdf4rag/integrations/"><strong>MCP &amp; Agent SDKs</strong></a> ·
-  <a href="https://kalyanraospj.github.io/pdf4rag/rust/"><strong>Rust Crate</strong></a> ·
+  <a href="https://pdf4rag.dev/"><strong>Docs</strong></a> ·
+  <a href="https://pdf4rag.dev/python/"><strong>Python Guide</strong></a> ·
+  <a href="https://pdf4rag.dev/vs-pymupdf4llm/"><strong>vs PyMuPDF4LLM</strong></a> ·
+  <a href="https://pdf4rag.dev/benchmarks/"><strong>Open-Source Proof (DP-Bench)</strong></a> ·
+  <a href="https://pdf4rag.dev/integrations/"><strong>MCP &amp; Agent SDKs</strong></a> ·
+  <a href="https://pdf4rag.dev/rust/"><strong>Rust Crate</strong></a> ·
   <a href="#benchmarks"><strong>Benchmarks</strong></a> ·
   <a href="llms.txt"><strong><code>llms.txt</code></strong></a>
 </p>

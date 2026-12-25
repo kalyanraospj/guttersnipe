@@ -21,16 +21,16 @@ jobs:
           curl --fail-with-body -X POST "https://api.indexnow.org/indexnow" \
             -H "Content-Type: application/json; charset=utf-8" \
             -d '{
-              "host": "kalyanraospj.github.io",
+              "host": "pdf4rag.dev",
               "key": "a7e3c9b4d1f8426095b2e4c7d8a1f369",
-              "keyLocation": "https://kalyanraospj.github.io/pdf4rag/a7e3c9b4d1f8426095b2e4c7d8a1f369.txt",
+              "keyLocation": "https://pdf4rag.dev/a7e3c9b4d1f8426095b2e4c7d8a1f369.txt",
               "urlList": [
-                "https://kalyanraospj.github.io/pdf4rag/",
-                "https://kalyanraospj.github.io/pdf4rag/python/",
-                "https://kalyanraospj.github.io/pdf4rag/vs-pymupdf4llm/",
-                "https://kalyanraospj.github.io/pdf4rag/benchmarks/",
-                "https://kalyanraospj.github.io/pdf4rag/integrations/",
-                "https://kalyanraospj.github.io/pdf4rag/rust/",
-                "https://kalyanraospj.github.io/pdf4rag/llms.txt"
+                "https://pdf4rag.dev/",
+                "https://pdf4rag.dev/python/",
+                "https://pdf4rag.dev/vs-pymupdf4llm/",
+                "https://pdf4rag.dev/benchmarks/",
+                "https://pdf4rag.dev/integrations/",
+                "https://pdf4rag.dev/rust/",
+                "https://pdf4rag.dev/llms.txt"
               ]
             }'

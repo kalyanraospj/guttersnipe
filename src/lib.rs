@@ -7,8 +7,8 @@
 //! `colspan`/`rowspan`, heading hierarchies, nested lists, 8 built-in RAG chunking
 //! strategies, and line-accurate yellow-highlight PDF citation rendering.
 //!
-//! - **Docs & Benchmarks:** <https://kalyanraospj.github.io/pdf4rag/>
-//! - **Rust Guide:** <https://kalyanraospj.github.io/pdf4rag/rust/>
+//! - **Docs & Benchmarks:** <https://pdf4rag.dev/>
+//! - **Rust Guide:** <https://pdf4rag.dev/rust/>
 //! - **Python Bindings (`pip install pdf4rag`):** <https://pypi.org/project/pdf4rag/>
 //! - **Source Repository:** <https://github.com/kalyanraospj/pdf4rag>
 //!

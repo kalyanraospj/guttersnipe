@@ -71,10 +71,10 @@ all = ["mcp>=1.2", "langchain-core>=0.2", "langgraph>=0.2", "llama-index-core>=0
 pdf4rag-mcp = "pdf4rag.mcp_server:main"
 
 [project.urls]
-Homepage = "https://kalyanraospj.github.io/pdf4rag/"
-Documentation = "https://kalyanraospj.github.io/pdf4rag/python/"
-Benchmarks = "https://kalyanraospj.github.io/pdf4rag/vs-pymupdf4llm/"
-Integrations = "https://kalyanraospj.github.io/pdf4rag/integrations/"
+Homepage = "https://pdf4rag.dev/"
+Documentation = "https://pdf4rag.dev/python/"
+Benchmarks = "https://pdf4rag.dev/vs-pymupdf4llm/"
+Integrations = "https://pdf4rag.dev/integrations/"
 Repository = "https://github.com/kalyanraospj/pdf4rag"
 Changelog = "https://github.com/kalyanraospj/pdf4rag/blob/main/CHANGELOG.md"
 Issues = "https://github.com/kalyanraospj/pdf4rag/issues"

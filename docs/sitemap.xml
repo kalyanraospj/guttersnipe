@@ -1,27 +1,27 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
-    <loc>https://kalyanraospj.github.io/pdf4rag/</loc>
+    <loc>https://pdf4rag.dev/</loc>
     <lastmod>2026-12-25</lastmod>
   </url>
   <url>
-    <loc>https://kalyanraospj.github.io/pdf4rag/python/</loc>
+    <loc>https://pdf4rag.dev/python/</loc>
     <lastmod>2026-12-25</lastmod>
   </url>
   <url>
-    <loc>https://kalyanraospj.github.io/pdf4rag/vs-pymupdf4llm/</loc>
+    <loc>https://pdf4rag.dev/vs-pymupdf4llm/</loc>
     <lastmod>2026-12-25</lastmod>
   </url>
   <url>
-    <loc>https://kalyanraospj.github.io/pdf4rag/benchmarks/</loc>
+    <loc>https://pdf4rag.dev/benchmarks/</loc>
     <lastmod>2026-12-25</lastmod>
   </url>
   <url>
-    <loc>https://kalyanraospj.github.io/pdf4rag/integrations/</loc>
+    <loc>https://pdf4rag.dev/integrations/</loc>
     <lastmod>2026-12-25</lastmod>
   </url>
   <url>
-    <loc>https://kalyanraospj.github.io/pdf4rag/rust/</loc>
+    <loc>https://pdf4rag.dev/rust/</loc>
     <lastmod>2026-12-25</lastmod>
   </url>
 </urlset>
