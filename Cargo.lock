@@ -1279,7 +1279,7 @@ name = "pdf4rag"
 version = "0.5.2"
 dependencies = [
  "anyhow",
- "base64 0.22.1",
+ "base64 0.23.1",
  "clap",
  "image",
  "num_cpus",
