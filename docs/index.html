@@ -19,6 +19,8 @@
   <meta name="twitter:title" content="pdf4rag — Fast Python &amp; Rust PDF to Markdown &amp; RAG Parser" />
   <meta name="twitter:description" content="177.4 p/s Python PyO3 (77x faster than PyMuPDF4LLM), 93.0% Table TEDS, 8 RAG chunking strategies, yellow-highlight PDF citations, MCP + LangChain/LlamaIndex, MIT/Apache-2.0." />
   <meta name="twitter:image" content="https://pdf4rag.dev/og-card.png" />
+  <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+  <link rel="alternate icon" href="favicon.ico" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet" />
@@ -146,8 +148,34 @@
       --prose: 760px;
     }
 
+    :root[data-theme="dark"] {
+      --bg: #0b0c10;
+      --surface: #14161d;
+      --surface-elev: #161922;
+      --surface-alt: #1e222d;
+      --line: rgba(255, 255, 255, 0.09);
+      --line-strong: rgba(255, 255, 255, 0.16);
+      --ink: #f5f5f7;
+      --ink-2: #b8bcc7;
+      --ink-3: #8c92a0;
+      --accent: #4da3ff;
+      --accent-ink: #72b6ff;
+      --accent-soft: rgba(77, 163, 255, 0.12);
+      --hl: rgba(255, 214, 10, 0.24);
+      --hl-border: rgba(255, 214, 10, 0.48);
+      --hl-soft: rgba(255, 214, 10, 0.12);
+      --hl-sticky: #28240f;
+      --ok: #4cc38a;
+      --warn: #f0ad4e;
+      --code-bg: #08090d;
+      --code-bar: #12151d;
+      --code-line: rgba(255, 255, 255, 0.08);
+      --code-ink: #eef0f5;
+      --grid-line: rgba(77, 163, 255, 0.07);
+    }
+
     @media (prefers-color-scheme: dark) {
-      :root {
+      :root:not([data-theme="light"]) {
         --bg: #0b0c10;
         --surface: #14161d;
         --surface-elev: #161922;
@@ -537,6 +565,44 @@
       margin-bottom: 20px;
     }
     .meta-dot { opacity: 0.45; }
+    @media (max-width: 640px) { .meta-dot { display: none; } }
+    .toc-strip {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      align-items: center;
+      gap: 8px;
+      margin: 18px 0 0;
+      font-size: 13px;
+    }
+    .toc-strip a {
+      display: inline-flex;
+      align-items: center;
+      min-height: 32px;
+      padding: 0 12px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: var(--surface);
+      color: var(--ink-2);
+      font-weight: 500;
+    }
+    .toc-strip a:hover { border-color: var(--accent); color: var(--accent-ink); text-decoration: none; }
+    .theme-toggle {
+      min-height: 32px;
+      padding: 0 11px;
+      border-radius: 999px;
+      border: 1px solid var(--line-strong);
+      background: var(--bg);
+      color: var(--ink-2);
+      font-family: var(--mono);
+      font-size: 12px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: border-color 140ms var(--ease), color 140ms var(--ease), background-color 140ms var(--ease);
+    }
+    .theme-toggle:hover { border-color: var(--accent); color: var(--ink); background: var(--surface); }
     .meta-pill {
       color: var(--accent-ink);
       background: var(--accent-soft);
@@ -1580,11 +1646,11 @@
     .faq-item p { margin: 0; padding: 0 20px 16px; font-size: 15px; color: var(--ink-2); }
     .guide-strip {
       display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
+      grid-template-columns: repeat(5, minmax(0, 1fr));
       gap: 12px;
       margin: 24px 0 8px;
     }
-    @media (max-width: 820px) { .guide-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 960px) { .guide-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
     @media (max-width: 520px) { .guide-strip { grid-template-columns: 1fr; } }
     .guide-card {
       display: block;
@@ -1604,9 +1670,10 @@
 
     /* Coarse-pointer touch target sizing (last in cascade so nothing overrides) */
     @media (pointer: coarse) {
-      .copy-btn, .tab-btn, .eco-btn, .nav-gh { min-height: 44px; padding: 0 14px; }
+      .copy-btn, .tab-btn, .eco-btn, .nav-gh, .toc-strip a, .theme-toggle { min-height: 44px; padding: 0 14px; }
       .ex-close { width: 44px; height: 44px; }
-      .install-pill .copy-btn { min-height: 40px; }
+      .install-pill .copy-btn { min-height: 44px; }
+      .pkg-links a, .foot-links a { display: inline-flex; align-items: center; min-height: 44px; }
     }
   </style>
 </head>
@@ -1660,7 +1727,7 @@
       </div>
       <h1>pdf4rag: Fast Python &amp; Rust PDF Parser for RAG</h1>
       <p class="deck">
-        Deterministic PDF to Markdown, 93.0% <abbr title="Tree-Edit-Distance-based Similarity">TEDS</abbr> table extraction, 8-strategy RAG chunking, and line-accurate <span class="cite-hl">yellow-highlight citations</span> — written in safe Rust with prebuilt Python (<code>pip</code>) wheels to replace slow ML stacks and AGPL parsers.
+        Deterministic PDF to Markdown, 93.0% <abbr title="Tree-Edit-Distance-based Similarity">TEDS</abbr> table extraction, 8-strategy RAG chunking, and line-accurate <span class="cite-hl">yellow-highlight citations</span> — written in safe Rust with prebuilt Python (<code>pip</code>) wheels for teams avoiding slow CPU/AGPL parsers and heavy ML dependencies on digital PDFs.
       </p>
       <div class="cta-row">
         <div class="install-pill">
@@ -1676,6 +1743,13 @@
         <a href="https://docs.rs/pdf4rag/latest/pdf4rag/">docs.rs <span aria-hidden="true">↗</span></a>
         <a href="llms.txt">llms.txt</a>
       </div>
+      <nav class="toc-strip" aria-label="On this page">
+        <a href="#capabilities">Capabilities</a>
+        <a href="#benchmarks">Benchmarks</a>
+        <a href="#architecture">Architecture</a>
+        <a href="#install">Install &amp; Ecosystem</a>
+        <a href="#faq">FAQ</a>
+      </nav>
     </section>
 
     <!-- Figure 1: Hero Geometric Blueprint -->
@@ -1786,11 +1860,11 @@
     <div class="metrics" role="region" aria-label="Headline benchmark results">
       <div class="metric">
         <div class="metric-val">0.433<span> s</span></div>
-        <div class="metric-label">10k-page PDF (Rust -w 4)<br />1.255 s single-core (-w 1)</div>
+        <div class="metric-label">10k-page PDF (Rust -w 4 · 171 MB)<br />1.247 s -w 1 --plain (1.255 s default)</div>
       </div>
       <div class="metric">
         <div class="metric-val">177.4<span> p/s</span></div>
-        <div class="metric-label">200 real PDFs (PyO3 in-proc)<br />59.6 p/s Rust CLI --plain</div>
+        <div class="metric-label">200 PDFs PyO3 in-proc (24.5 wall)<br />59.6 wall p/s Rust CLI --plain</div>
       </div>
       <div class="metric">
         <div class="metric-val">93.0<span>%</span></div>
@@ -1798,7 +1872,7 @@
       </div>
       <div class="metric">
         <div class="metric-val">45.6<span> MB</span></div>
-        <div class="metric-label">Peak RSS (Rust --plain)<br />59.6 MB Python PyO3</div>
+        <div class="metric-label">Tier B RSS (Rust -w 1 --plain)<br />59.7 MB Python PyO3 (w=4)</div>
       </div>
       <div class="metric">
         <div class="metric-val">100<span>%</span></div>
@@ -1888,7 +1962,7 @@
         <div>
           <h3>Verifiable <span class="cite-hl">yellow-highlight citations</span> on real open-source PDFs</h3>
           <p>
-            Every RAG chunk ships with exact line-level PDF coordinates. This unmodified output of <code>result.highlight_chunk(chunk, dpi=144)</code> on MIT Upstage DP-Bench <code>01030000000178.pdf</code> scored <strong>99.7% Text Sim</strong> and <strong>99.8% Table TEDS</strong> in <strong>1.9 ms</strong> — zero GPU or ML weights.
+            Every RAG chunk ships with exact line-level PDF coordinates. This unmodified output of <code>result.highlight_chunk(chunk, dpi=144)</code> on MIT Upstage DP-Bench <code>01030000000178.pdf</code> scored <strong>99.7% Text Sim</strong> and <strong>99.8% Table TEDS</strong> in <strong>1.9 ms</strong> — zero GPU or ML weights. (Chunk 0 includes the intro and standalone Table 7.1 caption; the atomic table itself forms Chunk 1.)
           </p>
           <a class="btn" href="benchmarks/">Inspect 10-PDF MIT Proof &amp; Raw CSVs →</a>
         </div>
@@ -1902,7 +1976,7 @@
     <!-- Section 3: Evaluation & Benchmarks -->
     <section class="article-sec" id="benchmarks">
       <div class="prose">
-        <div class="sec-kicker">Evaluation · v0.5.1</div>
+        <div class="sec-kicker">Evaluation · v0.5.1 (same parser core as v0.5.2)</div>
         <h2>Apples-to-apples benchmarks: Python vs. Python, Rust vs. Rust</h2>
         <p>
           To keep comparisons strictly fair, we separate language runtimes: <strong>Python (<code>pip</code>) packages are compared only against <code>pdf4rag</code> Python (PyO3)</strong>, and <strong>native Rust crates are compared only against <code>pdf4rag</code> Rust (CLI)</strong>. Every suite reports both <strong>1-worker (<code>w=1</code> / <code>-w 1</code>)</strong> single-core parity and <strong>4-worker (<code>w=4</code> / <code>-w 4</code>)</strong> scaling in isolated subprocesses with <code>--no-llm</code>.
@@ -1915,11 +1989,11 @@
       <div class="breakout">
         <!-- Suite switcher -->
         <div class="tabs js-only" role="tablist" aria-label="Benchmark suite">
-          <button class="tab-btn" role="tab" aria-selected="true" aria-controls="bench-py-b" id="btab-py-b" data-group="bench">Python · 200 real PDFs</button>
-          <button class="tab-btn" role="tab" aria-selected="false" aria-controls="bench-py-10k" id="btab-py-10k" data-group="bench">Python · 10k stress</button>
-          <button class="tab-btn" role="tab" aria-selected="false" aria-controls="bench-rs-b" id="btab-rs-b" data-group="bench">Rust · 200 real PDFs</button>
-          <button class="tab-btn" role="tab" aria-selected="false" aria-controls="bench-rs-10k" id="btab-rs-10k" data-group="bench">Rust · 10k stress</button>
-          <button class="tab-btn" role="tab" aria-selected="false" aria-controls="bench-tier-a" id="btab-a" data-group="bench">Tier A &amp; domains</button>
+          <button class="tab-btn" type="button" role="tab" aria-selected="true" aria-controls="bench-py-b" id="btab-py-b" data-group="bench">Python · 200 real PDFs</button>
+          <button class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="bench-py-10k" id="btab-py-10k" data-group="bench">Python · 10k stress</button>
+          <button class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="bench-rs-b" id="btab-rs-b" data-group="bench">Rust · 200 real PDFs</button>
+          <button class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="bench-rs-10k" id="btab-rs-10k" data-group="bench">Rust · 10k stress</button>
+          <button class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="bench-tier-a" id="btab-a" data-group="bench">Tier A &amp; domains</button>
         </div>
 
         <!-- Shared metric key visible across all 5 benchmark tabs -->
@@ -2059,6 +2133,7 @@
           <p class="scroll-hint">Scroll table horizontally →</p>
           <div class="table-wrap">
             <table>
+              <caption class="sr-only">Python packages benchmark on 10,000-page stress PDF</caption>
               <thead>
                 <tr>
                   <th scope="col">Python Engine (11_stress_10000pages)</th>
@@ -2149,17 +2224,18 @@
           <p class="scroll-hint">Scroll table horizontally →</p>
           <div class="table-wrap">
             <table>
+              <caption class="sr-only">Native Rust PDF crates benchmark on 200 real-world PDFs</caption>
               <thead>
                 <tr>
-                  <th>Rust Crate (opendataloader-bench)</th>
-                  <th class="num">Wall p/s</th>
-                  <th class="num">Peak RSS</th>
-                  <th class="num">Text sim</th>
-                  <th class="num">NID</th>
-                  <th class="num">WER ↓</th>
-                  <th class="num">TEDS</th>
-                  <th class="num">MHS</th>
-                  <th class="num">Determ.</th>
+                  <th scope="col">Rust Crate (opendataloader-bench)</th>
+                  <th scope="col" class="num">Wall p/s</th>
+                  <th scope="col" class="num"><abbr title="Peak Resident Set Size">Peak RSS</abbr></th>
+                  <th scope="col" class="num">Text sim</th>
+                  <th scope="col" class="num"><abbr title="Normalized Indel Distance (reading order)">NID</abbr></th>
+                  <th scope="col" class="num"><abbr title="Word Error Rate (lower is better)">WER ↓</abbr></th>
+                  <th scope="col" class="num"><abbr title="Tree-Edit-Distance-based Similarity (table accuracy)">TEDS</abbr></th>
+                  <th scope="col" class="num"><abbr title="Markdown Heading Score">MHS</abbr></th>
+                  <th scope="col" class="num">Determ.</th>
                 </tr>
               </thead>
               <tbody>
@@ -2202,6 +2278,7 @@
           <p class="scroll-hint">Scroll table horizontally →</p>
           <div class="table-wrap">
             <table>
+              <caption class="sr-only">Native Rust PDF crates benchmark on 10,000-page stress PDF</caption>
               <thead>
                 <tr>
                   <th scope="col">Rust Crate (11_stress_10000pages)</th>
@@ -2274,19 +2351,20 @@
           <p class="scroll-hint">Scroll table horizontally →</p>
           <div class="table-wrap">
             <table>
+              <caption class="sr-only">Tier A synthetic and multi-domain structural accuracy benchmark</caption>
               <thead>
                 <tr>
-                  <th>Suite / engine</th>
-                  <th class="num">Text sim</th>
-                  <th class="num">2-col</th>
-                  <th class="num">3-col</th>
-                  <th class="num">Ruled</th>
-                  <th class="num">Borderless</th>
-                  <th class="num">MHS</th>
-                  <th class="num">List F1</th>
-                  <th class="num">Run-in</th>
-                  <th class="num">0°–315°</th>
-                  <th class="num">Det.</th>
+                  <th scope="col">Suite / engine</th>
+                  <th scope="col" class="num">Text sim</th>
+                  <th scope="col" class="num">2-col</th>
+                  <th scope="col" class="num">3-col</th>
+                  <th scope="col" class="num">Ruled</th>
+                  <th scope="col" class="num">Borderless</th>
+                  <th scope="col" class="num"><abbr title="Markdown Heading Score">MHS</abbr></th>
+                  <th scope="col" class="num">List F1</th>
+                  <th scope="col" class="num">Run-in</th>
+                  <th scope="col" class="num">0°–315°</th>
+                  <th scope="col" class="num">Det.</th>
                 </tr>
               </thead>
               <tbody>
@@ -2312,7 +2390,9 @@
           <ul>
             <li><strong>Document-wide relative heading normalization:</strong> Mapping each document's topmost heading tier to <code>#</code> eliminates cross-page drift (Domains MHS: 100.0%, Tier B MHS: 86.7%), while shifting single-tier synthetic Tier A files whose ground truth expects <code>##</code> (Tier A MHS: 83.8%, still +16.7 pp ahead of PyMuPDF4LLM).</li>
             <li><strong>Purely scanned or vector-outlined documents offline:</strong> <code>pdf4rag</code> deliberately ships without bundled Tesseract OCR weights. Image-only pages, rasterized tables (<code>opendataloader-bench</code> #110/#122), and vector-outlined posters (#141) emit placeholders offline unless an OpenAI-compatible Vision LLM endpoint is configured.</li>
-            <li><strong>Figure rendering memory vs. <code>--plain</code>:</strong> Full-page figure extraction (<code>-w 4</code>) peaks at 210.6 MB RSS on high-resolution vector posters in Tier B, compared to 45.6 MB in <code>--plain</code> mode and 59.6 MB in Python PyO3.</li>
+            <li><strong>Figure rendering memory vs. <code>--plain</code>:</strong> Full-page figure extraction (<code>-w 4</code>) peaks at 210.6 MB RSS on high-resolution vector posters in Tier B, compared to 45.6 MB in <code>--plain</code> mode and 59.7 MB in Python PyO3 (<code>w=4</code>).</li>
+            <li><strong>Benchmark scope &amp; untested PDF domains:</strong> Benchmarks above compare CPU/heuristic libraries (not GPU/ML stacks such as Docling or Marker). Specialized domains — LaTeX/MathML equations, RTL scripts (Arabic/Hebrew), dense CJK layouts, AcroForms/annotations, and password-protected PDFs — are not yet formally benchmarked.</li>
+            <li><strong>PDFium binary provenance:</strong> The embedded Linux <code>x86_64</code> <code>libpdfium.so</code> is sourced from <code>bblanchon/pdfium-binaries</code> (Build 7920, BSD-3-Clause, SHA-256 verified at build time; see <a href="https://github.com/kalyanraospj/pdf4rag/blob/main/NOTICE"><code>NOTICE</code> <span aria-hidden="true">↗</span></a>).</li>
           </ul>
         </aside>
 
@@ -2564,12 +2644,12 @@
 
       <div class="breakout">
         <div class="tabs js-only" role="tablist" aria-label="Install method">
-          <button class="tab-btn" role="tab" aria-selected="true" aria-controls="inst-py" id="tab-py" data-group="inst">Python (pip)</button>
-          <button class="tab-btn" role="tab" aria-selected="false" aria-controls="inst-mcp" id="tab-mcp" data-group="inst">MCP server</button>
-          <button class="tab-btn" role="tab" aria-selected="false" aria-controls="inst-agents" id="tab-agents" data-group="inst">Agents &amp; Vector DBs</button>
-          <button class="tab-btn" role="tab" aria-selected="false" aria-controls="inst-cli" id="tab-cli" data-group="inst">Rust CLI</button>
-          <button class="tab-btn" role="tab" aria-selected="false" aria-controls="inst-rs" id="tab-rs" data-group="inst">Rust crate</button>
-          <button class="tab-btn" role="tab" aria-selected="false" aria-controls="inst-docker" id="tab-docker" data-group="inst">Docker</button>
+          <button class="tab-btn" type="button" role="tab" aria-selected="true" aria-controls="inst-py" id="tab-py" data-group="inst">Python (pip)</button>
+          <button class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="inst-mcp" id="tab-mcp" data-group="inst">MCP server</button>
+          <button class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="inst-agents" id="tab-agents" data-group="inst">Agents &amp; Vector DBs</button>
+          <button class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="inst-cli" id="tab-cli" data-group="inst">Rust CLI</button>
+          <button class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="inst-rs" id="tab-rs" data-group="inst">Rust crate</button>
+          <button class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="inst-docker" id="tab-docker" data-group="inst">Docker</button>
         </div>
 
         <div id="inst-py" role="tabpanel" tabindex="0" aria-labelledby="tab-py" data-group="inst">
@@ -2656,9 +2736,10 @@ pdf4rag -i paper.pdf --format json --chunk-preset citation-fine \
         <div id="inst-docker" role="tabpanel" tabindex="0" aria-labelledby="tab-docker" data-group="inst">
           <div class="code-win">
             <div class="code-bar"><span>docker · zero host setup</span><button class="copy-btn" type="button" data-copy="code-docker">Copy</button></div>
-            <pre><code id="code-docker">docker build -t pdf4rag .
+            <pre><code id="code-docker">git clone https://github.com/kalyanraospj/pdf4rag.git &amp;&amp; cd pdf4rag
+docker build -t pdf4rag .
 docker run --rm -v /path/to/pdfs:/data pdf4rag \
-  python3 -c <span class="tok-s">"import pdf4rag; print(pdf4rag.parse('/data/input.pdf').markdown[:300])"</span></code></pre>
+  python3 -c <span class="tok-s">"import pdf4rag; print(pdf4rag.parse('/data/input.pdf', write_files=False).markdown[:300])"</span></code></pre>
           </div>
         </div>
 
@@ -2775,6 +2856,10 @@ docker run --rm -v /path/to/pdfs:/data pdf4rag \
         <strong>pdf4rag vs PyMuPDF4LLM →</strong>
         <span>MIT/Apache-2.0 vs AGPL-3.0, 77× speed, 93.0% Table TEDS &amp; migration</span>
       </a>
+      <a class="guide-card" href="benchmarks/">
+        <strong>Open-Source Proof →</strong>
+        <span>10-PDF MIT DP-Bench pack, 200-PDF CSVs &amp; Ai2 olmOCR-bench</span>
+      </a>
       <a class="guide-card" href="integrations/">
         <strong>MCP, LangChain &amp; Agents →</strong>
         <span>Full code for MCP, LangGraph, LlamaIndex, Chroma &amp; Qdrant</span>
@@ -2793,26 +2878,29 @@ docker run --rm -v /path/to/pdfs:/data pdf4rag \
         Every benchmark script, scoring metric, and parser module in <code>pdf4rag</code> is open source. Reproduce the evaluation on your own documents, report challenging real-world layouts, or contribute improvements directly on GitHub.
       </p>
       <div class="cta-row">
-        <a class="btn btn-primary" href="https://github.com/kalyanraospj/pdf4rag">Explore on GitHub</a>
+        <a class="btn btn-primary" href="https://github.com/kalyanraospj/pdf4rag">Explore on GitHub <span aria-hidden="true">↗</span></a>
         <a class="btn" href="python/">Python Quick Start</a>
-        <a class="btn" href="https://github.com/kalyanraospj/pdf4rag/blob/main/CHANGELOG.md">Read release notes</a>
+        <a class="btn" href="https://github.com/kalyanraospj/pdf4rag/blob/main/CHANGELOG.md">Read release notes <span aria-hidden="true">↗</span></a>
+        <a class="btn" href="https://github.com/kalyanraospj/pdf4rag/issues">Report an issue <span aria-hidden="true">↗</span></a>
       </div>
     </section>
   </main>
 
   <footer class="site-footer">
     <div class="foot-inner">
-      <span>pdf4rag v0.5.2 · MIT / Apache-2.0 · Python &amp; Safe Rust · Built by <a href="https://github.com/kalyanraospj">Kalyan Rao</a></span>
+      <span>pdf4rag v0.5.2 · MIT / Apache-2.0 · Python &amp; Safe Rust · Built by <a href="https://github.com/kalyanraospj">Kalyan Rao <span aria-hidden="true">↗</span></a></span>
       <div class="foot-links">
         <a href="python/">Python</a>
         <a href="vs-pymupdf4llm/">vs PyMuPDF4LLM</a>
         <a href="benchmarks/">Open-Source Proof</a>
         <a href="integrations/">Integrations</a>
         <a href="rust/">Rust</a>
-        <a href="https://github.com/kalyanraospj/pdf4rag">GitHub</a>
-        <a href="https://pypi.org/project/pdf4rag/">PyPI</a>
-        <a href="https://crates.io/crates/pdf4rag">crates.io</a>
-        <a href="https://docs.rs/pdf4rag/latest/pdf4rag/">docs.rs</a>
+        <a href="https://github.com/kalyanraospj/pdf4rag">GitHub <span aria-hidden="true">↗</span></a>
+        <a href="https://github.com/kalyanraospj/pdf4rag/issues">Issues <span aria-hidden="true">↗</span></a>
+        <a href="https://github.com/kalyanraospj/pdf4rag/blob/main/SECURITY.md">Security <span aria-hidden="true">↗</span></a>
+        <a href="https://pypi.org/project/pdf4rag/">PyPI <span aria-hidden="true">↗</span></a>
+        <a href="https://crates.io/crates/pdf4rag">crates.io <span aria-hidden="true">↗</span></a>
+        <a href="https://docs.rs/pdf4rag/latest/pdf4rag/">docs.rs <span aria-hidden="true">↗</span></a>
         <a href="llms.txt">llms.txt</a>
         <a href="sitemap.xml">sitemap.xml</a>
       </div>
@@ -2930,7 +3018,7 @@ docker run --rm -v /path/to/pdfs:/data pdf4rag \
 'reader = Pdf4RagReader(\n' +
 '    mode="chunks",\n' +
 '    chunk_strategy="structure",\n' +
-'    max_tokens=384,\n' +
+'    chunk_size=384,\n' +
 ')\n' +
 'docs = reader.load_data("paper.pdf", extra_info={"tenant": "research"})\n' +
 'print(len(docs), docs[0].metadata["heading_path"], docs[0].metadata["highlights"])\n\n' +
@@ -2959,7 +3047,9 @@ docker run --rm -v /path/to/pdfs:/data pdf4rag \
 '    goal="Extract verified tables and cite exact PDF pages",\n' +
 '    backstory="Deterministic document specialist",\n' +
 '    tools=get_crewai_tools(),  # inspect, parse, chunk, highlight, tables\n' +
-')\n\n' +
+')\n' +
+'task = Task(description="Extract all tables from quarterly_report.pdf", expected_output="Markdown tables", agent=analyst)\n' +
+'crew_out = Crew(agents=[analyst], tasks=[task]).kickoff()\n\n' +
 '# --- PydanticAI: pip install "pdf4rag[pydantic-ai]" ---\n' +
 'from pydantic_ai import Agent\n' +
 'from pdf4rag.integrations.pydantic_ai import get_pydantic_ai_tools\n\n' +
@@ -3008,7 +3098,8 @@ docker run --rm -v /path/to/pdfs:/data pdf4rag \
 '    to_pinecone_records,\n' +
 ')\n\n' +
 'res = pdf4rag.parse("paper.pdf", workers=4, write_files=False)\n' +
-'chunks = res.chunks(strategy="parent_child", parent_size=1024, child_size=256)\n\n' +
+'chunks = res.chunks(strategy="parent_child", parent_size=1024, child_size=256)\n' +
+'embeddings = [[0.0] * 1536 for _ in chunks]  # replace with your embedding model\n\n' +
 '# 1. Chroma (flattened highlights_json + page_sizes_json)\n' +
 'chroma_batch = to_chroma_records(chunks, source="paper.pdf", page_sizes=res.page_sizes)\n' +
 '# collection.upsert(**chroma_batch)\n\n' +

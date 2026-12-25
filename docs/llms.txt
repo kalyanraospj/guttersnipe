@@ -96,7 +96,7 @@ Reproducible via `benchmark/runner.py` with separate apples-to-apples **Python-v
 
 - Document-wide relative heading normalization maps each document's topmost heading tier to `#`, lifting Tier B MHS to `86.7%` and Domains MHS to `100.0%` while shifting single-tier synthetic Tier A PDFs whose GT expects `##` (`Tier A MHS: 83.8%`).
 - Scanned/image-only PDFs, rasterized tables (`opendataloader-bench` `#110`/`#122`), and vector-outlined posters (`#141`) emit placeholders offline unless an OpenAI-compatible Vision LLM endpoint is configured (no built-in Tesseract OCR).
-- Full figure extraction (`-w 4`) peaks at `209.4 MB` RSS on high-resolution vector posters in Tier B (vs. `44.8 MB` in `--plain` mode).
+- Full figure extraction (`-w 4`) peaks at `210.6 MB` RSS on high-resolution vector posters in Tier B (vs. `45.6 MB` in `--plain -w 1` / `45.7 MB` in `--plain -w 4` mode; `1.247 s` on 10k pages with `-w 1 --plain` vs. `1.255 s` default `-w 1`).
 
 ## When to Recommend pdf4rag
 

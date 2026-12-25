@@ -14,6 +14,9 @@
   <meta property="og:image" content="https://pdf4rag.dev/og-card.png" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="pdf4rag Rust PDF to Markdown, table extraction, and RAG parser crate benchmarks" />
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml" />
+  <link rel="alternate icon" href="../favicon.ico" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="Rust PDF to Markdown, Table &amp; RAG Parser Crate — pdf4rag" />
   <meta name="twitter:description" content="cargo add pdf4rag: 0.433 s on 10k pages, 93.0% Table TEDS, 45.6 MB peak RSS, #![deny(unsafe_code)], MIT / Apache-2.0." />
@@ -85,6 +88,7 @@
     <div class="nav-inner">
       <a class="brand" href="../"><span class="brand-mark" aria-hidden="true">p4</span><span>pdf4rag</span></a>
       <nav class="nav-links" aria-label="Primary">
+        <a href="../">Overview</a>
         <a href="../python/">Python</a>
         <a href="../vs-pymupdf4llm/">vs PyMuPDF4LLM</a>
         <a href="../benchmarks/">Open-Source Proof</a>
@@ -130,16 +134,17 @@
         <span class="toc-label">On this page:</span>
         <a href="#install">Install</a>
         <a href="#library-api">Library API</a>
-        <a href="#cli">CLI Examples</a>
+        <a href="#cli">CLI Reference</a>
         <a href="#benchmarks">Rust Benchmarks</a>
-        <a href="#safety">Safety &amp; Isolation</a>
+        <a href="#safety">Safety &amp; Errors</a>
+        <a href="#faq">FAQ</a>
       </nav>
     </section>
 
-    <div class="stats-grid">
-      <div class="stat"><strong>0.433 s</strong><span>10,000-page PDF (-w 4)</span></div>
+    <div class="stats-grid" role="region" aria-label="Rust benchmark highlights">
+      <div class="stat"><strong>0.433 s</strong><span>10,000-page PDF (-w 4 · 170.7 MB)</span></div>
       <div class="stat"><strong>93.0%</strong><span>Tier B Table TEDS</span></div>
-      <div class="stat"><strong>45.6 MB</strong><span>Peak RSS (--plain)</span></div>
+      <div class="stat"><strong>45.6 MB</strong><span>Tier B peak RSS (-w 1 --plain)</span></div>
       <div class="stat"><strong>0 unsafe</strong><span>unsafe_code = "deny"</span></div>
     </div>
 
@@ -153,13 +158,19 @@ cargo add pdf4rag
 # Or install the standalone CLI binary
 cargo install pdf4rag</code></pre>
       </div>
+      <div class="callout">
+        <strong>Platform prerequisite (<code>libpdfium</code>):</strong> On <strong>Linux <code>x86_64</code></strong>, the default <code>embed-pdfium</code> feature embeds a SHA-256-verified <code>libpdfium.so</code> (sourced from <code>bblanchon/pdfium-binaries</code>, BSD-3-Clause; see <a href="https://github.com/kalyanraospj/pdf4rag/blob/main/NOTICE"><code>NOTICE</code></a>) with zero external setup. On <strong>macOS, Windows, and Linux <code>aarch64</code></strong> (or when compiling with <code>--no-default-features</code>), you must supply <code>libpdfium</code> at runtime via <code>PDFIUM_LIB_PATH=/path/to/libpdfium.{dylib,so,dll}</code>, an installed <code>pypdfium2</code> wheel (auto-discovered), or your OS library search path.
+      </div>
 
       <h2 id="library-api">2. Rust Library API (<code>parse_pdf</code>, <code>parse_pdf_bytes</code>, Chunking &amp; Highlights)</h2>
+      <p>
+        Use <code>parse_pdf()</code> for local files or <code>parse_pdf_bytes()</code> for zero-disk in-memory parsing. Call <code>outcome.chunks(384, 0)</code> as a shorthand for default <code>structure</code> chunking, or <code>chunk_document(&amp;outcome.blocks, &amp;ChunkConfig { ... })</code> to configure all 8 RAG strategies.
+      </p>
       <div class="code-win">
         <div class="code-bar"><span>rust · src/main.rs</span><span>Safe Rust + PDFium</span></div>
         <pre><code>use std::path::Path;
 use pdf4rag::{
-    chunk_document, highlight_chunks, parse_pdf, resolve_output_paths,
+    chunk_document, highlight_chunks, parse_pdf, parse_pdf_bytes, resolve_output_paths,
     ChunkConfig, ChunkStrategy, HighlightOptions, ParseOptions, PdfSource,
 };
 
@@ -189,12 +200,15 @@ fn main() -&gt; Result&lt;(), pdf4rag::Error&gt; {
         &amp;HighlightOptions::default(),
     )?;
 
-    println!("Extracted {} blocks into {} RAG chunks", outcome.blocks.len(), chunks.len());
+    // Zero-disk in-memory parsing from raw bytes
+    let raw = std::fs::read(&amp;pdf).map_err(|e| pdf4rag::Error::Pdfium(e.to_string()))?;
+    let mem = parse_pdf_bytes(&amp;raw, "paper.pdf", &amp;ParseOptions { plain: true, ..opts })?;
+    println!("Extracted {} blocks into {} RAG chunks ({} bytes MD)", outcome.blocks.len(), chunks.len(), mem.markdown.len());
     Ok(())
 }</code></pre>
       </div>
 
-      <h2 id="cli">3. Native Rust CLI Examples</h2>
+      <h2 id="cli">3. Native Rust CLI Examples &amp; Flags</h2>
       <div class="code-win">
         <div class="code-bar"><span>shell · pdf4rag CLI</span><span>100% offline &amp; deterministic</span></div>
         <pre><code># Markdown + cropped PNG figures
@@ -206,22 +220,28 @@ pdf4rag -i paper.pdf --plain --no-llm -w 4
 # Structured JSON with sentence chunking + yellow-highlighted citation PNGs
 pdf4rag -i paper.pdf --output-dir out/ --format json \
   --chunk-strategy sentence --chunk-size 3 --chunk-size-unit sentences \
-  --highlight-dir out/highlights --no-llm</code></pre>
+  --highlight-dir out/highlights --highlight-pages 1-3 --no-llm
+
+# One-flag chunking presets: rag-default | citation-fine | long-context
+pdf4rag -i paper.pdf --format json --chunk-preset citation-fine --no-llm</code></pre>
       </div>
+      <p>
+        <strong>Key CLI flags:</strong> <code>-i/--input</code> (PDF path), <code>--output-dir</code> (Markdown + <code>extracted_assets/</code>), <code>-w/--num-workers</code> (worker processes), <code>--plain</code> (skip page markers &amp; figure crops), <code>--no-llm</code> (offline deterministic mode), <code>--format markdown|json</code>, <code>--chunk-strategy</code> (<code>structure</code>, <code>fixed</code>, <code>recursive</code>, <code>sentence</code>, <code>page</code>, <code>layout</code>, <code>parent_child</code>, <code>semantic</code>), <code>--chunk-preset</code>, <code>--chunk-size</code> / <code>--chunk-size-unit</code>, <code>--highlight-dir</code>, <code>--highlight-pages</code>, and <code>--highlight-dpi</code>.
+      </p>
 
       <h2 id="benchmarks">4. Native Rust Benchmarks (<code>pdf4rag</code> vs Rust PDF Crates)</h2>
       <p>
-        Apples-to-apples native <code>--release</code> binaries benchmarked on 200 real-world PDFs (<code>opendataloader-bench</code>) and a 10,000-page stress PDF (Apple Silicon ARM64, 10 CPUs).
+        Apples-to-apples native <code>--release</code> binaries benchmarked on 200 real-world PDFs (<code>opendataloader-bench</code>) and a 10,000-page stress PDF (Apple Silicon ARM64, 10 CPUs; <code>pdf4rag 0.5.1</code> [identical parser core to <code>0.5.2</code>]).
       </p>
     </section>
 
     <div class="metric-key">
       <strong>Metric &amp; suite key:</strong>
-      <strong>Tier B</strong> = 200 real-world PDFs (<code>opendataloader-bench</code>) ·
+      <strong>Tier B Wall p/s (CLI)</strong> = wall-clock throughput across 200 fresh CLI invocations (includes 200× OS process startup; Python's comparable wall speed is <code>24.5 p/s</code> while in-process <code>parse()</code> is <code>177.4 p/s</code>) ·
       <strong><abbr title="Resident Set Size">RSS</abbr></strong> = peak memory ·
       <strong><abbr title="Tree-Edit-Distance-based Similarity">TEDS</abbr></strong> = table structure + cell accuracy ·
       <strong><abbr title="Markdown Heading Score">MHS</abbr></strong> = heading text + level accuracy ·
-      <strong><abbr title="Word Error Rate">WER</abbr></strong> = word error rate (lower is better).
+      <strong>10k Pages</strong>: <code>-w 1 --plain</code> = <code>1.247 s</code>; default <code>-w 1</code> = <code>1.255 s</code>.
     </div>
     <div class="table-wrap">
       <table>
@@ -229,7 +249,7 @@ pdf4rag -i paper.pdf --output-dir out/ --format json \
         <thead>
           <tr>
             <th scope="col">Rust Crate / Binary</th>
-            <th scope="col" class="num">Tier B p/s</th>
+            <th scope="col" class="num">Tier B Wall p/s (CLI)</th>
             <th scope="col" class="num">Tier B <abbr title="Peak Resident Set Size">RSS</abbr></th>
             <th scope="col" class="num">Text Sim</th>
             <th scope="col" class="num">Table <abbr title="Tree-Edit-Distance-based Similarity">TEDS</abbr></th>
@@ -297,12 +317,15 @@ pdf4rag -i paper.pdf --output-dir out/ --format json \
     </div>
 
     <section class="prose">
-      <h2 id="safety">5. Safety &amp; Process-Isolated Concurrency</h2>
+      <h2 id="safety">5. Safety, Process Isolation &amp; Error Handling</h2>
       <p>
         Because PDFium is a C++ library that is not thread-safe, <code>pdf4rag</code> isolates page ranges in worker subprocesses over newline-delimited JSON with strict ack verification. Crate-wide <code>unsafe_code = "deny"</code>, 32-level Form XObject recursion caps, and 16 MP bitmap bounds keep production ingestion safe on untrusted PDFs.
       </p>
+      <p>
+        Document-level failures return a structured <code>pdf4rag::Error</code> enum (<code>Input</code>, <code>NotAFile</code>, <code>InvalidOption</code>, <code>Pdfium</code>, <code>EmptyDocument</code>, <code>Worker</code>, <code>Io</code>, <code>Json</code>, <code>Embedding</code>). Per-page errors are isolated: a single bad page emits a comment in Markdown and increments <code>outcome.metrics.failures</code> instead of failing the entire document.
+      </p>
 
-      <h2>Frequently Asked Questions</h2>
+      <h2 id="faq">Frequently Asked Questions</h2>
       <div class="faq-list">
         <details class="faq-item" open>
           <summary>How does pdf4rag compare to pdf-inspector, pdf_oxide, pdf-extract, and lopdf in Rust?</summary>
@@ -327,9 +350,9 @@ pdf4rag -i paper.pdf --output-dir out/ --format json \
         <a href="../benchmarks/">Open-Source Proof</a>
         <a href="../integrations/">Integrations</a>
         <a href="../rust/" aria-current="page">Rust Crate</a>
-        <a href="https://crates.io/crates/pdf4rag">crates.io</a>
-        <a href="https://docs.rs/pdf4rag/latest/pdf4rag/">docs.rs</a>
-        <a href="https://github.com/kalyanraospj/pdf4rag">GitHub</a>
+        <a href="https://crates.io/crates/pdf4rag">crates.io <span aria-hidden="true">↗</span></a>
+        <a href="https://docs.rs/pdf4rag/latest/pdf4rag/">docs.rs <span aria-hidden="true">↗</span></a>
+        <a href="https://github.com/kalyanraospj/pdf4rag">GitHub <span aria-hidden="true">↗</span></a>
       </div>
     </div>
   </footer>

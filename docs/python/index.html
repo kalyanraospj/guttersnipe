@@ -14,6 +14,9 @@
   <meta property="og:image" content="https://pdf4rag.dev/og-card.png" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="pdf4rag Python PDF to Markdown, table extraction, and RAG chunking benchmarks" />
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml" />
+  <link rel="alternate icon" href="../favicon.ico" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="Python PDF to Markdown &amp; RAG Chunking Library — pdf4rag" />
   <meta name="twitter:description" content="pip install pdf4rag: 177.4 p/s Python PDF parser powered by safe Rust. 93.0% Table TEDS, 8 chunking strategies, yellow-highlight citations, MIT / Apache-2.0." />
@@ -93,6 +96,7 @@
     <div class="nav-inner">
       <a class="brand" href="../"><span class="brand-mark" aria-hidden="true">p4</span><span>pdf4rag</span></a>
       <nav class="nav-links" aria-label="Primary">
+        <a href="../">Overview</a>
         <a href="../python/" aria-current="page">Python</a>
         <a href="../vs-pymupdf4llm/">vs PyMuPDF4LLM</a>
         <a href="../benchmarks/">Open-Source Proof</a>
@@ -140,22 +144,24 @@
         <a href="#quickstart">Quickstart</a>
         <a href="#parse-bytes">parse_bytes &amp; Batch</a>
         <a href="#chunking">8 RAG Chunkers</a>
+        <a href="#api-errors">API &amp; Errors</a>
         <a href="#benchmarks">Benchmarks</a>
         <a href="#vision-fallback">Vision Fallback</a>
+        <a href="#faq">FAQ</a>
       </nav>
     </section>
 
     <div class="stats-grid" role="region" aria-label="Python benchmark highlights">
-      <div class="stat"><strong>177.4 p/s</strong><span>PyO3 in-proc (200 real PDFs)</span></div>
+      <div class="stat"><strong>177.4 p/s</strong><span>PyO3 w=4 in-proc (200 PDFs)</span></div>
       <div class="stat"><strong>93.0%</strong><span>Table TEDS (vs 76.8% PyMuPDF4LLM)</span></div>
-      <div class="stat"><strong>0.472 s</strong><span>10,000-page PDF (w=4)</span></div>
-      <div class="stat"><strong>59.6 MB</strong><span>Peak RSS · 100% deterministic</span></div>
+      <div class="stat"><strong>0.472 s</strong><span>10,000-page PDF (w=4 · 212 MB)</span></div>
+      <div class="stat"><strong>59.7 MB</strong><span>Tier B peak RSS (w=4 · 100% det.)</span></div>
     </div>
 
     <section class="prose">
       <h2 id="install">1. Install <code>pdf4rag</code> in Python</h2>
       <p>
-        Prebuilt <code>abi3</code> wheels cover Linux (<code>x86_64</code> and <code>aarch64</code>), macOS (Apple Silicon &amp; Intel), and Windows (<code>x64</code>). On Linux <code>x86_64</code>, a SHA-256-verified <code>libpdfium.so</code> is embedded directly in the wheel for zero runtime dependencies.
+        Prebuilt <code>abi3</code> wheels cover Linux (<code>x86_64</code> and <code>aarch64</code>), macOS (Apple Silicon &amp; Intel), and Windows (<code>x64</code>). On Linux <code>x86_64</code>, a SHA-256-verified <code>libpdfium.so</code> (from <code>bblanchon/pdfium-binaries</code>, BSD-3-Clause; see <a href="https://github.com/kalyanraospj/pdf4rag/blob/main/NOTICE"><code>NOTICE</code></a>) is embedded directly in the wheel for zero runtime dependencies. On macOS, Windows, and Linux <code>aarch64</code>, <code>pip install pdf4rag</code> automatically installs <code>pypdfium2</code> to supply <code>libpdfium</code> at runtime.
       </p>
       <div class="code-win">
         <div class="code-bar"><span>shell · pip / uv</span><span>Python ≥ 3.9</span></div>
@@ -243,9 +249,32 @@ total_chars = sum(len(r.markdown) for r in results)</code></pre>
         </div>
       </div>
 
-      <h2 id="benchmarks">5. Python Benchmarks (200 Real-World PDFs &amp; 10,000-Page Stress Test)</h2>
+      <h2 id="api-errors">5. Return Schemas, Defaults &amp; Error Handling</h2>
       <p>
-        Measured with <a href="https://github.com/kalyanraospj/pdf4rag/blob/main/benchmark/runner.py"><code>benchmark/runner.py</code></a> on 200 real-world PDFs from <code>opendataloader-bench</code> (Apple Silicon ARM64, Python 3.12, <code>--no-llm</code>). See the <a href="../vs-pymupdf4llm/">full PyMuPDF4LLM &amp; pdfplumber comparison</a>.
+        By default, <code>pdf4rag.parse(path)</code> uses <code>write_files=True</code> (writing Markdown and <code>extracted_assets/</code> to <code>output_dir</code> or alongside the input PDF) and <code>plain=False</code>. Pass <code>write_files=False</code> for pure in-memory extraction, and <code>plain=True</code> to skip page markers and figure rendering.
+      </p>
+      <div class="cards">
+        <div class="card">
+          <h3><code>ParseResult</code> attributes</h3>
+          <p><code>markdown: str</code>, <code>pages: dict[str, str]</code>, <code>blocks: list[dict]</code>, <code>page_sizes: list[tuple[float, float]]</code>, <code>failures: int</code>, <code>pages_scanned: int</code>, plus <code>chunks(...) -> list[dict]</code> and <code>highlight_chunk(...) -> dict[int, bytes]</code> (1-based page number → PNG bytes).</p>
+        </div>
+        <div class="card">
+          <h3>Chunk dict schema</h3>
+          <p>Each chunk dict contains <code>text</code>, <code>markdown</code>, <code>heading_path</code>, <code>page_start</code>, <code>page_end</code>, <code>highlights</code> (list of <code>{page, bbox, bbox_norm}</code>), and for <code>parent_child</code>: <code>parent_id</code> / <code>child_ids</code>.</p>
+        </div>
+        <div class="card">
+          <h3>Per-page failure isolation</h3>
+          <p>A malformed page never aborts the whole document: failed pages emit an HTML comment in <code>markdown</code> and increment <code>result.failures</code> (<code>0</code> on a clean run). Full-page pre-render bitmaps are capped at 16 MP and Form XObject recursion at 32 levels.</p>
+        </div>
+        <div class="card">
+          <h3>Document-level exceptions</h3>
+          <p>Unreadable/missing paths, empty PDFs, invalid options, missing <code>libpdfium</code>, or password-protected PDFs raise Python exceptions (<code>OSError</code>, <code>ValueError</code>, or <code>RuntimeError</code>) from the Rust <code>pdf4rag::Error</code> layer.</p>
+        </div>
+      </div>
+
+      <h2 id="benchmarks">6. Python Benchmarks (200 Real-World PDFs &amp; 10,000-Page Stress Test)</h2>
+      <p>
+        Measured with <a href="https://github.com/kalyanraospj/pdf4rag/blob/main/benchmark/runner.py"><code>benchmark/runner.py</code></a> on 200 real-world PDFs from <code>opendataloader-bench</code> (Apple Silicon ARM64, 10 CPUs, Python 3.12.13, <code>--no-llm</code>; pinned versions: <code>pdf4rag 0.5.1</code> [identical parser core to <code>0.5.2</code>], <code>pymupdf4llm 2.3</code>, <code>pdfplumber 0.11.10</code>, <code>pdf-inspector 1.27.2</code>). See the <a href="../vs-pymupdf4llm/">full PyMuPDF4LLM &amp; pdfplumber comparison</a>.
       </p>
     </section>
 
@@ -333,9 +362,9 @@ total_chars = sum(len(r.markdown) for r in results)</code></pre>
     </div>
 
     <section class="prose">
-      <h2 id="vision-fallback">6. Optional Vision LLM Fallback for Scanned Pages</h2>
+      <h2 id="vision-fallback">7. Optional Vision LLM Fallback for Scanned Pages</h2>
       <p>
-        Digital PDFs never touch an external API. For hybrid corpora containing scanned pages or charts, pass any OpenAI-compatible endpoint (OpenAI, Gemini, Ollama, or vLLM) via environment variables or kwargs — only low-text scanned pages and cropped figures are sent, with SHA-256 disk caching.
+        Digital PDFs never touch an external API. For hybrid corpora containing scanned pages or charts, pass any OpenAI-compatible endpoint (OpenAI, Gemini, Ollama, or vLLM) via kwargs or environment variables: <code>LLM_BASE_URL</code> (fallback: <code>OPENAI_BASE_URL</code>), <code>LLM_API_KEY</code> (fallback: <code>OPENAI_API_KEY</code>), and <code>LLM_MODEL</code>. Set <code>PDF_NO_LLM=1</code> to force offline mode regardless of environment variables. Only low-text scanned pages and cropped figures are sent; responses are cached on disk by SHA-256 hash inside the output assets directory (delete the cache JSON or change <code>output_dir</code> to invalidate).
       </p>
       <div class="code-win">
         <div class="code-bar"><span>python · hybrid_vision.py</span><span>OpenAI / Gemini / Ollama</span></div>
@@ -343,14 +372,14 @@ total_chars = sum(len(r.markdown) for r in results)</code></pre>
 
 res = pdf4rag.parse(
     "scanned_invoice.pdf",
-    base_url="http://localhost:11434/v1",  # or OpenAI / Gemini OpenAI-compat URL
-    api_key="none",
-    model="qwen2.5vl",
+    base_url="http://localhost:11434/v1",  # or LLM_BASE_URL / OPENAI_BASE_URL
+    api_key="none",                        # or LLM_API_KEY / OPENAI_API_KEY
+    model="qwen2.5vl",                     # or LLM_MODEL
     image_summary=True,
 )</code></pre>
       </div>
 
-      <h2>Frequently Asked Questions</h2>
+      <h2 id="faq">Frequently Asked Questions</h2>
       <div class="faq-list">
         <details class="faq-item" open>
           <summary>Which Python versions and platforms does pdf4rag support?</summary>
@@ -379,8 +408,8 @@ res = pdf4rag.parse(
         <a href="../benchmarks/">Open-Source Proof</a>
         <a href="../integrations/">Integrations</a>
         <a href="../rust/">Rust Crate</a>
-        <a href="https://pypi.org/project/pdf4rag/">PyPI</a>
-        <a href="https://github.com/kalyanraospj/pdf4rag">GitHub</a>
+        <a href="https://pypi.org/project/pdf4rag/">PyPI <span aria-hidden="true">↗</span></a>
+        <a href="https://github.com/kalyanraospj/pdf4rag">GitHub <span aria-hidden="true">↗</span></a>
       </div>
     </div>
   </footer>

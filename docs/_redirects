@@ -1,0 +1,9 @@
+# Canonical host redirect (www -> apex)
+https://www.pdf4rag.dev/* https://pdf4rag.dev/:splat 301!
+
+# Permanent trailing-slash canonicalization
+/python /python/ 301
+/vs-pymupdf4llm /vs-pymupdf4llm/ 301
+/benchmarks /benchmarks/ 301
+/integrations /integrations/ 301
+/rust /rust/ 301

@@ -184,7 +184,7 @@
     python: /(#.*$)|("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|\b(import|from|as|with|open|for|in|if|else|return|def|class|True|False|None|print)\b/g,
     rust: /(\/\/.*$)|("(?:\\.|[^"\\])*")|\b(use|fn|let|mut|pub|struct|enum|impl|match|if|else|return|Ok|Err|Result|Some|None)\b/g,
     shell: /(#.*$)|("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|\b(pip|uv|uvx|cargo|git|cd|python|python3|pdf4rag|install|add|clone)\b/g,
-    json: /("(?:\.|[^"\\])*")|\b(true|false|null)\b/g
+    json: /("(?:\\.|[^"\\])*")|\b(true|false|null)\b/g
   };
 
   function highlightLine(line, lang) {
@@ -238,4 +238,39 @@
     var lang = detectLang(firstSpan ? firstSpan.textContent : '');
     if (lang) highlightCodeElement(code, lang);
   });
+
+  /* 5. Optional manual Light/Dark theme toggle (persisted in localStorage) */
+  (function initThemeToggle() {
+    var root = document.documentElement;
+    var saved = null;
+    try { saved = localStorage.getItem('pdf4rag-theme'); } catch (_) {}
+    if (saved === 'light' || saved === 'dark') {
+      root.setAttribute('data-theme', saved);
+    }
+
+    function effectiveTheme() {
+      var explicit = root.getAttribute('data-theme');
+      if (explicit === 'light' || explicit === 'dark') return explicit;
+      return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    }
+
+    var footer = document.querySelector('footer.site-footer .foot-inner');
+    if (!footer) return;
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'theme-toggle';
+    function syncLabel() {
+      var cur = effectiveTheme();
+      btn.textContent = cur === 'dark' ? 'Light theme' : 'Dark theme';
+      btn.setAttribute('aria-label', 'Switch to ' + (cur === 'dark' ? 'light' : 'dark') + ' theme');
+    }
+    syncLabel();
+    btn.addEventListener('click', function () {
+      var next = effectiveTheme() === 'dark' ? 'light' : 'dark';
+      root.setAttribute('data-theme', next);
+      try { localStorage.setItem('pdf4rag-theme', next); } catch (_) {}
+      syncLabel();
+    });
+    footer.appendChild(btn);
+  })();
 })();

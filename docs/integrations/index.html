@@ -14,6 +14,9 @@
   <meta property="og:image" content="https://pdf4rag.dev/og-card.png" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="pdf4rag integrations for MCP, LangChain, LangGraph, LlamaIndex, and Vector DBs" />
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml" />
+  <link rel="alternate icon" href="../favicon.ico" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="PDF MCP Server, LangChain, LangGraph &amp; LlamaIndex — pdf4rag" />
   <meta name="twitter:description" content="Drop-in local PDF parsing, 8-strategy RAG chunking, and yellow-highlight citations for MCP, LangChain, LangGraph, LlamaIndex, and Vector DBs." />
@@ -53,6 +56,7 @@
     <div class="nav-inner">
       <a class="brand" href="../"><span class="brand-mark" aria-hidden="true">p4</span><span>pdf4rag</span></a>
       <nav class="nav-links" aria-label="Primary">
+        <a href="../">Overview</a>
         <a href="../python/">Python</a>
         <a href="../vs-pymupdf4llm/">vs PyMuPDF4LLM</a>
         <a href="../benchmarks/">Open-Source Proof</a>
@@ -154,14 +158,14 @@ cite_node = make_citation_highlight_node(dpi=150)</code></pre>
 
       <h2 id="llamaindex">3. LlamaIndex BaseReader &amp; Haystack 2.x Converter</h2>
       <p>
-        Plug deterministic layout-aware chunking directly into LlamaIndex <code>VectorStoreIndex</code> or Haystack 2.x <code>Pipeline</code> graphs with <code>pip install "pdf4rag[llamaindex]"</code> or <code>"pdf4rag[haystack]"</code>.
+        Plug deterministic layout-aware chunking directly into LlamaIndex <code>VectorStoreIndex</code> or Haystack 2.x <code>Pipeline</code> graphs with <code>pip install "pdf4rag[llamaindex]"</code> or <code>"pdf4rag[haystack]"</code>. <em>Note:</em> <code>Pdf4RagReader</code> accepts both <code>chunk_size</code> (preferred, matching LangChain/Haystack) and the legacy <code>max_tokens</code> alias.
       </p>
       <div class="code-win">
         <div class="code-bar"><span>python · llamaindex_haystack.py</span><span>pdf4rag[llamaindex] · [haystack]</span></div>
         <pre><code># LlamaIndex
 from pdf4rag.integrations.llamaindex import Pdf4RagReader
 
-reader = Pdf4RagReader(mode="chunks", chunk_strategy="structure", max_tokens=384)
+reader = Pdf4RagReader(mode="chunks", chunk_strategy="structure", chunk_size=384)
 docs = reader.load_data("paper.pdf", extra_info={"tenant": "research"})
 print(len(docs), docs[0].metadata["heading_path"], docs[0].metadata["highlights"])
 
@@ -176,20 +180,22 @@ print(haystack_docs[0].content[:200], haystack_docs[0].meta["page_sizes"])</code
 
       <h2 id="crewai">4. CrewAI &amp; PydanticAI Tool Bundles</h2>
       <p>
-        Give multi-agent crews and typed PydanticAI agents local PDF inspection, table extraction, and yellow-highlight citation tools with <code>pdf4rag[crewai]</code> or <code>pdf4rag[pydantic-ai]</code>.
+        Give multi-agent crews and typed PydanticAI agents five local PDF tools (<code>inspect_pdf</code>, <code>parse_pdf</code>, <code>chunk_pdf</code>, <code>highlight_chunk</code>, <code>extract_tables</code>) with <code>pdf4rag[crewai]</code> or <code>pdf4rag[pydantic-ai]</code>.
       </p>
       <div class="code-win">
         <div class="code-bar"><span>python · crewai_pydantic_ai.py</span><span>pdf4rag[crewai] · [pydantic-ai]</span></div>
         <pre><code># CrewAI
-from crewai import Agent
+from crewai import Agent, Task, Crew
 from pdf4rag.integrations.crewai import get_crewai_tools
 
 analyst = Agent(
     role="Financial PDF Analyst",
     goal="Extract verified tables and cite exact PDF pages",
     backstory="Deterministic document specialist",
-    tools=get_crewai_tools(),
+    tools=get_crewai_tools(),  # inspect, parse, chunk, highlight, tables
 )
+task = Task(description="Extract all tables from quarterly_report.pdf", expected_output="Markdown tables", agent=analyst)
+crew_out = Crew(agents=[analyst], tasks=[task]).kickoff()
 
 # PydanticAI
 from pydantic_ai import Agent as PydanticAgent
@@ -199,7 +205,8 @@ agent = PydanticAgent(
     "openai:gpt-4o-mini",
     tools=get_pydantic_ai_tools(),
     system_prompt="Inspect PDFs first, extract tables cleanly, and highlight cited chunks.",
-)</code></pre>
+)
+result = agent.run_sync("Summarize the revenue table in quarterly_report.pdf")</code></pre>
       </div>
 
       <h2 id="openai-adk">5. OpenAI Agents SDK &amp; Google ADK</h2>
@@ -227,7 +234,7 @@ adk_agent = AdkAgent(
     name="pdf_analyst",
     model="gemini-2.5-flash",
     instruction="Parse local PDFs deterministically and produce verifiable citations.",
-    tools=get_adk_tools(),
+    tools=get_adk_tools(),  # run via `adk run` or google.adk.runners.InMemoryRunner(adk_agent)
 )</code></pre>
       </div>
 
@@ -247,14 +254,20 @@ from pdf4rag.integrations.vectordb import (
 res = pdf4rag.parse("paper.pdf", workers=4, write_files=False)
 chunks = res.chunks(strategy="parent_child", parent_size=1024, child_size=256)
 
+# Replace with your embedding model (e.g., OpenAI, SentenceTransformers, Voyage)
+embeddings = [[0.0] * 1536 for _ in chunks]
+
 # 1. Chroma (flattened highlights_json + page_sizes_json)
 chroma_batch = to_chroma_records(chunks, source="paper.pdf", page_sizes=res.page_sizes)
+# collection.upsert(**chroma_batch)
 
 # 2. Qdrant (deterministic UUIDv5 IDs + native JSON highlights payload)
 qdrant_points = to_qdrant_points(chunks, vectors=embeddings, source="paper.pdf", page_sizes=res.page_sizes)
+# qdrant_client.upsert(collection_name="docs", points=qdrant_points)
 
 # 3. Pinecone (upsert records with full metadata)
-pinecone_records = to_pinecone_records(chunks, vectors=embeddings, source="paper.pdf", page_sizes=res.page_sizes)</code></pre>
+pinecone_records = to_pinecone_records(chunks, vectors=embeddings, source="paper.pdf", page_sizes=res.page_sizes)
+# index.upsert(vectors=pinecone_records)</code></pre>
       </div>
     </section>
 
@@ -270,8 +283,8 @@ pinecone_records = to_pinecone_records(chunks, vectors=embeddings, source="paper
         <a href="../benchmarks/">Open-Source Proof</a>
         <a href="../integrations/" aria-current="page">Integrations</a>
         <a href="../rust/">Rust Crate</a>
-        <a href="https://pypi.org/project/pdf4rag/">PyPI</a>
-        <a href="https://github.com/kalyanraospj/pdf4rag">GitHub</a>
+        <a href="https://pypi.org/project/pdf4rag/">PyPI <span aria-hidden="true">↗</span></a>
+        <a href="https://github.com/kalyanraospj/pdf4rag">GitHub <span aria-hidden="true">↗</span></a>
       </div>
     </div>
   </footer>

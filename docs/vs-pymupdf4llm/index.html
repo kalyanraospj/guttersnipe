@@ -14,6 +14,9 @@
   <meta property="og:image" content="https://pdf4rag.dev/og-card.png" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="pdf4rag vs PyMuPDF4LLM vs pdfplumber Python PDF parser benchmark" />
+  <link rel="icon" href="../favicon.svg" type="image/svg+xml" />
+  <link rel="alternate icon" href="../favicon.ico" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="pdf4rag vs PyMuPDF4LLM vs pdfplumber — Python PDF Benchmark" />
   <meta name="twitter:description" content="MIT / Apache-2.0 alternative to PyMuPDF4LLM: 77× faster in-process, 93.0% Table TEDS, 59.7 MB RAM, zero timeout on 10,000-page PDFs." />
@@ -82,6 +85,7 @@
     <div class="nav-inner">
       <a class="brand" href="../"><span class="brand-mark" aria-hidden="true">p4</span><span>pdf4rag</span></a>
       <nav class="nav-links" aria-label="Primary">
+        <a href="../">Overview</a>
         <a href="../python/">Python</a>
         <a href="../vs-pymupdf4llm/" aria-current="page">vs PyMuPDF4LLM</a>
         <a href="../benchmarks/">Open-Source Proof</a>
@@ -131,7 +135,7 @@
       </nav>
     </section>
 
-    <div class="stats-grid">
+    <div class="stats-grid" role="region" aria-label="Comparison highlights">
       <div class="stat"><strong>77× faster</strong><span>In-process vs PyMuPDF4LLM</span></div>
       <div class="stat"><strong>+16.2 pp</strong><span>Table TEDS over PyMuPDF4LLM</span></div>
       <div class="stat"><strong>6.8× less RAM</strong><span>59.7 MB vs 409.3 MB peak RSS</span></div>
@@ -141,7 +145,7 @@
     <section class="prose">
       <h2 id="comparison">Side-by-Side Capability &amp; Benchmark Comparison</h2>
       <p>
-        All numbers were measured in isolated subprocesses on Apple Silicon ARM64 (Python 3.12, <code>--no-llm</code>) using pinned versions: <code>pdf4rag 0.5.1</code>, <code>pymupdf4llm 2.3</code>, <code>pdfplumber 0.11.10</code>, and <code>pdf-inspector 1.27.2</code>.
+        All numbers were measured in isolated subprocesses on Apple Silicon ARM64 (10 CPUs, Python 3.12.13, <code>--no-llm</code>) using pinned CPU/heuristic Python packages: <code>pdf4rag 0.5.1</code> (identical parser core to <code>0.5.2</code>, which only updated licensing and docs), <code>pymupdf4llm 2.3</code>, <code>pdfplumber 0.11.10</code>, and <code>pdf-inspector 1.27.2</code>. <em>Scope:</em> this matrix compares local CPU/heuristic parsers; GPU/ML document stacks (such as Docling or Marker) are not benchmarked here.
       </p>
     </section>
 
@@ -291,7 +295,7 @@ for t in tables:
         </details>
         <details class="faq-item">
           <summary>Why did PyMuPDF4LLM show 40% determinism in the Tier B benchmark?</summary>
-          <p>Across repeated isolated runs on the 200-PDF <code>opendataloader-bench</code> corpus, <code>PyMuPDF4LLM 2.3</code> produced non-identical output on 60% of files, whereas <code>pdf4rag</code> produces 100% byte-identical output across runs in offline mode.</p>
+          <p>Across repeated isolated runs on the 200-PDF <code>opendataloader-bench</code> corpus, <code>PyMuPDF4LLM 2.3</code> produced non-identical output on 119 of 200 files (40% exact byte match across runs, primarily due to nondeterministic ordering in multi-block/table heuristics; on the smaller 10-PDF DP-Bench subset it scored 100%). By contrast, <code>pdf4rag</code> produces 100% byte-identical output across runs in offline mode.</p>
         </details>
         <details class="faq-item">
           <summary>When should I still choose pdfplumber or raw PyMuPDF instead of pdf4rag?</summary>
@@ -312,8 +316,8 @@ for t in tables:
         <a href="../benchmarks/">Open-Source Proof</a>
         <a href="../integrations/">Integrations</a>
         <a href="../rust/">Rust Crate</a>
-        <a href="https://pypi.org/project/pdf4rag/">PyPI</a>
-        <a href="https://github.com/kalyanraospj/pdf4rag">GitHub</a>
+        <a href="https://pypi.org/project/pdf4rag/">PyPI <span aria-hidden="true">↗</span></a>
+        <a href="https://github.com/kalyanraospj/pdf4rag">GitHub <span aria-hidden="true">↗</span></a>
       </div>
     </div>
   </footer>
